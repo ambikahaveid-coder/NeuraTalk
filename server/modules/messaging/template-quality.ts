@@ -39,6 +39,8 @@ export async function ensureTemplateQualityTable(): Promise<void> {
       "updated_at" timestamp DEFAULT now()
     )`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS "template_quality_business_idx" ON "template_quality" ("business_id")`);
+  // Who got a template recently (the rating query runs on template sends).
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS "messaging_messages_template_created_idx" ON "messaging_messages" ("template_id", "created_at") WHERE "template_id" IS NOT NULL`);
 }
 
 export interface TemplateQualityState {

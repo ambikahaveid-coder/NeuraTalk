@@ -41,7 +41,7 @@ export default function AdminLogin() {
   const [isVerifyingFirebaseOtp, setIsVerifyingFirebaseOtp] = useState(false);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
-  const { requestOtp, verifyOtp, isRequestingOtp, isVerifyingOtp, setAuth } = useAuth();
+  const { requestOtp, verifyOtp, isRequestingOtp, isVerifyingOtp, setAuth, logout } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
@@ -186,9 +186,16 @@ export default function AdminLogin() {
         toast({ title: "Welcome", description: "Admin access granted" });
         setLocation("/admin");
       } else if (result.success) {
+        // The code signed in a normal (non-admin) account: sign it out again so the
+        // browser is never left logged in as someone else, and say what to do instead.
+        await logout();
+        setLocation("/sys");
+        setStep("identifier");
+        setOtpCode("");
+        setLoginMode("password");
         toast({
-          title: "Access Denied",
-          description: "This portal is for administrators only",
+          title: "Not the admin account",
+          description: "That number or email isn't the NeuraTalk super admin. Use the Password tab with the admin email.",
           variant: "destructive"
         });
       }
@@ -263,6 +270,9 @@ export default function AdminLogin() {
             </>
           ) : (
             <>
+              <p className="text-xs text-muted-foreground" data-testid="text-admin-otp-note">
+                OTP works only if the mobile number is saved on the super admin account. Otherwise use the Password tab with the admin email.
+              </p>
               {step === "identifier" ? (
                 <>
                   <div className="space-y-2">

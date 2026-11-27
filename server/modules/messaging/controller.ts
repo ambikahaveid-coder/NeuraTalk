@@ -36,7 +36,7 @@ import { isTyping } from "./reactions";
 import { messageButtonsSchema, messageContactSchema, messageListSchema } from "./template-send";
 import { getCustomerConsents, setChannelConsent } from "../customers/service";
 import { db } from "../../db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 function badRequest(res: Response, msg: string) {
   return res.status(400).json({ success: false, error: msg });
@@ -582,11 +582,32 @@ export async function streamBusinessConversations(req: Request, res: Response) {
 export async function getUserBusinessThreads(req: Request, res: Response) {
   try {
     const threads = await listUserBusinessThreads(req.user!.id);
+    // The app just received these chats (they show in the Chats list with a
+    // preview): messages waiting for this person are now delivered, like
+    // WhatsApp's double grey tick on the phone. Only businesses with something
+    // waiting are touched; failures never block the list.
+    await acknowledgeWaitingDeliveries(req.user!.id).catch((error) => {
+      logger.warn("Messaging", `thread-list delivery receipt failed: ${String(error)}`);
+    });
     return res.json({ success: true, threads });
   } catch (error) {
     logger.error("Messaging", "Failed to list business threads", error as Error);
     return res.status(500).json({ success: false, error: "Failed to load business chats" });
   }
+}
+
+/** Businesses with messages still waiting (queued/sent) for this person → mark them delivered. */
+async function acknowledgeWaitingDeliveries(userId: number): Promise<void> {
+  const result = await db.execute(sql`
+    SELECT DISTINCT bc.business_id FROM messaging_deliveries d
+    JOIN messaging_participants p ON p.id = d.participant_id
+    JOIN business_conversations bc ON bc.conversation_id = p.conversation_id
+    JOIN customers c ON c.id = bc.customer_id AND c.linked_user_id = ${userId}
+    WHERE d.status IN ('queued', 'sent')
+      AND ((p.participant_type = 'customer' AND p.participant_id = c.id) OR (p.participant_type = 'user' AND p.participant_id = ${userId}))
+    LIMIT 50`);
+  const rows = ((result as unknown as { rows?: Array<{ business_id: number }> }).rows ?? []);
+  for (const r of rows) await acknowledgeConsumerDeliveries(Number(r.business_id), userId, "delivered");
 }
 
 // Consumer opened the chat: everything addressed to them is read (blue ticks).

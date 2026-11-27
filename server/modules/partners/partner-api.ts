@@ -62,17 +62,31 @@ export async function sendPartnerEvent(partnerId: number, event: PartnerEvent, d
     if (!p?.webhook_url || !p.webhook_secret) return { sent: false, error: "No webhook set" };
     const body = JSON.stringify({ event, partnerId, createdAt: new Date().toISOString(), data });
     const signature = createHmac("sha256", p.webhook_secret).update(body).digest("hex");
-    const res = await fetch(p.webhook_url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-NeuraTalk-Signature": signature, "X-NeuraTalk-Event": event, "User-Agent": "NeuraTalk-Webhooks/1.0" },
-      body,
-      signal: AbortSignal.timeout(5000),
-    });
-    return { sent: res.ok, status: res.status };
+    const headers = { "X-NeuraTalk-Signature": signature, "X-NeuraTalk-Event": event, "User-Agent": "NeuraTalk-Webhooks/1.0" };
+    if (localTestReceiver(p.webhook_url)) {
+      // Local E2E only (see localTestReceiver): plain http to this machine.
+      const res = await fetch(p.webhook_url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body, redirect: "manual", signal: AbortSignal.timeout(5000) });
+      return { sent: res.ok, status: res.status };
+    }
+    // Same SSRF guard as business webhooks: https, public addresses only, pinned DNS, no redirects.
+    const { postSignedJsonSafely } = await import("../webhooks/service");
+    const out = await postSignedJsonSafely(p.webhook_url, body, headers, 5000);
+    const sent = out.status !== null && out.status >= 200 && out.status < 300;
+    return { sent, status: out.status ?? undefined, error: out.error };
   } catch (error) {
     logger.warn("PartnerWebhook", `partner ${partnerId} ${event}: ${String(error)}`);
     return { sent: false, error: String((error as Error)?.message ?? error).slice(0, 200) };
   }
+}
+
+/**
+ * A webhook on this machine is allowed only for local end-to-end tests:
+ * PARTNER_WEBHOOK_TEST_MODE=true AND the database is on localhost (never prod).
+ */
+function localTestReceiver(url: string): boolean {
+  if (process.env.PARTNER_WEBHOOK_TEST_MODE !== "true") return false;
+  if (!/@(localhost|127\.0\.0\.1)[:/]/.test(String(process.env.DATABASE_URL ?? ""))) return false;
+  return /^http:\/\/127\.0\.0\.1:\d+\//.test(url);
 }
 
 /** Fire-and-forget from request handlers. */
@@ -300,8 +314,15 @@ export function registerPartnerApiRoutes(app: Express): void {
   });
   app.put(`${base}/webhook`, ...owner, async (req: Request, res: Response) => {
     const partnerId = Number(req.params.partnerId);
-    const url = z.string().trim().url().max(500).refine((u) => u.startsWith("https://") || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u), "Use an https:// address").nullable().safeParse(req.body?.url ?? null);
+    const url = z.string().trim().url().max(500).refine((u) => u.startsWith("https://") || localTestReceiver(u), "Use an https:// address").nullable().safeParse(req.body?.url ?? null);
     if (!url.success) return res.status(400).json({ success: false, error: url.error.issues[0]?.message ?? "Use an https:// address." });
+    if (url.data && !localTestReceiver(url.data)) {
+      // Refuse internal addresses up front (localhost, private networks, cloud metadata), like business webhooks.
+      const { assertWebhookUrlIsSafe } = await import("../webhooks/service");
+      try { await assertWebhookUrlIsSafe(url.data); } catch {
+        return res.status(400).json({ success: false, code: "WEBHOOK_URL_NOT_ALLOWED", error: "Use a public https:// address of your server (not a private or local address)." });
+      }
+    }
     if (url.data === null) {
       await db.execute(sql`UPDATE partners SET webhook_url = NULL, webhook_secret = NULL WHERE id = ${partnerId}`);
       return res.json({ success: true, url: null });

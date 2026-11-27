@@ -312,6 +312,76 @@ export async function dispatchEvent(
   }
 }
 
+/**
+ * POSTs JSON to a target that passed resolveSafeWebhookTarget, connecting only
+ * to the addresses checked there (no DNS rebinding), never following redirects.
+ * Returns the HTTP status code.
+ */
+function postToPinnedTarget(safeTarget: SafeWebhookTarget, rawBody: string, headers: Record<string, string>, signal: AbortSignal): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const resolvedAddresses = safeTarget.addresses;
+    const lookup = resolvedAddresses ? (hostname: string, options: import("node:dns").LookupOptions, callback: (error: NodeJS.ErrnoException | null, address: string | import("node:dns").LookupAddress[], family?: number) => void) => {
+      if (normalizeHostname(hostname) !== safeTarget.hostname) {
+        const error = Object.assign(new Error("Unexpected webhook hostname lookup"), { code: "ENOTFOUND" });
+        callback(error, "", 0);
+        return;
+      }
+      const requestedFamily = options.family === "IPv4" ? 4
+        : options.family === "IPv6" ? 6
+          : options.family;
+      const matchingAddresses = resolvedAddresses.filter(
+        (address) => !requestedFamily || address.family === requestedFamily,
+      );
+      if (matchingAddresses.length === 0) {
+        const error = Object.assign(new Error("No safe webhook addresses available"), { code: "ENOTFOUND" });
+        callback(error, "", 0);
+        return;
+      }
+      if (options.all) {
+        callback(null, matchingAddresses);
+      } else {
+        callback(null, matchingAddresses[0].address, matchingAddresses[0].family);
+      }
+    } : undefined;
+    const request = httpsRequest(safeTarget.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      signal,
+      lookup,
+    }, (response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+    });
+    request.on("error", reject);
+    request.end(rawBody);
+  });
+}
+
+/**
+ * Sends one signed JSON POST to an outside address with the same SSRF guard as
+ * business webhooks (https only, no private/loopback/metadata addresses, pinned
+ * DNS, no redirects). Used for partner webhooks. Never throws.
+ */
+export async function postSignedJsonSafely(url: string, rawBody: string, headers: Record<string, string>, timeoutMs = 5000): Promise<{ status: number | null; error?: string }> {
+  let target: SafeWebhookTarget;
+  try {
+    target = await resolveSafeWebhookTarget(url);
+  } catch (error) {
+    return { status: null, error: `Blocked: ${String(error instanceof Error ? error.message : error)}` };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const status = await postToPinnedTarget(target, rawBody, headers, controller.signal);
+    if (status >= 300 && status < 400) return { status, error: "Redirects are not followed; use the final address." };
+    return { status };
+  } catch (error) {
+    return { status: null, error: String(error instanceof Error ? error.message : error).slice(0, 200) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function attemptDelivery(delivery: WebhookDelivery, endpoint: WebhookEndpoint): Promise<void> {
   const rawBody = JSON.stringify(delivery.payload);
   const signature = signWebhookPayload(endpoint.secret, rawBody);
@@ -330,48 +400,11 @@ async function attemptDelivery(delivery: WebhookDelivery, endpoint: WebhookEndpo
     const timeout = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS);
     let statusCode: number;
     try {
-      statusCode = await new Promise<number>((resolve, reject) => {
-        const resolvedAddresses = safeTarget.addresses;
-        const lookup = resolvedAddresses ? (hostname: string, options: import("node:dns").LookupOptions, callback: (error: NodeJS.ErrnoException | null, address: string | import("node:dns").LookupAddress[], family?: number) => void) => {
-          if (normalizeHostname(hostname) !== safeTarget.hostname) {
-            const error = Object.assign(new Error("Unexpected webhook hostname lookup"), { code: "ENOTFOUND" });
-            callback(error, "", 0);
-            return;
-          }
-          const requestedFamily = options.family === "IPv4" ? 4
-            : options.family === "IPv6" ? 6
-              : options.family;
-          const matchingAddresses = resolvedAddresses.filter(
-            (address) => !requestedFamily || address.family === requestedFamily,
-          );
-          if (matchingAddresses.length === 0) {
-            const error = Object.assign(new Error("No safe webhook addresses available"), { code: "ENOTFOUND" });
-            callback(error, "", 0);
-            return;
-          }
-          if (options.all) {
-            callback(null, matchingAddresses);
-          } else {
-            callback(null, matchingAddresses[0].address, matchingAddresses[0].family);
-          }
-        } : undefined;
-        const request = httpsRequest(safeTarget.url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-NeuraTalk-Signature": signature,
-            "X-NeuraTalk-Event": delivery.eventType,
-            "X-NeuraTalk-Delivery-Id": String(delivery.id),
-          },
-          signal: controller.signal,
-          lookup,
-        }, (response) => {
-          response.resume();
-          resolve(response.statusCode ?? 0);
-        });
-        request.on("error", reject);
-        request.end(rawBody);
-      });
+      statusCode = await postToPinnedTarget(safeTarget, rawBody, {
+        "X-NeuraTalk-Signature": signature,
+        "X-NeuraTalk-Event": delivery.eventType,
+        "X-NeuraTalk-Delivery-Id": String(delivery.id),
+      }, controller.signal);
     } finally {
       clearTimeout(timeout);
     }
