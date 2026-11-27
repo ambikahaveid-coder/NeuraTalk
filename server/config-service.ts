@@ -168,13 +168,15 @@ export class ConfigService {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
         const loadPromise = this.loadSecretsFromDb();
+        // -1 = timed out. 0 is a real answer: no keys saved in the admin panel
+        // (all keys come from the environment / AWS Secrets Manager) -- not an error.
         const timeoutPromise = new Promise<number>((resolve) => {
-          setTimeout(() => resolve(0), TIMEOUT_MS);
+          setTimeout(() => resolve(-1), TIMEOUT_MS);
         });
 
         const count = await Promise.race([loadPromise, timeoutPromise]);
 
-        if (count > 0) {
+        if (count >= 0) {
           this.initialized = true;
           return;
         }
