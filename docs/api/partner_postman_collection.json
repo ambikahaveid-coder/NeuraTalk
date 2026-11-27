@@ -1,0 +1,647 @@
+{
+  "info": {
+    "name": "NeuraTalk Partner API",
+    "description": "Reseller API. See docs/api/PARTNER_API.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://neuratalk.in"
+    },
+    {
+      "key": "partnerKey",
+      "value": "ntk_ptr_..."
+    },
+    {
+      "key": "businessId",
+      "value": "1"
+    },
+    {
+      "key": "keyId",
+      "value": "1"
+    },
+    {
+      "key": "requestId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Account",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set selling prices",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/selling-rates",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "selling-rates"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"marketingPaise\": 50,\n  \"utilityPaise\": 15,\n  \"otpPaise\": null\n}"
+        }
+      }
+    },
+    {
+      "name": "List businesses",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create business",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Sri Sai Sweets\",\n  \"ownerPhone\": \"+919876543210\",\n  \"city\": \"Guntur\"\n}"
+        }
+      }
+    },
+    {
+      "name": "One business",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Business prices",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/rates",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "rates"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"marketingPaise\": 60,\n  \"utilityPaise\": null,\n  \"otpPaise\": null\n}"
+        }
+      }
+    },
+    {
+      "name": "Give credit",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/transfer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "transfer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountPaise\": 100000,\n  \"direction\": \"to_business\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Take credit back",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/transfer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "transfer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountPaise\": 5000,\n  \"direction\": \"from_business\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Start plan",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/plan",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "plan"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"planId\": 1\n}"
+        }
+      }
+    },
+    {
+      "name": "Pause business",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/pause",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "pause"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paused\": true,\n  \"reason\": \"Monthly fee not paid\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Resume business",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/pause",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "pause"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"paused\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Business API keys",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/api-keys",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "api-keys"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Make business API key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/api-keys",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "api-keys"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Billing app\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Revoke business API key",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/businesses/{{businessId}}/api-keys/{{keyId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "businesses",
+            "{{businessId}}",
+            "api-keys",
+            "{{keyId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Approve payment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/payments/{{requestId}}/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "payments",
+            "{{requestId}}",
+            "approve"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "Reject payment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/payments/{{requestId}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "payments",
+            "{{requestId}}",
+            "reject"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"No payment with this UTR reached us.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Wholesale top-up",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/topups",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "topups"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountPaise\": 500000,\n  \"method\": \"upi\",\n  \"paymentReference\": \"UTR123456789\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Set webhook",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/webhook",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "webhook"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"https://your-server.in/neuratalk\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Test webhook",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/webhook/test",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "webhook",
+            "test"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "Endpoints",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Partner-Key",
+            "value": "{{partnerKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/partner/endpoints",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "partner",
+            "endpoints"
+          ]
+        }
+      }
+    }
+  ]
+}

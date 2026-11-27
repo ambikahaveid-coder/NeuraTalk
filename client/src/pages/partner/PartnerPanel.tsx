@@ -263,6 +263,7 @@ function ManageBusiness({ biz, d, partnerId, isOwner, refresh, fail, onClose }: 
             path={`/api/partner/${partnerId}/businesses/${biz.id}/rates`}
             disabled={!isOwner} refresh={refresh} fail={fail} testId="partner-business-rates" />
         </div>
+        <div className="md:col-span-3"><BusinessKeys partnerId={partnerId} businessId={biz.id} isOwner={isOwner} fail={fail} /></div>
         <div className="space-y-2">
           <Label>Give or take back credit (₹)</Label>
           <Input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1000" disabled={!isOwner} data-testid="input-transfer-amount" />
@@ -435,6 +436,11 @@ function SettingsTab({ d, partnerId, isOwner, refresh, fail }: TabProps) {
         </CardContent>
       </Card>
       <div className="lg:col-span-2"><Button disabled={!isOwner || save.isPending} onClick={() => save.mutate()} data-testid="button-partner-save">Save brand and payment details</Button></div>
+      <Card className="lg:col-span-2" data-testid="partner-signup-link">
+        <CardHeader><CardTitle className="text-base">Sign-up link for new businesses</CardTitle><CardDescription>Share this link. A business that opens it signs in with its mobile number and starts its NeuraTalk Business under your brand, by itself.</CardDescription></CardHeader>
+        <CardContent><Copyable label="Sign-up link" value={`${window.location.origin}/p/${d.partner.slug}/join`} /></CardContent>
+      </Card>
+      <DeveloperCard partnerId={partnerId} isOwner={isOwner} fail={fail} />
       <Card className="lg:col-span-2">
         <CardHeader><CardTitle className="text-base">Your team</CardTitle><CardDescription>Staff can see businesses and add new ones. Only owners move money.</CardDescription></CardHeader>
         <CardContent className="space-y-2">
@@ -494,5 +500,85 @@ function SellingRatesForm({ title, hint, initial, wholesale, path, disabled, ref
         <Button size="sm" disabled={disabled || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save prices"}</Button>
       </CardContent>
     </Card>
+  );
+}
+
+/** Partner API keys and webhook (for the partner's own software), like a WhatsApp solution provider's developer settings. */
+function DeveloperCard({ partnerId, isOwner, fail }: { partnerId: number; isOwner: boolean; fail: (e: Error) => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const keysKey = ["/api/partner", partnerId, "api-keys"];
+  const keys = useQuery<{ keys: Array<{ id: number; name: string; keyPrefix: string; status: string; lastUsedAt: string | null; createdAt: string }> }>({ queryKey: keysKey, queryFn: () => call("GET", `/api/partner/${partnerId}/api-keys`) });
+  const hook = useQuery<{ url: string | null; events: string[] }>({ queryKey: ["/api/partner", partnerId, "webhook"], queryFn: () => call("GET", `/api/partner/${partnerId}/webhook`) });
+  const [name, setName] = useState("");
+  const [shown, setShown] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
+  const create = useMutation({ mutationFn: () => call<{ key: string }>("POST", `/api/partner/${partnerId}/api-keys`, { name }), onSuccess: (r) => { setShown(r.key); setName(""); qc.invalidateQueries({ queryKey: keysKey }); }, onError: fail });
+  const revoke = useMutation({ mutationFn: (id: number) => call("DELETE", `/api/partner/${partnerId}/api-keys/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: keysKey }), onError: fail });
+  const saveHook = useMutation({ mutationFn: () => call<{ secret?: string }>("PUT", `/api/partner/${partnerId}/webhook`, { url: url.trim() || null }), onSuccess: (r) => { if (r.secret) setShown(r.secret); toast({ title: "Webhook saved" }); qc.invalidateQueries({ queryKey: ["/api/partner", partnerId, "webhook"] }); }, onError: fail });
+  const test = useMutation({ mutationFn: () => call("POST", `/api/partner/${partnerId}/webhook/test`, {}), onSuccess: () => toast({ title: "Test event delivered" }), onError: fail });
+  return (
+    <Card className="lg:col-span-2" data-testid="partner-developer">
+      <CardHeader>
+        <CardTitle className="text-base">Partner API and webhook</CardTitle>
+        <CardDescription>
+          Connect your own software: create businesses, give credit, set prices, confirm payments and make API keys for your businesses.
+          Send the key as <code>X-Partner-Key</code> to <code>{window.location.origin}/api/v1/partner</code>. Guide and SDKs: <a className="underline" href="/api-docs">API docs</a>.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {shown && (
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" role="alert">
+            <p className="font-medium">Copy it now; it is not shown again.</p>
+            <Copyable label="Secret" value={shown} />
+            <Button size="sm" variant="ghost" onClick={() => setShown(null)}>I saved it</Button>
+          </div>
+        )}
+        <div className="space-y-2">
+          {(keys.data?.keys ?? []).map((k) => (
+            <div key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
+              <span><strong>{k.name}</strong> · {k.keyPrefix}… · {k.status === "active" ? (k.lastUsedAt ? `last used ${when(k.lastUsedAt)}` : "not used yet") : "revoked"}</span>
+              {k.status === "active" && isOwner && <Button size="sm" variant="ghost" onClick={() => revoke.mutate(k.id)}>Revoke</Button>}
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Input className="max-w-xs" value={name} onChange={(e) => setName(e.target.value)} placeholder="Key name, e.g. Our CRM" disabled={!isOwner} data-testid="input-partner-key-name" />
+            <Button disabled={!isOwner || name.trim().length < 2 || create.isPending} onClick={() => create.mutate()} data-testid="button-partner-key-create">Create API key</Button>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label>Webhook address</Label>
+          <p className="text-xs text-muted-foreground">We send {(hook.data?.events ?? []).join(", ")} here, signed with X-NeuraTalk-Signature (HMAC-SHA256 of the body). Now: {hook.data?.url ?? "not set"}</p>
+          <div className="flex flex-wrap gap-2">
+            <Input className="max-w-md" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-server.in/neuratalk" disabled={!isOwner} />
+            <Button variant="outline" disabled={!isOwner || saveHook.isPending} onClick={() => saveHook.mutate()}>{url.trim() ? "Save" : "Remove"}</Button>
+            <Button variant="ghost" disabled={!isOwner || !hook.data?.url || test.isPending} onClick={() => test.mutate()}>Send test</Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** API keys for one of the partner's businesses (send messages for it). */
+function BusinessKeys({ partnerId, businessId, isOwner, fail }: { partnerId: number; businessId: number; isOwner: boolean; fail: (e: Error) => void }) {
+  const qc = useQueryClient();
+  const key = ["/api/partner", partnerId, "business-keys", businessId];
+  const q = useQuery<{ keys: Array<{ id: number; name: string; keyPrefix: string; status: string; lastUsedAt: string | null }> }>({ queryKey: key, queryFn: () => call("GET", `/api/partner/${partnerId}/businesses/${businessId}/api-keys`) });
+  const [shown, setShown] = useState<string | null>(null);
+  const create = useMutation({ mutationFn: () => call<{ key: string }>("POST", `/api/partner/${partnerId}/businesses/${businessId}/api-keys`, { name: "Partner key" }), onSuccess: (r) => { setShown(r.key); qc.invalidateQueries({ queryKey: key }); }, onError: fail });
+  const revoke = useMutation({ mutationFn: (id: number) => call("DELETE", `/api/partner/${partnerId}/businesses/${businessId}/api-keys/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: key }), onError: fail });
+  const active = (q.data?.keys ?? []).filter((k) => k.status === "active");
+  return (
+    <div className="space-y-2 rounded-md border p-3" data-testid="partner-business-keys">
+      <p className="text-sm font-medium">API keys for this business</p>
+      <p className="text-xs text-muted-foreground">Use one as <code>X-API-Key</code> to send messages, templates and codes for this business from your software (/api/v1/me and /api/v1/messaging).</p>
+      {shown && <div className="space-y-1"><Copyable label="New key (copy now)" value={shown} /><Button size="sm" variant="ghost" onClick={() => setShown(null)}>I saved it</Button></div>}
+      {active.map((k) => (
+        <div key={k.id} className="flex items-center justify-between text-sm"><span>{k.name} · {k.keyPrefix}… · {k.lastUsedAt ? `used ${when(k.lastUsedAt)}` : "not used yet"}</span>
+          {isOwner && <Button size="sm" variant="ghost" onClick={() => revoke.mutate(k.id)}>Revoke</Button>}</div>
+      ))}
+      <Button size="sm" variant="outline" disabled={!isOwner || create.isPending} onClick={() => create.mutate()} data-testid="button-business-key-create">Make an API key</Button>
+    </div>
   );
 }

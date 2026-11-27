@@ -129,7 +129,26 @@ Your ad shows as "Sponsored" in customers' Business messages (app and web) after
 - `POST /api/v1/messaging/otp` and `/otp/:id/verify`: login codes.
 - `POST /api/v1/messaging/utility-events`: updates that are safe to retry.
 - `GET/POST /api/v1/send`: one-line URL. See [SIMPLE_SEND_API.md](SIMPLE_SEND_API.md).
-- **Webhooks** (dashboard → Developers): `message.received`, `message.sent`, `message.delivered`, `message.read`, `message.failed`, `call.*`, each signed with your secret.
+- **Webhooks** (dashboard → Developers, or by API at `GET/POST /api/v1/me/webhooks`, `PATCH/DELETE /api/v1/me/webhooks/:id`, `POST /api/v1/me/webhooks/:id/rotate`): `message.received`, `message.sent`, `message.delivered`, `message.read`, `message.failed`, `call.*`. Each is signed with your secret (`X-NeuraTalk-Signature` = HMAC-SHA256 of the raw body).
+
+## Prices and limits (same model as WhatsApp Business)
+
+- **You pay per delivered message, by kind:** offers (marketing), updates (utility) or codes (OTP). A message that never reaches the customer is refunded: a code after 10 minutes, anything else after 30 days.
+- **Replies** inside the 24-hour window are free up to a monthly allowance.
+- **After an ad:** every message to a customer who started a chat from your ad is free for 72 hours.
+- **Daily limit:** how many new customers you can message a day. It goes 250 → 2,000 → 10,000 → 100,000 → Unlimited as your quality stays high. A verified business starts at 2,000.
+- **Template pausing:** a template that many customers block or report is paused for 3 hours, then 6 hours, then turned off. The API answers `409 TEMPLATE_PAUSED` / `TEMPLATE_DISABLED`, and you are not charged.
+
+## SDKs
+
+TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:
+
+```ts
+const biz = new BusinessClient({ apiKey: process.env.NEURATALK_API_KEY! });
+await biz.sendTemplate({ phone: "+919812345678" }, 42, { name: "Ravi" });
+```
+
+Resellers: see [PARTNER_API.md](PARTNER_API.md). A partner can make API keys for its businesses and send messages for them with this API.
 
 ## Not offered (honest)
 

@@ -150,6 +150,7 @@ export async function settlePartnerEarnings(partnerId?: number): Promise<number>
         INSERT INTO partner_ledger (partner_id, kind, amount_paise, balance_after_paise, note)
         VALUES (${id}, 'earnings', ${delta}, ${Number(p.wallet_paise)}, ${`Earnings on ${due.length} business-day(s) of messages`})`);
       moved += delta;
+      void import("./partner-api").then((m) => m.notifyPartner(id, "earnings.settled", { amountPaise: delta, walletPaise: Number(p.wallet_paise) }));
     });
   }
   return moved;
@@ -204,7 +205,7 @@ async function membership(userId: number, partnerId: number): Promise<string | n
 }
 
 /** Partner panel guard: a member of this partner (or a NeuraTalk super admin). `owner` for money and settings. */
-function requirePartner(level: "member" | "owner") {
+export function requirePartner(level: "member" | "owner") {
   return async (req: Request, res: Response, next: NextFunction) => {
     const partnerId = Number(req.params.partnerId);
     if (!Number.isSafeInteger(partnerId) || partnerId <= 0) return res.status(400).json({ success: false, error: "Invalid id." });
@@ -224,7 +225,7 @@ function requirePartner(level: "member" | "owner") {
 }
 
 /** The business must belong to the partner in the URL; anything else looks like "not found". */
-async function ownsBusiness(partnerId: number, businessId: number): Promise<boolean> {
+export async function ownsBusiness(partnerId: number, businessId: number): Promise<boolean> {
   const found = rows<{ business_id: number }>(await db.execute(sql`
     SELECT business_id FROM partner_businesses WHERE partner_id = ${partnerId} AND business_id = ${businessId}`));
   return found.length > 0;
@@ -285,7 +286,7 @@ async function referenceInUse(ref: string): Promise<boolean> {
 export { referenceInUse as paymentReferenceInUse };
 
 /** Create a business owned by a phone number, under a partner. Same rules as the Business app sign-up. */
-async function createBusinessForPartner(partnerId: number, input: { name: string; category?: string; city?: string; ownerPhone: string; ownerName?: string }, actor: number) {
+export async function createBusinessForPartner(partnerId: number, input: { name: string; category?: string; city?: string; ownerPhone: string; ownerName?: string }, actor: number) {
   const phone = normalizePhoneForIndia(input.ownerPhone);
   if (!phone) throw new PartnerError(400, "BAD_PHONE", "Enter the owner's mobile number.");
   const [existing] = rows<{ id: number; role: string | null; organization_id: number | null }>(await db.execute(sql`
@@ -519,6 +520,7 @@ export function registerPartnerRoutes(app: Express): void {
     if (p?.status !== "active") return res.status(403).json({ success: false, error: "This partner account is paused by NeuraTalk." });
     try {
       const created = await createBusinessForPartner(partnerId, parsed.data, req.user!.id);
+      void import("./partner-api").then((m) => m.notifyPartner(partnerId, "business.created", { businessId: created.id, name: created.name, ownerPhone: parsed.data.ownerPhone }));
       res.status(201).json({ success: true, business: { id: created.id, name: created.name, slug: created.slug } });
     } catch (error) { return fail(res, error, "Couldn't create the business."); }
   });
@@ -744,6 +746,7 @@ export function registerPartnerRoutes(app: Express): void {
     try {
       const wallet = await db.transaction((tx) => moveWallet(tx, t.partner_id, Number(t.credit_paise), { kind: "topup", reference: t.payment_reference, note: `Paid ${rs(Number(t.amount_paise))}`, actor: req.user!.id }));
       await createAuditLog({ userId: req.user!.id, action: AUDIT_ACTION.UPDATE as never, entityType: "partner_topup", entityId: t.id, newValue: { partnerId: t.partner_id, creditPaise: Number(t.credit_paise), reference: t.payment_reference } });
+      void import("./partner-api").then((m) => m.notifyPartner(t.partner_id, "topup.approved", { topupId: t.id, creditPaise: Number(t.credit_paise), paymentReference: t.payment_reference, walletPaise: wallet }));
       res.json({ success: true, partnerWalletPaise: wallet });
     } catch (error) {
       await db.execute(sql`UPDATE partner_topups SET status = 'pending', decided_by = NULL, decided_at = NULL WHERE id = ${t.id}`);

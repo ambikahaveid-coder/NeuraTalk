@@ -1,7 +1,7 @@
 {
   "name": "@neuratalk/sdk",
-  "version": "1.0.0",
-  "description": "Official JavaScript/TypeScript SDK for the NeuraTalk API (real-time translated calling, transcripts, webhooks).",
+  "version": "1.1.0",
+  "description": "Official JavaScript/TypeScript SDK for NeuraTalk: business messaging (like the WhatsApp Cloud API), partner/reseller API, calls, transcripts, webhooks.",
   "license": "UNLICENSED",
   "type": "module",
   "main": "./dist/cjs/index.js",

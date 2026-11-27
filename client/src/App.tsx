@@ -19,6 +19,7 @@ const ConsumerDashboard = lazy(() => import("@/pages/ConsumerDashboard"));
 const CompanyDashboard = lazy(() => import("@/pages/CompanyDashboard"));
 const PartnerPanel = lazy(() => import("@/pages/partner/PartnerPanel"));
 const PartnerSignInPage = lazy(() => import("@/pages/partner/PartnerSignInPage"));
+const PartnerJoinPage = lazy(() => import("@/pages/partner/PartnerJoinPage"));
 const SuperAdminDashboard = lazy(() => import("@/pages/SuperAdminDashboard"));
 const ChatPage = lazy(() => import("@/pages/ChatPage"));
 const WebAppPage = lazy(() => import("@/pages/WebAppPage"));
@@ -261,6 +262,9 @@ function Router() {
       </Route>
       
       {/* Partners (resellers): their own sign-in page and their panel. */}
+      <Route path="/p/:slug/join">
+        {(params) => <Suspense fallback={<PageLoader />}><PartnerJoinPage slug={params.slug} /></Suspense>}
+      </Route>
       <Route path="/p/:slug">
         {(params) => <Suspense fallback={<PageLoader />}><PartnerSignInPage slug={params.slug} /></Suspense>}
       </Route>

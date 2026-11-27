@@ -489,6 +489,8 @@ app.use((req, res, next) => {
     await ensureMessageCreditTables();
     const { ensurePartnerTables } = await import("./modules/partners/partners");
     await ensurePartnerTables();
+    const { ensurePartnerApiTables } = await import("./modules/partners/partner-api");
+    await ensurePartnerApiTables();
     const { ensureVerificationTable } = await import("./modules/business-verification/routes");
     await ensureVerificationTable();
     // Business chat: location / buttons / button replies live here.

@@ -111,6 +111,19 @@ const API_ENDPOINTS = [
     ],
   },
   {
+    category: "Partner API (resellers) — /api/v1/partner (header X-Partner-Key: ntk_ptr_…, made in the partner panel). GET /api/v1/partner/endpoints lists every endpoint",
+    endpoints: [
+      { method: "GET", path: "/api/v1/partner", description: "Your partner account: wallet, wholesale and selling prices, earnings, businesses, pending payments.", body: null, response: { success: true, partner: { id: 5, brandName: "AndhraConnect", walletPaise: 500000 }, wholesaleRates: { marketingPaise: 30, utilityPaise: 8, otpPaise: 10 }, sellingRates: { marketingPaise: 50, utilityPaise: 12, otpPaise: null }, earnings: { todayPaise: 240, last30Paise: 18400 } } },
+      { method: "POST", path: "/api/v1/partner/businesses", description: "Create a business for an owner's mobile number. Or share your sign-up link /p/<your-link>/join and businesses join by themselves.", body: { name: "Sri Sai Sweets", ownerPhone: "+919876543210", city: "Guntur" }, response: { success: true, business: { id: 123, name: "Sri Sai Sweets" } } },
+      { method: "POST", path: "/api/v1/partner/businesses/123/transfer", description: "Give credit from your wallet (or take unused credit back with direction from_business).", body: { amountPaise: 100000, direction: "to_business" }, response: { success: true, partnerWalletPaise: 400000, businessBalancePaise: 100000 } },
+      { method: "PUT", path: "/api/v1/partner/selling-rates", description: "What your businesses pay per delivered message (never below wholesale). You earn the difference, added to your wallet daily. PUT /businesses/123/rates sets one business's price.", body: { marketingPaise: 50, utilityPaise: 12, otpPaise: null }, response: { success: true } },
+      { method: "POST", path: "/api/v1/partner/businesses/123/api-keys", description: "Make an API key for the business, then send messages for it with X-API-Key (/api/v1/messaging, /api/v1/me). Shown once.", body: { name: "Billing app" }, response: { success: true, key: "ntk_ent_…", keyId: 9 } },
+      { method: "GET", path: "/api/v1/partner/businesses/123", description: "Balance, plan, prices, daily messaging limit and quality, usage by day.", body: null, response: { success: true, business: { id: 123, balancePaise: 100000, messaging: { quality: "high", dailyLimit: 2000 } } } },
+      { method: "POST", path: "/api/v1/partner/payments/77/approve", description: "Confirm a business's payment to you (reject with /reject and a reason).", body: {}, response: { success: true, businessBalancePaise: 160000 } },
+      { method: "PUT", path: "/api/v1/partner/webhook", description: "Get business.created, business.joined, payment.pending, topup.approved and earnings.settled events (signed X-NeuraTalk-Signature). The secret is shown once.", body: { url: "https://your-server.in/neuratalk" }, response: { success: true, secret: "whsec_…" } },
+    ],
+  },
+  {
     category: "Authentication",
     endpoints: [
       {
@@ -193,90 +206,62 @@ const API_ENDPOINTS = [
 ];
 
 const SDK_EXAMPLES = {
-  javascript: `import NeuraTalk from '@neuratalk/sdk';
+  javascript: `// npm install @neuratalk/sdk   (sdks/typescript in the NeuraTalk repo)
+import { BusinessClient, PartnerClient, verifyWebhookSignature } from '@neuratalk/sdk';
 
-const client = new NeuraTalk({
-  apiKey: 'your_api_key',
-  baseUrl: 'https://api.neuratalk.io'
+// Your business (header X-API-Key) — like the WhatsApp Cloud API
+const biz = new BusinessClient({ apiKey: process.env.NEURATALK_API_KEY });
+await biz.sendTemplate({ phone: '+919876543210' }, 42, { name: 'Ravi', order_id: 'A-1009' });
+await biz.sendText({ customerId: 17 }, 'Ready for pickup', {
+  buttons: [{ type: 'quick_reply', id: 'coming', title: "I'm coming" }],
 });
+const { challenge } = await biz.sendOtp({ phone: '+919876543210' }, 'login');
+await biz.verifyOtp(challenge.id, '482913');
 
-// Initialize a call with real-time translation
-const call = await client.calls.create({
-  calleeIdentifier: '+919876543210',
-  callType: 'voice',
-  myLanguage: 'en',
-  theirLanguage: 'bn',
-  translationEnabled: true,
-  translationMode: 'voice'
-});
+// Resellers (header X-Partner-Key)
+const partner = new PartnerClient({ partnerKey: process.env.NEURATALK_PARTNER_KEY });
+const { business } = await partner.createBusiness({ name: 'Sri Sai Sweets', ownerPhone: '+919812345678' });
+await partner.giveCredit(business.id, 100000);          // paise = ₹1,000
+const { key } = await partner.createBusinessApiKey(business.id);
 
-console.log(call.session.routeType);
-console.log(call.session.callerIdentityMode);
+// Webhook check (raw body!)
+verifyWebhookSignature(rawBody, req.get('X-NeuraTalk-Signature'), secret);`,
 
-// Listen for events
-call.on('connected', () => console.log('Call connected'));
-call.on('translation', (data) => {
-  console.log('Translated:', data.text);
-  console.log('Emotion:', data.emotion);
-});
+  python: `# pip install neuratalk   (sdks/python in the NeuraTalk repo)
+from neuratalk import BusinessClient, PartnerClient, verify_webhook_signature
 
-// End call
-await call.end();`,
+# Your business (header X-API-Key) — like the WhatsApp Cloud API
+biz = BusinessClient(os.environ["NEURATALK_API_KEY"])
+biz.send_template(42, phone="+919876543210", variables={"name": "Ravi", "order_id": "A-1009"})
+otp = biz.send_otp("login", phone="+919876543210")
+biz.verify_otp(otp["challenge"]["id"], "482913")
 
-  python: `from neuratalk import NeuraTalk
+# Resellers (header X-Partner-Key)
+partner = PartnerClient(os.environ["NEURATALK_PARTNER_KEY"])
+b = partner.create_business("Sri Sai Sweets", owner_phone="+919812345678")["business"]
+partner.give_credit(b["id"], 100000)                    # paise = ₹1,000
+key = partner.create_business_api_key(b["id"])["key"]`,
 
-client = NeuraTalk(
-    api_key='your_api_key',
-    base_url='https://api.neuratalk.io'
-)
+  curl: `# Send an approved template (business key)
+curl -X POST https://neuratalk.in/api/v1/messaging/messages \\
+  -H "X-API-Key: ntk_ent_..." -H "Content-Type: application/json" \\
+  -d '{"phone":"+919876543210","templateVersionId":42,"variables":{"name":"Ravi"}}'
 
-# Initialize a call with real-time translation
-call = client.calls.create(
-    callee_identifier='+919876543210',
-    call_type='voice',
-    my_language='en',
-    their_language='bn',
-    translation_enabled=True,
-    translation_mode='voice'
-)
+# Reply inside 24 hours
+curl -X POST https://neuratalk.in/api/v1/me/conversations/31/messages \\
+  -H "X-API-Key: ntk_ent_..." -H "Content-Type: application/json" \\
+  -d '{"content":"Yes, ready for pickup."}'
 
-print(call.session["routeType"])
-print(call.session["callerIdentityMode"])
-
-# Listen for translations
-for event in call.stream():
-    if event.type == 'translation':
-        print(f"Translated: {event.text}")
-        print(f"Emotion: {event.emotion}")
-
-# End call
-call.end()`,
-
-  curl: `# Request OTP
-curl -X POST https://api.neuratalk.io/api/auth/otp/request \\
-  -H "Content-Type: application/json" \\
-  -d '{"identifier": "user@example.com", "channel": "email"}'
-
-# Verify OTP
-curl -X POST https://api.neuratalk.io/api/auth/otp/verify \\
-  -H "Content-Type: application/json" \\
-  -d '{"identifier": "user@example.com", "channel": "email", "code": "123456"}'
-
-# Initiate Call
-curl -X POST https://api.neuratalk.io/api/calls/create \\
-  -H "Authorization: Bearer YOUR_TOKEN" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "calleeIdentifier": "+919876543210",
-    "callType": "voice",
-    "myLanguage": "en",
-    "theirLanguage": "bn",
-    "translationEnabled": true,
-    "translationMode": "voice"
-  }'`,
+# Reseller: create a business and give it ₹1,000
+curl -X POST https://neuratalk.in/api/v1/partner/businesses \\
+  -H "X-Partner-Key: ntk_ptr_..." -H "Content-Type: application/json" \\
+  -d '{"name":"Sri Sai Sweets","ownerPhone":"+919812345678"}'
+curl -X POST https://neuratalk.in/api/v1/partner/businesses/123/transfer \\
+  -H "X-Partner-Key: ntk_ptr_..." -H "Content-Type: application/json" \\
+  -d '{"amountPaise":100000,"direction":"to_business"}'`,
 
   websocket: `// Legacy meeting signaling example (not the primary LiveKit calling path)
-const ws = new WebSocket('wss://api.neuratalk.io/signaling');
+const ws = new WebSocket('wss://neuratalk.in/signaling');
 
 // Register client
 ws.send(JSON.stringify({

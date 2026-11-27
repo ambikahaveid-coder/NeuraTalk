@@ -72,6 +72,17 @@ Clients join through Embedded Signup and always own their account.
 | Low quality | Limit lowered one step | Limit not lowered. **Bad templates paused 3 h → 6 h → turned off.** NeuraTalk can turn one back on. |
 | Template quality | Not shown | High / Medium / Low / Pending shown per template, with paused or turned-off status |
 
+## 5b. What partners (resellers) get, compared with a WhatsApp BSP
+
+| WhatsApp gives a Solution Partner | NeuraTalk partner now has |
+|---|---|
+| Graph API with a partner token | **Partner API** at `/api/v1/partner` with `X-Partner-Key`. It covers businesses, credit, prices, plans, pause, payments, top-ups and usage. See [PARTNER_API.md](../api/PARTNER_API.md). |
+| Business tokens to send for clients | **Business API keys made by the partner**, active at once and revocable. They are used with the normal business API (`/api/v1/messaging`, `/api/v1/me`). |
+| Embedded Signup | **Sign-up link** `/p/<slug>/join`. A business signs up by itself under the partner. |
+| Webhooks per client WABA | Per-business webhooks through the API (`/api/v1/me/webhooks`), plus a **partner webhook**: business.created, business.joined, payment.pending, topup.approved, earnings.settled. Signed with HMAC-SHA256. |
+| SDKs and Postman | **TypeScript/JavaScript and Python SDKs** (`BusinessClient`, `PartnerClient`) and a Postman collection. Other languages can use the REST API. |
+| Credit line and own pricing | Wholesale wallet, the partner's own selling prices, and daily earnings (see section 5) |
+
 ## 6. Where to change things
 
 - **Super admin → Companies → Business message prices:**
@@ -97,6 +108,9 @@ Clients join through Embedded Signup and always own their account.
 - No Tech-Provider style "the business pays NeuraTalk directly while the partner only bills for software". Partners must buy credit and resell it (the Solution Partner model).
 - No GST tax invoices yet.
 - Volume discounts apply to the business's own monthly count, not across a partner's businesses.
+- The SDKs are not published to npm or PyPI yet. They are in the repo under `sdks/typescript` and `sdks/python`; publishing needs NeuraTalk's npm and PyPI accounts.
+- There are no PHP or Java SDKs. Those languages use the REST API and the Postman collection.
+- Partner webhooks are sent once and not retried. Business webhooks are retried.
 - The template quality rating uses blocks, offer opt-outs and reports. It does not use read rates.
 - Meta Verified (a paid blue tick) is not sold. NeuraTalk gives the verified tick free after its own review.
 

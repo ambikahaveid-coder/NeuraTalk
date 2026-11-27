@@ -2,6 +2,23 @@
 
 Official Python SDK for the NeuraTalk API.
 
+## Business messaging and partners (v1.1)
+
+```python
+from neuratalk import BusinessClient, PartnerClient
+
+# A business's own key (like the WhatsApp Cloud API): docs/api/BUSINESS_API.md
+biz = BusinessClient(os.environ["NEURATALK_API_KEY"])
+biz.send_template(42, phone="+919812345678", variables={"name": "Ravi", "order": "A-17"})
+biz.send_otp("login", phone="+919812345678")
+
+# Resellers (X-Partner-Key): docs/api/PARTNER_API.md
+partner = PartnerClient(os.environ["NEURATALK_PARTNER_KEY"])
+b = partner.create_business("Sri Sai Sweets", owner_phone="+919876543210")["business"]
+partner.give_credit(b["id"], 100_000)  # paise
+key = partner.create_business_api_key(b["id"])["key"]
+```
+
 ## Install
 
 ```bash

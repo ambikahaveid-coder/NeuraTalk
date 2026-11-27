@@ -104,6 +104,7 @@ import { registerSimpleSendApi } from "./modules/messaging/simple-send-api";
 import { registerAutomationAdminRoutes } from "./modules/messaging/automation-admin";
 import { registerMessageCreditRoutes } from "./modules/billing/message-credits";
 import { registerPartnerRoutes } from "./modules/partners/partners";
+import { registerPartnerApiBridge, registerPartnerApiRoutes } from "./modules/partners/partner-api";
 import { registerBusinessApiBridge } from "./modules/messaging/business-api";
 import { registerTemplateSendRoutes } from "./modules/messaging/template-routes";
 import { registerBusinessVerificationRoutes } from "./modules/business-verification/routes";
@@ -137,6 +138,7 @@ export async function registerRoutes(
   app.use(loadUser);
   // Business API key → its own business, before any business route.
   registerBusinessApiBridge(app);
+  registerPartnerApiBridge(app); // X-Partner-Key → /api/partner/<id>/...
   app.use(loadTenantContext);
 
   // Health check endpoint
@@ -254,6 +256,7 @@ export async function registerRoutes(
   registerAutomationAdminRoutes(app);
   registerMessageCreditRoutes(app);
   registerPartnerRoutes(app);
+  registerPartnerApiRoutes(app); console.log("[Routes] ✓ Partner API (keys, business keys, webhooks, sign-up link)");
   registerTemplateSendRoutes(app); console.log("[Routes] ✓ Business template send + 24h window routes");
   registerBusinessVerificationRoutes(app); console.log("[Routes] ✓ Business verification (blue tick) routes");
   registerMarketingRoutes(app); console.log("[Routes] ✓ Business marketing reporting routes (Phase 8B-R0)");

@@ -17,6 +17,8 @@ import { logger } from "../../observability";
 import { businessActorUserId } from "./api-routes";
 import { apiNotPaused, recordApiUse } from "./automation-admin";
 
+/** target ORG: the business's webhook routes live under /api/admin/orgs/<id>. */
+const ORG = "@org";
 type Rule = { method: string; path: RegExp; pattern: string; doc: string; target?: string };
 const id = "\\d+";
 const R = (method: string, p: string, doc: string, target?: string): Rule => ({ method, path: new RegExp(`^${p.replace(/:id/g, id)}$`), pattern: p, doc, target });
@@ -88,6 +90,12 @@ export const ROUTES: Rule[] = [
   R("GET", "/account", "Business account summary"),
   R("GET", "/messaging-stats", "Sent, delivered, read and received in the last 30 days"),
   R("GET", "/credits", "Wallet balance, plan, prices and spending (read-only)"),
+  // Webhooks: get customer messages, deliveries and reads pushed to your server (signed X-NeuraTalk-Signature)
+  R("GET", "/webhooks", "Your webhooks", ORG),
+  R("POST", "/webhooks", "Add a webhook: { url, subscribedEvents: [message.received, message.sent, message.delivered, message.read, message.failed] }. Returns the signing secret once", ORG),
+  R("PATCH", "/webhooks/:id", "Turn a webhook on or off", ORG),
+  R("DELETE", "/webhooks/:id", "Remove a webhook", ORG),
+  R("POST", "/webhooks/:id/rotate", "New signing secret for a webhook", ORG),
   // Media: get an upload address, PUT the file there, then send it as an attachment
   R("POST", "/media", "Get an address to upload a photo/video/document/voice file", "/api/uploads/request-url"),
 ];
@@ -119,7 +127,7 @@ export function registerBusinessApiBridge(app: Express): void {
           if (!actor) return res.status(403).json({ success: false, error: "This business has no active admin account." });
           req.user = actor;
           const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
-          req.url = (rule.target ?? `/api/business/${businessId}${sub}`) + query;
+          req.url = (rule.target === ORG ? `/api/admin/orgs/${businessId}${sub}` : rule.target ?? `/api/business/${businessId}${sub}`) + query;
           next();
         } catch (error) {
           logger.error("BusinessApi", "bridge failed", error instanceof Error ? error : new Error(String(error)));

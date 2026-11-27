@@ -2,6 +2,24 @@
 
 Official JavaScript/TypeScript SDK for the NeuraTalk API. Ships as a single dual ESM/CJS package — this covers both the "JavaScript SDK" and "TypeScript SDK" deliverables, since a modern TS-authored package compiled to plain JS with `.d.ts` types *is* the JS SDK, not a separate one.
 
+## Business messaging and partners (v1.1)
+
+```ts
+import { BusinessClient, PartnerClient } from "@neuratalk/sdk";
+
+// A business's own key (like the WhatsApp Cloud API): docs/api/BUSINESS_API.md
+const biz = new BusinessClient({ apiKey: process.env.NEURATALK_API_KEY! });
+await biz.sendTemplate({ phone: "+919812345678" }, 42, { name: "Ravi", order: "A-17" });
+await biz.sendText({ customerId: 7 }, "Your order is ready", { buttons: [{ type: "quick_reply", id: "ok", title: "OK" }] });
+const challenge = await biz.sendOtp({ phone: "+919812345678" }, "login");
+
+// Resellers (X-Partner-Key): docs/api/PARTNER_API.md
+const partner = new PartnerClient({ partnerKey: process.env.NEURATALK_PARTNER_KEY! });
+const { business } = await partner.createBusiness({ name: "Sri Sai Sweets", ownerPhone: "+919876543210" });
+await partner.giveCredit(business.id, 100_000); // paise
+const { key } = await partner.createBusinessApiKey(business.id);
+```
+
 ## Install
 
 ```bash

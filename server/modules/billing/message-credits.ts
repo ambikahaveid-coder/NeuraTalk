@@ -307,6 +307,11 @@ export function registerMessageCreditRoutes(app: Express): void {
         INSERT INTO business_recharge_requests (business_id, pack_id, kind, plan_id, price_paise, credit_paise, method, payment_reference, note, requested_by, partner_id)
         VALUES (${businessId}, ${d.packId ?? null}, ${kind}, ${d.planId ?? null}, ${price}, ${credit}, ${d.method}, ${d.paymentReference.toUpperCase()}, ${d.note ?? null}, ${req.user!.id}, ${partner?.partnerId ?? null})
         RETURNING *, (SELECT name FROM billing_plans WHERE id = plan_id) AS plan_name`));
+      if (partner) {
+        void import("../partners/partner-api").then((m) => m.notifyPartner(partner.partnerId, "payment.pending", {
+          requestId: r.id, businessId, kind, pricePaise: price, creditPaise: credit, method: d.method, paymentReference: d.paymentReference.toUpperCase(),
+        }));
+      }
       res.status(201).json({ success: true, request: presentRequest(r) });
     } catch (error) {
       if (String((error as { code?: string })?.code) === "23505" || /business_recharge_requests_ref_once/.test(String(error))) {
