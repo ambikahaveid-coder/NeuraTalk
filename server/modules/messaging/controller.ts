@@ -274,6 +274,10 @@ export async function postMessage(req: Request, res: Response) {
     if ((error as Error)?.name === "ServiceWindowClosedError") {
       return res.status(409).json({ success: false, code: "SERVICE_WINDOW_CLOSED", error: (error as Error).message });
     }
+    if ((error as Error)?.name === "TemplateSendError") {
+      const e = error as Error & { status?: number; code?: string };
+      return res.status(e.status ?? 400).json({ success: false, code: e.code, error: e.message });
+    }
     const message = error instanceof Error ? error.message : String(error);
     if (message === "VALIDATION_EMPTY_CONTENT") return badRequest(res, "content must not be empty");
     if (message === "VALIDATION_CONTENT_TOO_LONG") return badRequest(res, "content exceeds maximum length");

@@ -209,13 +209,25 @@ export async function creditsOverview(businessId: number) {
     WHERE business_id = ${businessId} AND day > (now() AT TIME ZONE 'Asia/Kolkata')::date - 30 ORDER BY day DESC, category`));
   const spent30 = usage.reduce((s, u) => s + Number(u.amount_paise), 0);
   const perDay = spent30 / 30;
+  const { monthCount } = await import("../messaging/pricing");
+  const [repliesThisMonth, utilityThisMonth, otpThisMonth] = await Promise.all([
+    monthCount(businessId, "service"), monthCount(businessId, "utility"), monthCount(businessId, "authentication"),
+  ]);
   return {
     balancePaise,
     lowBalancePaise: low,
     isLow: balancePaise < low,
     // Rough days left at the last 30 days' pace; only shown when it's a useful number (under a year).
     daysLeft: perDay > 0 && balancePaise / perDay < 365 ? Math.floor(balancePaise / perDay) : null,
-    rates: { marketingPaise: prices.marketingPaise, utilityPaise: prices.utilityPaise, otpPaise: prices.otpPaise, special: prices.special, freeReplies: true },
+    rates: {
+      marketingPaise: prices.marketingPaise, utilityPaise: prices.utilityPaise, otpPaise: prices.otpPaise, special: prices.special,
+      // Replies inside the 24-hour window: free up to freeServicePerMonth, then servicePaise (0 = always free).
+      freeReplies: prices.servicePaise <= 0, servicePaise: prices.servicePaise, freeServicePerMonth: prices.freeServicePerMonth,
+      freeEntryHours: prices.freeEntryHours, volumeTiers: prices.volumeTiers,
+    },
+    thisMonth: { replies: repliesThisMonth, utility: utilityThisMonth, otp: otpThisMonth },
+    /** Undelivered messages are refunded: OTP after 10 minutes, others after 30 days. */
+    payOnlyDelivered: true,
     // A partner's business buys from its partner: NeuraTalk's packs (and their bonus) don't apply.
     packs: partner ? [] : packs.map(presentPack),
     plan,
@@ -246,6 +258,14 @@ function validIds(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+const STATEMENT_LABEL: Record<string, string> = {
+  marketing: "Messages: offers (marketing)",
+  utility: "Messages: updates (utility)",
+  authentication: "Messages: codes (OTP)",
+  service: "Replies to customers (service)",
+  free_entry_point: "Messages free after an ad chat",
+  refund: "Refund: messages not delivered",
+};
 const csvCell = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const rupees = (p: number) => (p / 100).toFixed(2);
 
@@ -314,7 +334,7 @@ export function registerMessageCreditRoutes(app: Express): void {
       WHERE r.business_id = ${businessId} AND r.status = 'approved' AND r.decided_at > now() - interval '90 days' ORDER BY r.decided_at`));
     const lines = [
       ["Date", "Type", "Messages", "Amount (Rs)", "Reference"].join(","),
-      ...usage.map((u) => [u.day, `Messages: ${u.category}`, u.messages, `-${rupees(Number(u.amount_paise))}`, ""].map(csvCell).join(",")),
+      ...usage.map((u) => [u.day, STATEMENT_LABEL[u.category] ?? `Messages: ${u.category}`, u.messages, rupees(-Number(u.amount_paise)), ""].map(csvCell).join(",")),
       ...credits.map((c) => (c.kind === "plan"
         ? [new Date(c.decided_at!).toISOString().slice(0, 10), `Plan paid: ${c.plan_name ?? "plan"}`, "", rupees(c.price_paise), c.payment_reference]
         : [new Date(c.decided_at!).toISOString().slice(0, 10), "Credit added", "", rupees(c.credit_paise), c.payment_reference]).map(csvCell).join(",")),

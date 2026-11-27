@@ -26,7 +26,7 @@ import { renderTemplateContent, TemplateRenderError } from "../templates/render"
 import { isEligibleForChannel, linkCustomerToNeuraTalkUser } from "../customers/service";
 import { reserveBusinessThroughputSlot, reserveCustomerFrequencySlot } from "../campaigns/frequency";
 import { chargeCampaignMessage } from "../campaigns/billing";
-import { campaignPricePaise } from "./pricing";
+import { partnerShareOf, recordMessageCharge, safeQuote } from "./pricing";
 import { createDailyMessagingGate } from "./account-health";
 import { findOrCreateCustomerConversation } from "./service";
 import { deliverCommittedMessage } from "./delivery";
@@ -271,6 +271,12 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
     throw new TemplateSendError("This customer hasn't agreed to receive offers from you.", "NO_MARKETING_CONSENT", 409);
   }
 
+  // A template customers reacted badly to is paused (3 h, 6 h) or turned off, like WhatsApp.
+  const { checkTemplate, blockedMessage } = await import("./template-quality");
+  const quality = await checkTemplate(template.id, input.businessId);
+  const blocked = blockedMessage(quality);
+  if (blocked) throw new TemplateSendError(blocked, quality.status === "disabled" ? "TEMPLATE_DISABLED" : "TEMPLATE_PAUSED", 409);
+
   const gate = await createDailyMessagingGate(input.businessId);
   if (gate.restricted) throw new TemplateSendError("NeuraTalk has paused your business messages. See Tools → account health.", "BUSINESS_RESTRICTED", 403);
   if (!gate.allow(customer.id)) throw new TemplateSendError("You reached today's limit of new customer conversations.", "DAILY_LIMIT_REACHED", 429);
@@ -294,8 +300,8 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
     throw err;
   }
 
-  let price = 10;
-  try { price = await campaignPricePaise(template.category, input.businessId); } catch { /* default */ }
+  const quote = await safeQuote(input.businessId, template.category === MESSAGE_CATEGORY.MARKETING ? "marketing" : "utility", customer.linkedUserId, 10);
+  const price = quote.pricePaise;
 
   const result = await db.transaction(async (tx) => {
     if (template.category === MESSAGE_CATEGORY.MARKETING) {
@@ -304,7 +310,7 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
       const throughput = await reserveBusinessThroughputSlot(tx, input.businessId);
       if (!throughput.allowed) throw new TemplateSendError("Too many offers this hour. Try again later.", "THROUGHPUT_CAP", 429);
     }
-    const charge = await chargeCampaignMessage(tx, input.businessId, price, template.category);
+    const charge = await chargeCampaignMessage(tx, input.businessId, price, quote.statementCategory, partnerShareOf(quote));
     if (!charge.charged) {
       throw new TemplateSendError(
         charge.reason === "billing_not_configured" ? "Billing isn't set up for your business yet." : "Not enough balance in your wallet.",
@@ -327,6 +333,7 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
       templateId: template.id,
       metadata: templateMessageExtras(version),
     }).returning();
+    await recordMessageCharge(tx, message.id, quote);
     if (version.mediaUrl && version.mediaType && version.mediaUrl.startsWith("/objects/")) {
       await tx.insert(messagingAttachments).values({
         messageId: message.id,

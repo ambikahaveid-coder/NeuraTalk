@@ -101,6 +101,58 @@ export async function ensurePartnerTables(): Promise<void> {
     ON "partner_topups" (lower("payment_reference")) WHERE "status" IN ('pending', 'approved')`);
   // Business payments a partner confirms (business_recharge_requests from billing/message-credits.ts).
   await db.execute(sql`ALTER TABLE "business_recharge_requests" ADD COLUMN IF NOT EXISTS "partner_id" integer`);
+  // Selling rates (like a WhatsApp Solution Partner's own price list): the partner's
+  // default for all its businesses, and an optional rate per business.
+  for (const table of ["partners", "partner_businesses"]) {
+    for (const col of ["sell_marketing_paise", "sell_utility_paise", "sell_otp_paise"]) {
+      await db.execute(sql.raw(`ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${col}" integer`));
+    }
+  }
+  // Partner's earning per business per day: selling price − wholesale on each message.
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "partner_earnings_daily" (
+      "partner_id" integer NOT NULL,
+      "business_id" integer NOT NULL,
+      "day" date NOT NULL,
+      "messages" integer NOT NULL DEFAULT 0,
+      "amount_paise" bigint NOT NULL DEFAULT 0,
+      "settled_paise" bigint NOT NULL DEFAULT 0,
+      PRIMARY KEY ("partner_id", "business_id", "day")
+    )`);
+}
+
+/**
+ * Moves finished days' earnings into partner wallets, with one ledger line per
+ * partner ("earnings"). Safe to run on several servers at once: the rows are
+ * locked and marked settled in the same transaction.
+ */
+export async function settlePartnerEarnings(partnerId?: number): Promise<number> {
+  let moved = 0;
+  const partnerIds = partnerId ? [partnerId] : rows<{ partner_id: number }>(await db.execute(sql`
+    SELECT DISTINCT partner_id FROM partner_earnings_daily
+    WHERE day < (now() AT TIME ZONE 'Asia/Kolkata')::date AND amount_paise <> settled_paise`)).map((r) => r.partner_id);
+  for (const id of partnerIds) {
+    await db.transaction(async (tx) => {
+      const due = rows<{ business_id: number; day: string; amount_paise: string; settled_paise: string }>(await tx.execute(sql`
+        SELECT business_id, day, amount_paise, settled_paise FROM partner_earnings_daily
+        WHERE partner_id = ${id} AND day < (now() AT TIME ZONE 'Asia/Kolkata')::date AND amount_paise <> settled_paise
+        FOR UPDATE SKIP LOCKED`));
+      const delta = due.reduce((s, r) => s + Number(r.amount_paise) - Number(r.settled_paise), 0);
+      if (!due.length) return;
+      await tx.execute(sql`
+        UPDATE partner_earnings_daily SET settled_paise = amount_paise
+        WHERE partner_id = ${id} AND day < (now() AT TIME ZONE 'Asia/Kolkata')::date AND amount_paise <> settled_paise`);
+      if (delta === 0) return;
+      const [p] = rows<{ wallet_paise: string }>(await tx.execute(sql`
+        UPDATE partners SET wallet_paise = wallet_paise + ${delta}, updated_at = now() WHERE id = ${id} RETURNING wallet_paise`));
+      if (!p) return;
+      await tx.execute(sql`
+        INSERT INTO partner_ledger (partner_id, kind, amount_paise, balance_after_paise, note)
+        VALUES (${id}, 'earnings', ${delta}, ${Number(p.wallet_paise)}, ${`Earnings on ${due.length} business-day(s) of messages`})`);
+      moved += delta;
+    });
+  }
+  return moved;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -335,10 +387,13 @@ export function registerPartnerRoutes(app: Express): void {
   app.get(base, ...member, async (req: Request, res: Response) => {
     try {
       const partnerId = Number(req.params.partnerId);
+      await settlePartnerEarnings(partnerId).catch((e) => logger.warn("Partners", `settle earnings: ${String(e)}`));
       const [p] = rows<PartnerRow>(await db.execute(sql`SELECT * FROM partners WHERE id = ${partnerId}`));
       if (!p) return res.status(404).json({ success: false, error: "Partner not found." });
       const businesses = rows<Record<string, unknown>>(await db.execute(sql`
         SELECT o.id, o.name, o.status, o.phone, o.created_at,
+          pb.sell_marketing_paise, pb.sell_utility_paise, pb.sell_otp_paise,
+          (SELECT coalesce(sum(e.amount_paise), 0) FROM partner_earnings_daily e WHERE e.partner_id = pb.partner_id AND e.business_id = o.id AND e.day > (now() AT TIME ZONE 'Asia/Kolkata')::date - 30) AS earned30,
           coalesce(a.wallet_balance_paise, 0) AS balance, coalesce(a.is_blocked, false) AS blocked, a.blocked_reason,
           (SELECT coalesce(sum(u.amount_paise), 0) FROM business_message_usage_daily u WHERE u.business_id = o.id AND u.day > (now() AT TIME ZONE 'Asia/Kolkata')::date - 30) AS spent30,
           (SELECT coalesce(sum(u.messages), 0) FROM business_message_usage_daily u WHERE u.business_id = o.id AND u.day > (now() AT TIME ZONE 'Asia/Kolkata')::date - 30) AS messages30,
@@ -363,13 +418,21 @@ export function registerPartnerRoutes(app: Express): void {
       const { getNeuraTalkPaymentDetails } = await import("../billing/message-credits");
       const plans = rows<{ id: number; name: string; price_in_paise: number; included_minutes: number; duration_days: number }>(await db.execute(sql`
         SELECT id, name, price_in_paise, included_minutes, duration_days FROM billing_plans WHERE plan_type = 'b2b' AND is_enabled AND price_in_paise > 0 ORDER BY display_order, price_in_paise`));
+      const [earn] = rows<{ today: string; last30: string; settled30: string }>(await db.execute(sql`
+        SELECT coalesce(sum(amount_paise) FILTER (WHERE day = (now() AT TIME ZONE 'Asia/Kolkata')::date), 0) AS today,
+               coalesce(sum(amount_paise) FILTER (WHERE day > (now() AT TIME ZONE 'Asia/Kolkata')::date - 30), 0) AS last30,
+               coalesce(sum(settled_paise) FILTER (WHERE day > (now() AT TIME ZONE 'Asia/Kolkata')::date - 30), 0) AS settled30
+        FROM partner_earnings_daily WHERE partner_id = ${partnerId}`));
+      const wholesale = { marketingPaise: p.marketing_paise ?? std.marketingPaise, utilityPaise: p.utility_paise ?? std.utilityPaise, otpPaise: p.otp_paise ?? std.otpPaise };
+      const pr = p as PartnerRow & { sell_marketing_paise?: number | null; sell_utility_paise?: number | null; sell_otp_paise?: number | null };
       res.json({
         success: true,
         partner: presentPartner(p),
         role: req.user!.role === "super_admin" ? "owner" : await membership(req.user!.id, partnerId),
-        wholesaleRates: {
-          marketingPaise: p.marketing_paise ?? std.marketingPaise, utilityPaise: p.utility_paise ?? std.utilityPaise, otpPaise: p.otp_paise ?? std.otpPaise,
-        },
+        wholesaleRates: wholesale,
+        // What the partner's businesses pay by default (empty = wholesale, so the partner earns nothing per message).
+        sellingRates: { marketingPaise: pr.sell_marketing_paise ?? null, utilityPaise: pr.sell_utility_paise ?? null, otpPaise: pr.sell_otp_paise ?? null },
+        earnings: { todayPaise: Number(earn?.today ?? 0), last30Paise: Number(earn?.last30 ?? 0), settled30Paise: Number(earn?.settled30 ?? 0) },
         plans: plans.map((x) => ({ id: x.id, name: x.name, pricePaise: x.price_in_paise, includedMinutes: x.included_minutes, durationDays: x.duration_days })),
         neuratalkPayment: await getNeuraTalkPaymentDetails(),
         minTopupPaise: MIN_PARTNER_TOPUP_PAISE,
@@ -377,6 +440,8 @@ export function registerPartnerRoutes(app: Express): void {
           id: b.id, name: b.name, status: b.status, phone: b.phone, createdAt: b.created_at, balancePaise: Number(b.balance),
           pausedByPartner: Boolean(b.blocked) && String(b.blocked_reason ?? "").startsWith(PARTNER_PAUSE_PREFIX),
           blocked: Boolean(b.blocked), spent30Paise: Number(b.spent30), messages30: Number(b.messages30), planName: b.plan_name, planEndsAt: b.plan_ends,
+          earned30Paise: Number(b.earned30 ?? 0),
+          sellingRates: { marketingPaise: (b.sell_marketing_paise as number | null) ?? null, utilityPaise: (b.sell_utility_paise as number | null) ?? null, otpPaise: (b.sell_otp_paise as number | null) ?? null },
         })),
         pendingPayments: pending.map((r) => ({ id: r.id, businessId: r.business_id, businessName: r.business_name, kind: r.kind, planName: r.plan_name, pricePaise: r.price_paise, creditPaise: r.credit_paise, method: r.method, paymentReference: r.payment_reference, createdAt: r.created_at })),
         ledger: ledger.map((l) => ({ id: Number(l.id), kind: l.kind, amountPaise: Number(l.amount_paise), balanceAfterPaise: Number(l.balance_after_paise), businessId: l.business_id, businessName: l.business_name, reference: l.reference, note: l.note, createdAt: l.created_at })),
@@ -399,6 +464,45 @@ export function registerPartnerRoutes(app: Express): void {
       WHERE id = ${Number(req.params.partnerId)} RETURNING *`));
     await createAuditLog({ userId: req.user!.id, action: AUDIT_ACTION.SETTINGS_CHANGE as never, entityType: "partner", entityId: p.id, newValue: { brandName: d.brandName, upiId: pay.data.upiId } });
     res.json({ success: true, partner: presentPartner(p) });
+  });
+
+  // Selling rates: what the partner's businesses pay per message. Never below the
+  // partner's wholesale rate (empty = the wholesale rate).
+  const sellSchema = z.object({ marketingPaise: nullablePaise, utilityPaise: nullablePaise, otpPaise: nullablePaise });
+  async function checkSelling(partnerId: number, body: unknown) {
+    const parsed = sellSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new PartnerError(400, "BAD_RATES", "Rates are in paise (0–10,000); leave empty to use your wholesale rate.");
+    const { getMessagePrices } = await import("../messaging/pricing");
+    const std = await getMessagePrices();
+    const [p] = rows<PartnerRow>(await db.execute(sql`SELECT * FROM partners WHERE id = ${partnerId}`));
+    const floor = { marketingPaise: p.marketing_paise ?? std.marketingPaise, utilityPaise: p.utility_paise ?? std.utilityPaise, otpPaise: p.otp_paise ?? std.otpPaise };
+    const names = { marketingPaise: "Marketing", utilityPaise: "Utility", otpPaise: "OTP" } as const;
+    for (const k of Object.keys(names) as Array<keyof typeof names>) {
+      const v = parsed.data[k];
+      if (v !== null && v < floor[k]) throw new PartnerError(400, "BELOW_WHOLESALE", `${names[k]} can't be below your wholesale rate of ${floor[k]} paise.`);
+    }
+    return parsed.data;
+  }
+  app.put(`${base}/selling-rates`, ...owner, async (req: Request, res: Response) => {
+    const partnerId = Number(req.params.partnerId);
+    try {
+      const d = await checkSelling(partnerId, req.body);
+      await db.execute(sql`UPDATE partners SET sell_marketing_paise = ${d.marketingPaise}, sell_utility_paise = ${d.utilityPaise}, sell_otp_paise = ${d.otpPaise}, updated_at = now() WHERE id = ${partnerId}`);
+      await createAuditLog({ userId: req.user!.id, action: AUDIT_ACTION.SETTINGS_CHANGE as never, entityType: "partner_selling_rates", entityId: partnerId, newValue: d });
+      res.json({ success: true, sellingRates: d });
+    } catch (error) { return fail(res, error, "Couldn't save the rates."); }
+  });
+  app.put(`${base}/businesses/:businessId/rates`, ...owner, async (req: Request, res: Response) => {
+    const partnerId = Number(req.params.partnerId), businessId = Number(req.params.businessId);
+    if (!validId(businessId)) return res.status(400).json({ success: false, error: "Invalid id." });
+    if (!(await ownsBusiness(partnerId, businessId))) return res.status(404).json({ success: false, error: "Business not found." });
+    try {
+      const d = await checkSelling(partnerId, req.body);
+      await db.execute(sql`UPDATE partner_businesses SET sell_marketing_paise = ${d.marketingPaise}, sell_utility_paise = ${d.utilityPaise}, sell_otp_paise = ${d.otpPaise}
+        WHERE partner_id = ${partnerId} AND business_id = ${businessId}`);
+      await createAuditLog({ userId: req.user!.id, organizationId: businessId, action: AUDIT_ACTION.SETTINGS_CHANGE as never, entityType: "partner_business_rates", entityId: businessId, newValue: { partnerId, ...d } });
+      res.json({ success: true, sellingRates: d });
+    } catch (error) { return fail(res, error, "Couldn't save the rates."); }
   });
 
   app.post(`${base}/businesses`, ...member, async (req: Request, res: Response) => {

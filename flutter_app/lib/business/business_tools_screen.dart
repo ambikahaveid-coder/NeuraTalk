@@ -215,7 +215,7 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
           ),
         ]),
         const SizedBox(height: 10),
-        Text('You can message ${_n(limit)} customers a day${h['pinned'] == true ? ' (set by NeuraTalk)' : ''}',
+        Text('You can message ${limit >= 1000000000 ? 'unlimited' : _n(limit)} customers a day${h['pinned'] == true ? ' (set by NeuraTalk)' : ''}',
             style: TextStyle(color: AppColors.textPrimary)),
         const SizedBox(height: 6),
         ClipRRect(

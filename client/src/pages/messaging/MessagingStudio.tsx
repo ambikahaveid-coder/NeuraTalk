@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { getAuthToken, useAuth } from "@/hooks/use-auth";
-import { QUALITY_LABEL, NOTICE_LABEL, rupees, type AccountHealth } from "@/lib/account-health";
+import { QUALITY_LABEL, NOTICE_LABEL, TEMPLATE_QUALITY_LABEL, limitLabel, rupees, type AccountHealth, type TemplateQualityRow } from "@/lib/account-health";
 import { cn } from "@/lib/utils";
 import { PriceTag } from "@/components/BusinessMessageExtras";
 
@@ -195,6 +195,8 @@ export default function MessagingStudio({ businessId }: { businessId: number }) 
  */
 function AccountHealthCard({ base }: { base: string }) {
   const q = useQuery<{ health: AccountHealth }>({ queryKey: [base, "messaging", "health"], queryFn: () => call("GET", `${base}/messaging/health`), retry: false });
+  const tq = useQuery<{ templates: TemplateQualityRow[] }>({ queryKey: [base, "template-quality"], queryFn: () => call("GET", `${base}/template-quality`), retry: false });
+  const rated = (tq.data?.templates ?? []).filter((t) => t.quality !== "unknown" || t.status !== "active");
   const h = q.data?.health;
   if (q.isLoading) return null;
   if (!h) return null;
@@ -217,7 +219,7 @@ function AccountHealthCard({ base }: { base: string }) {
           <div>
             <p className="text-xs text-muted-foreground">Daily limit</p>
             <p className="mt-1 text-lg font-semibold" data-testid="text-health-limit">
-              {h.effectiveLimit.toLocaleString("en-IN")} customers
+              {limitLabel(h.effectiveLimit)} customers
               {h.pinned && <span className="ml-2 text-xs font-normal text-muted-foreground">set by NeuraTalk</span>}
             </p>
           </div>
@@ -253,7 +255,23 @@ function AccountHealthCard({ base }: { base: string }) {
             Prices per delivered message: offers {rupees(h.prices.marketingPaise)} · order updates {rupees(h.prices.utilityPaise)} · codes {rupees(h.prices.otpPaise)}
           </p>
         )}
-        <p className="text-xs text-muted-foreground">Replies to customers who message you first never count toward the limit.</p>
+        {rated.length > 0 && (
+          <div className="space-y-1" data-testid="template-quality-list">
+            <p className="text-xs font-medium text-muted-foreground">Template quality</p>
+            {rated.slice(0, 8).map((t) => (
+              <p key={t.templateId} className="text-xs flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{t.name ?? `Template ${t.templateId}`}</span>
+                <span className={`rounded-full px-2 py-0.5 ${TEMPLATE_QUALITY_LABEL[t.quality].className}`}>{TEMPLATE_QUALITY_LABEL[t.quality].text}</span>
+                {t.status === "paused" && <span className="text-amber-700 dark:text-amber-300">Paused until {new Date(t.pausedUntil!).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+                {t.status === "disabled" && <span className="text-red-700 dark:text-red-300">Turned off — change it and ask NeuraTalk support</span>}
+              </p>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Replies to customers who message you first never count toward the limit. A template many customers block or report is paused
+          (3 hours, then 6 hours, then turned off), like on WhatsApp. You pay only for messages that reach the customer: undelivered ones are refunded.
+        </p>
       </CardContent>
     </Card>
   );

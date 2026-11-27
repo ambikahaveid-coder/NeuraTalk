@@ -13,7 +13,30 @@ String _rs(num paise, {int digits = 2}) {
   return '₹${digits == 0 && v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)}';
 }
 
-const _category = {'marketing': 'Offers', 'utility': 'Order & account updates', 'authentication': 'Verification codes'};
+const _category = {
+  'marketing': 'Offers', 'utility': 'Order & account updates', 'authentication': 'Verification codes',
+  'service': 'Replies to customers', 'free_entry_point': 'Free after an ad chat', 'refund': 'Refunds (not delivered)',
+};
+
+/// What is free and what is refunded (server: messaging/pricing.ts, same model as WhatsApp Business).
+String _freeRulesText(Map<String, dynamic> rates, Map<String, dynamic> thisMonth) {
+  String n(Object? v) => ((v as num?) ?? 0).toInt().toString();
+  final parts = <String>[];
+  if (rates['freeReplies'] == false) {
+    parts.add('Replies to a customer who wrote in the last 24 hours: first ${n(rates['freeServicePerMonth'])} a month free '
+        '(${n(thisMonth['replies'])} used), then ${_rs((rates['servicePaise'] as num?) ?? 0)} each.');
+  } else {
+    parts.add('Replies to a customer who wrote in the last 24 hours: free.');
+  }
+  final hours = ((rates['freeEntryHours'] as num?) ?? 0).toInt();
+  if (hours > 0) parts.add('Everything is free for $hours hours after a customer starts a chat from your ad.');
+  final tiers = (rates['volumeTiers'] as List? ?? const []).whereType<Map>().toList();
+  if (tiers.isNotEmpty) {
+    parts.add('Monthly discount on updates and codes: ${tiers.map((t) => '${t['discountPercent']}% off from ${t['fromMessages']}').join(', ')}.');
+  }
+  parts.add('You pay only for messages that reach the customer; undelivered ones are refunded. Customers not on NeuraTalk: never charged.');
+  return parts.join(' ');
+}
 const _methods = {'upi': 'UPI', 'bank_transfer': 'Bank transfer', 'cheque': 'Cheque', 'cash_deposit': 'Cash deposit'};
 
 /// Message credits: balance, prices, buy credit (pay by UPI/bank, send the
@@ -185,7 +208,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         _line('Order & account updates', _rs(rates['utilityPaise'] as num)),
         _line('Verification codes', _rs(rates['otpPaise'] as num)),
         const SizedBox(height: 6),
-        Text('Replies to a customer who wrote in the last 24 hours: free. Customers not on NeuraTalk: never charged.',
+        Text(_freeRulesText(rates, d['thisMonth'] is Map ? Map<String, dynamic>.from(d['thisMonth'] as Map) : const {}),
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
       ])),
       Padding(

@@ -20,11 +20,14 @@ import { getAuthToken, useAuth } from "@/hooks/use-auth";
  */
 
 type Brand = { id: number; brandName: string; slug: string; logoUrl: string | null; primaryColor: string | null; supportEmail: string | null; supportPhone: string | null };
-type Biz = { id: number; name: string; status: string; phone: string | null; balancePaise: number; pausedByPartner: boolean; blocked: boolean; spent30Paise: number; messages30: number; planName: string | null; planEndsAt: string | null };
+type Biz = { id: number; name: string; status: string; phone: string | null; balancePaise: number; pausedByPartner: boolean; blocked: boolean; spent30Paise: number; messages30: number; planName: string | null; planEndsAt: string | null; earned30Paise?: number; sellingRates?: Rates };
+type Rates = { marketingPaise: number | null; utilityPaise: number | null; otpPaise: number | null };
 type Panel = {
   partner: Brand & { name: string; status: string; pauseReason: string | null; bonusPercent: number; walletPaise: number; paymentDetails: Record<string, string> };
   role: string;
   wholesaleRates: { marketingPaise: number; utilityPaise: number; otpPaise: number };
+  sellingRates?: Rates;
+  earnings?: { todayPaise: number; last30Paise: number; settled30Paise: number };
   plans: Array<{ id: number; name: string; pricePaise: number; includedMinutes: number; durationDays: number }>;
   neuratalkPayment: { ready: boolean; upiId: string; payeeName: string; bankName: string; accountNumber: string; ifsc: string; note: string };
   minTopupPaise: number;
@@ -50,7 +53,7 @@ const rs = (p: number) => `₹${(p / 100).toLocaleString("en-IN", { minimumFract
 const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—");
 const METHOD: Record<string, string> = { upi: "UPI", bank_transfer: "Bank transfer", cheque: "Cheque", cash_deposit: "Cash deposit" };
-const LEDGER: Record<string, string> = { topup: "Top-up from NeuraTalk", to_business: "Credit given to", from_business: "Credit taken back from", business_payment: "Business payment confirmed:", plan_for_business: "Plan for", refund: "Refund:" };
+const LEDGER: Record<string, string> = { topup: "Top-up from NeuraTalk", to_business: "Credit given to", from_business: "Credit taken back from", business_payment: "Business payment confirmed:", plan_for_business: "Plan for", refund: "Refund:", earnings: "Your earnings on messages" };
 
 function Copyable({ label, value }: { label: string; value: string }) {
   const { toast } = useToast();
@@ -137,11 +140,12 @@ function PartnerWorkspace({ partnerId, userName, onLogout }: { partnerId: number
             <span><strong>NeuraTalk paused this partner account.</strong> {d.partner.pauseReason} You can look, but not move money or add businesses. Contact support@mindwhile.com.</span>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[
             ["Partner wallet", rs(d.partner.walletPaise)],
             ["Businesses", String(d.businesses.length)],
             ["Paid messages (30 days)", d.businesses.reduce((s, b) => s + b.messages30, 0).toLocaleString("en-IN")],
+            ["Your earnings (30 days)", rs(d.earnings?.last30Paise ?? 0)],
             ["Waiting for you", String(d.pendingPayments.length)],
           ].map(([l, v]) => (
             <Card key={l}><CardContent className="p-4"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 text-2xl font-semibold">{v}</p></CardContent></Card>
@@ -250,6 +254,15 @@ function ManageBusiness({ biz, d, partnerId, isOwner, refresh, fail, onClose }: 
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-3">
         {!isOwner && <p className="text-sm text-muted-foreground md:col-span-3">Only the partner owner can move money or pause a business.</p>}
+        <div className="md:col-span-3">
+          <SellingRatesForm
+            title={`Price for ${live.name}`}
+            hint={`Empty = your standard selling price. You earn ${live.earned30Paise ? rs(live.earned30Paise) : "₹0.00"} from this business in 30 days.`}
+            initial={live.sellingRates ?? { marketingPaise: null, utilityPaise: null, otpPaise: null }}
+            wholesale={d.wholesaleRates}
+            path={`/api/partner/${partnerId}/businesses/${biz.id}/rates`}
+            disabled={!isOwner} refresh={refresh} fail={fail} testId="partner-business-rates" />
+        </div>
         <div className="space-y-2">
           <Label>Give or take back credit (₹)</Label>
           <Input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1000" disabled={!isOwner} data-testid="input-transfer-amount" />
@@ -330,6 +343,13 @@ function WalletTab({ d, partnerId, isOwner, refresh, fail }: TabProps) {
   const np = d.neuratalkPayment;
   return (
     <div className="space-y-4">
+      <SellingRatesForm
+        title="Your selling prices"
+        hint={`What your businesses pay per delivered message (like a WhatsApp Solution Partner's price list). Your wholesale cost: offers ${rs(d.wholesaleRates.marketingPaise)}, updates ${rs(d.wholesaleRates.utilityPaise)}, codes ${rs(d.wholesaleRates.otpPaise)}. The difference on every message is yours: it is added to your wallet each day. Today so far: ${rs(d.earnings?.todayPaise ?? 0)}.`}
+        initial={d.sellingRates ?? { marketingPaise: null, utilityPaise: null, otpPaise: null }}
+        wholesale={d.wholesaleRates}
+        path={`/api/partner/${partnerId}/selling-rates`}
+        disabled={!isOwner} refresh={refresh} fail={fail} testId="partner-selling-rates" />
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Buy wholesale credit from NeuraTalk</CardTitle>
@@ -431,5 +451,48 @@ function SettingsTab({ d, partnerId, isOwner, refresh, fail }: TabProps) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Selling prices in rupees (stored in paise). Empty = wholesale (or the partner's standard selling price, per business). */
+function SellingRatesForm({ title, hint, initial, wholesale, path, disabled, refresh, fail, testId }: {
+  title: string; hint: string; initial: Rates; wholesale: { marketingPaise: number; utilityPaise: number; otpPaise: number };
+  path: string; disabled: boolean; refresh: () => void; fail: (e: Error) => void; testId: string;
+}) {
+  const { toast } = useToast();
+  const toRs = (v: number | null) => (v === null || v === undefined ? "" : (v / 100).toFixed(2));
+  const [v, setV] = useState({ marketingPaise: toRs(initial.marketingPaise), utilityPaise: toRs(initial.utilityPaise), otpPaise: toRs(initial.otpPaise) });
+  const save = useMutation({
+    mutationFn: () => {
+      const paise = (x: string) => (x.trim() === "" ? null : Math.round(Number(x) * 100));
+      return call("PUT", path, { marketingPaise: paise(v.marketingPaise), utilityPaise: paise(v.utilityPaise), otpPaise: paise(v.otpPaise) });
+    },
+    onSuccess: () => { toast({ title: "Prices saved", description: "New messages are charged at these prices." }); refresh(); },
+    onError: fail,
+  });
+  const rows: Array<[keyof typeof v, string]> = [["marketingPaise", "Offers"], ["utilityPaise", "Updates"], ["otpPaise", "Codes (OTP)"]];
+  return (
+    <Card data-testid={testId}>
+      <CardHeader><CardTitle className="text-base">{title}</CardTitle><CardDescription>{hint}</CardDescription></CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {rows.map(([k, label]) => {
+            const n = Number(v[k]);
+            const margin = v[k].trim() === "" ? null : Math.round(n * 100) - wholesale[k];
+            return (
+              <div key={k} className="space-y-1">
+                <Label htmlFor={`${testId}-${k}`}>{label} (₹)</Label>
+                <Input id={`${testId}-${k}`} type="number" step="0.01" min={wholesale[k] / 100} placeholder={(wholesale[k] / 100).toFixed(2)} value={v[k]}
+                  onChange={(e) => setV({ ...v, [k]: e.target.value })} disabled={disabled} data-testid={`${testId}-${k}`} />
+                <p className={`text-xs ${margin !== null && margin < 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                  {margin === null ? "Wholesale" : margin < 0 ? "Below your wholesale cost" : `You earn ${rs(margin)} per message`}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+        <Button size="sm" disabled={disabled || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save prices"}</Button>
+      </CardContent>
+    </Card>
   );
 }

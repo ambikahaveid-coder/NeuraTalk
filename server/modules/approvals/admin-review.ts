@@ -16,7 +16,8 @@ import { requireAuth, requireSuperAdmin } from "../../role-middleware";
 import { logger } from "../../observability";
 import { approveRequest, rejectRequest, AlreadyDecidedError, NotFoundError, ValidationError } from "./service";
 import { getAccountHealth, setMessagingLimit, MESSAGING_TIERS, type AccountHealth } from "../messaging/account-health";
-import { getMessagePrices, setMessagePrices } from "../messaging/pricing";
+import { getMessagePrices, setMessagePrices, WHATSAPP_INDIA_REFERENCE } from "../messaging/pricing";
+import { listTemplateQuality, reenableTemplate } from "../messaging/template-quality";
 import { addPolicyAction, listPolicyActions } from "../messaging/policy";
 import { sendPushNotification } from "../../firebase-admin";
 
@@ -155,15 +156,36 @@ export function registerTemplateReviewRoutes(app: Express): void {
   app.get("/api/admin/messaging-overview", requireAuth, requireSuperAdmin, messagingOverview);
   // Business message prices (paise per delivered message).
   app.get("/api/admin/messaging-prices", requireAuth, requireSuperAdmin, async (_req, res) => {
-    return res.json({ success: true, prices: await getMessagePrices() });
+    return res.json({ success: true, prices: await getMessagePrices(), whatsappIndia: WHATSAPP_INDIA_REFERENCE });
   });
   app.put("/api/admin/messaging-prices", requireAuth, requireSuperAdmin, async (req, res) => {
     const paise = z.number().int().min(0).max(10_000);
-    const parsed = z.object({ marketingPaise: paise, utilityPaise: paise, otpPaise: paise }).safeParse(req.body ?? {});
-    if (!parsed.success) return res.status(400).json({ success: false, error: "Prices must be whole paise between 0 and 10,000." });
+    const parsed = z.object({
+      marketingPaise: paise, utilityPaise: paise, otpPaise: paise,
+      servicePaise: paise.optional(),
+      freeServicePerMonth: z.number().int().min(0).max(1_000_000).optional(),
+      freeEntryHours: z.number().int().min(0).max(168).optional(),
+      volumeTiers: z.array(z.object({ fromMessages: z.number().int().min(1).max(100_000_000), discountPercent: z.number().int().min(1).max(90) })).max(6).optional(),
+    }).safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ success: false, error: "Prices must be whole paise between 0 and 10,000; free entry up to 168 hours; discounts 1–90%." });
     const prices = await setMessagePrices(parsed.data, req.user!.id);
     logger.info("MessagingPrices", "Business message prices changed", { ...parsed.data, by: req.user!.id });
     return res.json({ success: true, prices });
+  });
+
+  // Template quality (paused / turned off templates) per business, and turning one back on.
+  app.get("/api/admin/companies/:id/template-quality", requireAuth, requireSuperAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ success: false, error: "Invalid company" });
+    return res.json({ success: true, templates: await listTemplateQuality(id) });
+  });
+  app.post("/api/admin/templates/:templateId/reenable", requireAuth, requireSuperAdmin, async (req, res) => {
+    const id = Number(req.params.templateId);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ success: false, error: "Invalid template" });
+    const ok = await reenableTemplate(id);
+    if (!ok) return res.status(404).json({ success: false, error: "This template was never paused." });
+    logger.info("TemplateQuality", "Template turned back on", { templateId: id, by: req.user!.id });
+    return res.json({ success: true });
   });
 
   // Warnings / restrictions on a business, with history.

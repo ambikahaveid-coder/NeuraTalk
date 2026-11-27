@@ -10,6 +10,7 @@ import { businessConversations, PERMISSIONS } from "@shared/schema";
 import { requireAuth, requireCompanyAccess, requirePermission } from "../../role-middleware";
 import { logger } from "../../observability";
 import { approvedTemplates, sendTemplateToCustomer, serviceWindowForBusinessConversation, TemplateSendError } from "./template-send";
+import { listTemplateQuality } from "./template-quality";
 
 function ids(req: Request): { businessId: number; conversationId: number } | null {
   const businessId = Number(req.params.businessId);
@@ -94,8 +95,22 @@ export function registerTemplateSendRoutes(app: Express): void {
     const p = ids(req);
     if (!p) return res.status(400).json({ success: false, error: "Invalid id" });
     try {
-      const list = await approvedTemplates(p.businessId);
-      return res.json({ success: true, templates: list });
+      const [list, quality] = await Promise.all([approvedTemplates(p.businessId), listTemplateQuality(p.businessId)]);
+      const byTemplate = new Map(quality.map((q) => [q.templateId, q]));
+      // Each template carries its quality (High / Medium / Low / Pending) and whether it is paused.
+      return res.json({ success: true, templates: list.map((t) => ({ ...t, quality: byTemplate.get(t.templateId) ?? null })) });
+    } catch (error) {
+      logger.error("Templates", "list failed", error as Error);
+      return res.status(500).json({ success: false, error: "Something went wrong" });
+    }
+  });
+
+  // Quality of all the business's templates (for the Templates screen).
+  app.get("/api/business/:businessId/template-quality", ...team, async (req: Request, res: Response) => {
+    const p = ids(req);
+    if (!p) return res.status(400).json({ success: false, error: "Invalid id" });
+    try {
+      return res.json({ success: true, templates: await listTemplateQuality(p.businessId) });
     } catch (error) {
       logger.error("Templates", "list failed", error as Error);
       return res.status(500).json({ success: false, error: "Something went wrong" });

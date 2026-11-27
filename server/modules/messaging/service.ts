@@ -837,7 +837,15 @@ export async function sendBusinessAgentMessage(input: CreateMessageInput): Promi
 
     await ensureUserParticipant(tx, bizConversation.conversationId, input.authenticatedUserId, "agent");
 
-    return createMessageTx(tx, input);
+    const created = await createMessageTx(tx, input);
+    // A reply inside the 24-hour window is a "service" message (WhatsApp's
+    // name): free up to the monthly allowance, then the admin's service price
+    // (₹0 unless NeuraTalk sets one). Order/payment status updates aren't counted.
+    if (!input.systemUpdate) {
+      const { chargeServiceReply } = await import("./pricing");
+      await chargeServiceReply(tx, input.businessId, created.message.id);
+    }
+    return created;
   });
 
   const customerUserId = await resolveCustomerUserIdForConversation(input.businessId, input.businessConversationId);

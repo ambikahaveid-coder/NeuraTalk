@@ -40,10 +40,18 @@ export interface ChargeResult {
  * actual message/delivery-intent creation -- so a charge and its
  * corresponding send either both commit or both roll back together.
  */
-export async function chargeMessage(tx: DbLike, businessId: number, costPaise: number, category?: MessageChargeCategory): Promise<ChargeResult> {
+export async function chargeMessage(
+  tx: DbLike,
+  businessId: number,
+  costPaise: number,
+  category?: MessageChargeCategory,
+  // A partner's business: the partner earns (selling price − wholesale) on this message.
+  partner?: { partnerId: number | null; sharePaise: number },
+): Promise<ChargeResult> {
   const [account] = await tx.select().from(billingAccounts).where(eq(billingAccounts.organizationId, businessId));
   if (!account) return { charged: false, reason: "billing_not_configured" };
   if (account.isBlocked) return { charged: false, reason: "insufficient_credit" };
+  costPaise = Math.max(0, Math.round(costPaise));
 
   const [updated] = await tx.update(billingAccounts)
     .set({ walletBalancePaise: sql`${billingAccounts.walletBalancePaise} - ${costPaise}`, updatedAt: new Date() })
@@ -60,5 +68,22 @@ export async function chargeMessage(tx: DbLike, businessId: number, costPaise: n
         messages = business_message_usage_daily.messages + 1,
         amount_paise = business_message_usage_daily.amount_paise + EXCLUDED.amount_paise`);
   }
+  if (partner?.partnerId && partner.sharePaise > 0 && typeof tx.execute === "function") {
+    await addPartnerEarning(tx.execute.bind(tx), partner.partnerId, businessId, partner.sharePaise, 1);
+  }
   return { charged: true, billingAccountId: account.id, costPaise };
+}
+
+/**
+ * Today's earning row for a partner (India date). Settled into the partner's
+ * wallet once the day is over (partners.ts settlePartnerEarnings). A refund
+ * adds a negative amount, so the partner never keeps a share of a refunded message.
+ */
+export async function addPartnerEarning(execute: typeof db.execute, partnerId: number, businessId: number, amountPaise: number, messages: number): Promise<void> {
+  await execute(sql`
+    INSERT INTO partner_earnings_daily (partner_id, business_id, day, messages, amount_paise)
+    VALUES (${partnerId}, ${businessId}, (now() AT TIME ZONE 'Asia/Kolkata')::date, ${messages}, ${amountPaise})
+    ON CONFLICT (partner_id, business_id, day) DO UPDATE SET
+      messages = partner_earnings_daily.messages + EXCLUDED.messages,
+      amount_paise = partner_earnings_daily.amount_paise + EXCLUDED.amount_paise`);
 }

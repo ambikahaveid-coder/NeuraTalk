@@ -4195,6 +4195,8 @@ export const CAMPAIGN_SKIP_REASON = {
   MESSAGING_LIMIT_REACHED: "messaging_limit_reached",
   // NeuraTalk restricted this business's campaigns (messaging/policy.ts).
   BUSINESS_RESTRICTED: "business_restricted",
+  // The template was paused or turned off for low quality (messaging/template-quality.ts).
+  TEMPLATE_PAUSED: "template_paused",
 } as const;
 export type CampaignSkipReason = typeof CAMPAIGN_SKIP_REASON[keyof typeof CAMPAIGN_SKIP_REASON];
 

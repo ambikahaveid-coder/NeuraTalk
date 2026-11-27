@@ -467,6 +467,8 @@ app.use((req, res, next) => {
     const { ensurePolicyTable } = await import("./modules/messaging/policy");
     await ensurePricesTable();
     await ensurePolicyTable();
+    const { ensureTemplateQualityTable } = await import("./modules/messaging/template-quality");
+    await ensureTemplateQualityTable();
     const { ensureReactionsTable } = await import("./modules/messaging/reactions");
     await ensureReactionsTable();
     const { ensureOrdersTable } = await import("./modules/messaging/orders");
@@ -576,6 +578,11 @@ app.use((req, res, next) => {
   await runStartupPhase("billing lifecycle scheduler", async () => {
     const { startBillingScheduler } = await import("./billing-scheduler");
     startBillingScheduler();
+  }, { optional: true, skip: isStartupSubsystemDisabled("cleanup_scheduler") });
+
+  await runStartupPhase("message refund scheduler", async () => {
+    const { startMessageRefundScheduler } = await import("./modules/messaging/message-refunds");
+    startMessageRefundScheduler();
   }, { optional: true, skip: isStartupSubsystemDisabled("cleanup_scheduler") });
 
   await runStartupPhase("webhook retry scheduler", async () => {

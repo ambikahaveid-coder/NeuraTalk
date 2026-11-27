@@ -22,7 +22,12 @@ interface Plan { id: number; name: string; description: string | null; pricePais
 interface CurrentPlan { name: string | null; status: string; endsAt: string | null; daysLeft: number | null; minutesRemaining: number; inGrace: boolean; graceEndsAt: string | null; suspended: boolean; endingSoon: boolean }
 interface Overview {
   balancePaise: number; lowBalancePaise: number; isLow: boolean; daysLeft: number | null;
-  rates: { marketingPaise: number; utilityPaise: number; otpPaise: number; special: boolean };
+  rates: {
+    marketingPaise: number; utilityPaise: number; otpPaise: number; special: boolean;
+    freeReplies?: boolean; servicePaise?: number; freeServicePerMonth?: number; freeEntryHours?: number;
+    volumeTiers?: Array<{ fromMessages: number; discountPercent: number }>;
+  };
+  thisMonth?: { replies: number; utility: number; otp: number };
   packs: Pack[];
   plan: CurrentPlan | null;
   plans: Plan[];
@@ -46,7 +51,10 @@ async function call<T = any>(method: string, path: string, body?: unknown): Prom
 }
 
 const rs = (p: number, digits = 2) => `₹${(p / 100).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: 2 })}`;
-const CATEGORY: Record<string, string> = { marketing: "Offers", utility: "Order & account updates", authentication: "Verification codes" };
+const CATEGORY: Record<string, string> = {
+  marketing: "Offers", utility: "Order & account updates", authentication: "Verification codes",
+  service: "Replies to customers", free_entry_point: "Free after an ad chat", refund: "Refunds (not delivered)",
+};
 const METHOD: Record<string, string> = { upi: "UPI", bank_transfer: "Bank transfer (NEFT/IMPS/RTGS)", cheque: "Cheque", cash_deposit: "Cash deposit at bank" };
 const STATUS: Record<string, { label: string; icon: React.ReactNode; variant: "secondary" | "outline" | "destructive" | "default" }> = {
   pending: { label: "Waiting for confirmation", icon: <Clock className="h-3 w-3" />, variant: "outline" },
@@ -142,14 +150,26 @@ export default function MessageCreditsSection({ base }: { base: string }) {
         <Card><CardContent className="p-4">
           <p className="text-xs text-muted-foreground">Spent in the last 30 days</p>
           <p className="mt-1 text-3xl font-semibold">{rs(d.spent30dPaise)}</p>
-          <p className="text-xs text-muted-foreground">{(() => { const n = d.usage.reduce((s, u) => s + u.messages, 0); return `${n.toLocaleString("en-IN")} paid message${n === 1 ? "" : "s"}`; })()}</p>
+          <p className="text-xs text-muted-foreground">{(() => { const n = d.usage.filter((u) => u.amountPaise > 0).reduce((s, u) => s + u.messages, 0); return `${n.toLocaleString("en-IN")} paid message${n === 1 ? "" : "s"}`; })()}</p>
         </CardContent></Card>
         <Card><CardContent className="space-y-1 p-4">
           <p className="text-xs text-muted-foreground">Your price per delivered message {d.rates.special && <Badge variant="secondary" className="ml-1">Special rate</Badge>}</p>
           <p className="text-sm">Offers <strong>{rs(d.rates.marketingPaise)}</strong></p>
           <p className="text-sm">Order & account updates <strong>{rs(d.rates.utilityPaise)}</strong></p>
           <p className="text-sm">Verification codes <strong>{rs(d.rates.otpPaise)}</strong></p>
-          <p className="text-xs text-muted-foreground">Replies to a customer who wrote in the last 24 hours: free. Customers not on NeuraTalk: never charged.</p>
+          <p className="text-xs text-muted-foreground" data-testid="text-free-replies">
+            {d.rates.freeReplies !== false
+              ? "Replies to a customer who wrote in the last 24 hours: free."
+              : `Replies to a customer who wrote in the last 24 hours: first ${(d.rates.freeServicePerMonth ?? 0).toLocaleString("en-IN")} a month free (${(d.thisMonth?.replies ?? 0).toLocaleString("en-IN")} used), then ${rs(d.rates.servicePaise ?? 0)} each.`}
+            {(d.rates.freeEntryHours ?? 0) > 0 && ` Everything is free for ${d.rates.freeEntryHours} hours after a customer starts a chat from your ad.`}
+            {" "}You pay only for messages that reach the customer; undelivered ones are refunded. Customers not on NeuraTalk: never charged.
+          </p>
+          {(d.rates.volumeTiers?.length ?? 0) > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="text-volume-tiers">
+              Monthly discount on updates and codes: {d.rates.volumeTiers!.map((t) => `${t.discountPercent}% off from ${t.fromMessages.toLocaleString("en-IN")}`).join(", ")}.
+              This month: {(d.thisMonth?.utility ?? 0).toLocaleString("en-IN")} updates, {(d.thisMonth?.otp ?? 0).toLocaleString("en-IN")} codes.
+            </p>
+          )}
         </CardContent></Card>
       </div>
 
@@ -305,7 +325,7 @@ export default function MessageCreditsSection({ base }: { base: string }) {
         <CardHeader className="flex flex-row items-start justify-between space-y-0">
           <div>
             <CardTitle className="text-base">Where the money went (30 days)</CardTitle>
-            <CardDescription>Only delivered paid messages are counted.</CardDescription>
+            <CardDescription>Messages that never reached the customer are refunded and shown as refunds.</CardDescription>
           </div>
           {isAdmin && (
             <Button size="sm" variant="outline" onClick={async () => {

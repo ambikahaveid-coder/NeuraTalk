@@ -41,7 +41,7 @@ import { findOrCreateCustomerConversation } from "../messaging/service";
 import { deliverCommittedMessage } from "../messaging/delivery";
 import { linkCustomerToNeuraTalkUser } from "../customers/service";
 import { chargeUtilityMessage, PLACEHOLDER_COST_PER_UTILITY_MESSAGE_PAISE } from "./billing";
-import { getMessagePricesFor } from "../messaging/pricing";
+import { partnerShareOf, recordMessageCharge, safeQuote } from "../messaging/pricing";
 import { createAuditLog, AUDIT_ACTION_UTILITY } from "./audit";
 
 export class NotFoundError extends Error {
@@ -199,7 +199,8 @@ export async function triggerUtilityMessage(businessId: number, input: TriggerUt
     }
 
     // Price set by NeuraTalk in Admin (defaults to the old fixed price).
-    const charge = await chargeUtilityMessage(tx, businessId, (await getMessagePricesFor(businessId)).utilityPaise ?? PLACEHOLDER_COST_PER_UTILITY_MESSAGE_PAISE, "utility");
+    const quote = await safeQuote(businessId, "utility", customer.linkedUserId, PLACEHOLDER_COST_PER_UTILITY_MESSAGE_PAISE);
+    const charge = await chargeUtilityMessage(tx, businessId, quote.pricePaise, quote.statementCategory, partnerShareOf(quote));
     if (!charge.charged) {
       return fail(charge.reason === "billing_not_configured" ? UTILITY_FAILURE_REASON.BILLING_NOT_CONFIGURED : UTILITY_FAILURE_REASON.INSUFFICIENT_CREDIT);
     }
@@ -217,6 +218,7 @@ export async function triggerUtilityMessage(businessId: number, input: TriggerUt
       content: rendered,
       templateId: resolvedTemplate.templateId,
     }).returning();
+    await recordMessageCharge(tx, message.id, quote);
 
     await tx.insert(messagingDeliveries).values({
       messageId: message.id, participantId: customerParticipant.id, status: MESSAGE_DELIVERY_STATUS.QUEUED,

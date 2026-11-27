@@ -1022,7 +1022,7 @@ function CompaniesSection() {
                         <CompanyMessagingHealth
                           companyId={company.id}
                           health={overviewData?.health?.[company.id]}
-                          tiers={overviewData?.tiers ?? [250, 1000, 10000, 100000]}
+                          tiers={overviewData?.tiers ?? [250, 2000, 10000, 100000, 1_000_000_000]}
                         />
                       )}
                     </div>
@@ -1232,11 +1232,15 @@ function CompaniesSection() {
 }
 
 /** A readable line for an audit entry; grants of minutes say who got what. */
-/** What businesses pay per delivered message, by category (paise). */
+/** What businesses pay per delivered message, by category (paise) -- WhatsApp Business Platform's model. */
+type PriceDraft = { marketingPaise: string; utilityPaise: string; otpPaise: string; servicePaise: string; freeServicePerMonth: string; freeEntryHours: string; tiers: Array<{ fromMessages: string; discountPercent: string }> };
 function MessagePricesCard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data } = useQuery<{ prices: { marketingPaise: number; utilityPaise: number; otpPaise: number; updatedAt: string | null } }>({
+  const { data } = useQuery<{
+    prices: { marketingPaise: number; utilityPaise: number; otpPaise: number; servicePaise: number; freeServicePerMonth: number; freeEntryHours: number; volumeTiers: Array<{ fromMessages: number; discountPercent: number }>; updatedAt: string | null };
+    whatsappIndia?: { marketingPaise: number; utilityPaise: number; authenticationPaise: number; freeServicePerMonth: number; checkedOn: string };
+  }>({
     queryKey: ["/api/admin/messaging-prices"],
     queryFn: async () => {
       const res = await fetch("/api/admin/messaging-prices", { headers: { Authorization: `Bearer ${getAuthToken()}` } });
@@ -1244,14 +1248,22 @@ function MessagePricesCard() {
       return res.json();
     },
   });
-  const [draft, setDraft] = useState<{ marketingPaise: string; utilityPaise: string; otpPaise: string } | null>(null);
+  const [draft, setDraft] = useState<PriceDraft | null>(null);
   const prices = data?.prices;
-  const values = draft ?? (prices
-    ? { marketingPaise: String(prices.marketingPaise), utilityPaise: String(prices.utilityPaise), otpPaise: String(prices.otpPaise) }
+  const values: PriceDraft | null = draft ?? (prices
+    ? {
+        marketingPaise: String(prices.marketingPaise), utilityPaise: String(prices.utilityPaise), otpPaise: String(prices.otpPaise),
+        servicePaise: String(prices.servicePaise ?? 0), freeServicePerMonth: String(prices.freeServicePerMonth ?? 1000), freeEntryHours: String(prices.freeEntryHours ?? 72),
+        tiers: (prices.volumeTiers ?? []).map((t) => ({ fromMessages: String(t.fromMessages), discountPercent: String(t.discountPercent) })),
+      }
     : null);
   const save = useMutation({
     mutationFn: async () => {
-      const body = { marketingPaise: Number(values!.marketingPaise), utilityPaise: Number(values!.utilityPaise), otpPaise: Number(values!.otpPaise) };
+      const body = {
+        marketingPaise: Number(values!.marketingPaise), utilityPaise: Number(values!.utilityPaise), otpPaise: Number(values!.otpPaise),
+        servicePaise: Number(values!.servicePaise), freeServicePerMonth: Number(values!.freeServicePerMonth), freeEntryHours: Number(values!.freeEntryHours),
+        volumeTiers: values!.tiers.filter((t) => t.fromMessages && t.discountPercent).map((t) => ({ fromMessages: Number(t.fromMessages), discountPercent: Number(t.discountPercent) })),
+      };
       const res = await fetch("/api/admin/messaging-prices", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken()}` },
@@ -1270,7 +1282,8 @@ function MessagePricesCard() {
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
   if (!values) return null;
-  const field = (key: "marketingPaise" | "utilityPaise" | "otpPaise", label: string, hint: string) => (
+  const wa = data?.whatsappIndia;
+  const field = (key: "marketingPaise" | "utilityPaise" | "otpPaise" | "servicePaise", label: string, hint: string, waPaise?: number) => (
     <div className="space-y-1">
       <Label htmlFor={`price-${key}`}>{label}</Label>
       <div className="flex items-center gap-2">
@@ -1278,23 +1291,59 @@ function MessagePricesCard() {
           onChange={(e) => setDraft({ ...values, [key]: e.target.value })} data-testid={`input-price-${key}`} />
         <span className="text-sm text-muted-foreground">paise · {rupees(Number(values[key]) || 0)}</span>
       </div>
+      <p className="text-xs text-muted-foreground">{hint}{waPaise !== undefined && <> · WhatsApp India: ₹{(waPaise / 100).toFixed(2)}</>}</p>
+    </div>
+  );
+  const num = (key: "freeServicePerMonth" | "freeEntryHours", label: string, hint: string, max: number) => (
+    <div className="space-y-1">
+      <Label htmlFor={`price-${key}`}>{label}</Label>
+      <Input id={`price-${key}`} type="number" min={0} max={max} className="w-28" value={values[key]}
+        onChange={(e) => setDraft({ ...values, [key]: e.target.value })} data-testid={`input-price-${key}`} />
       <p className="text-xs text-muted-foreground">{hint}</p>
     </div>
   );
+  const setTier = (i: number, k: "fromMessages" | "discountPercent", v: string) =>
+    setDraft({ ...values, tiers: values.tiers.map((t, j) => (j === i ? { ...t, [k]: v } : t)) });
   return (
     <Card data-testid="card-message-prices">
       <CardHeader>
         <CardTitle className="text-base">Business message prices</CardTitle>
         <CardDescription>
-          Charged to a business's wallet for each message delivered inside NeuraTalk. Customers who are not on NeuraTalk are never charged.
+          Same model as the WhatsApp Business Platform: a price per message by category, replies free up to a monthly allowance,
+          everything free for a while after a customer starts a chat from an ad, cheaper updates and codes at volume, and
+          undelivered messages refunded automatically. Customers who are not on NeuraTalk are never charged.
           {prices?.updatedAt && <> Last changed {new Date(prices.updatedAt).toLocaleString()}.</>}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {field("marketingPaise", "Offers & promotions", "Marketing campaigns")}
-          {field("utilityPaise", "Order & account updates", "Utility campaigns and order events")}
-          {field("otpPaise", "Verification codes", "One-time codes (OTP)")}
+      <CardContent className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {field("marketingPaise", "Offers & promotions", "Marketing", wa?.marketingPaise)}
+          {field("utilityPaise", "Order & account updates", "Utility", wa?.utilityPaise)}
+          {field("otpPaise", "Verification codes", "Authentication (OTP)", wa?.authenticationPaise)}
+          {field("servicePaise", "Replies (after free ones)", "Service · 0 = replies always free")}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {num("freeServicePerMonth", "Free replies per business each month", `WhatsApp gives ${(wa?.freeServicePerMonth ?? 1000).toLocaleString("en-IN")} per number`, 1_000_000)}
+          {num("freeEntryHours", "Free hours after an ad chat", "All messages to a customer who tapped the business's ad are free for this long (WhatsApp: 72 hours). 0 = off.", 168)}
+        </div>
+        <div className="space-y-2" data-testid="volume-tiers">
+          <Label>Monthly volume discounts (updates and codes)</Label>
+          <p className="text-xs text-muted-foreground">From this many messages in a month, the business pays this much less for the rest of the month, like WhatsApp's volume tiers.</p>
+          {values.tiers.map((t, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+              <span>From</span>
+              <Input type="number" min={1} className="w-32" value={t.fromMessages} onChange={(e) => setTier(i, "fromMessages", e.target.value)} aria-label="From messages" />
+              <span>messages:</span>
+              <Input type="number" min={1} max={90} className="w-20" value={t.discountPercent} onChange={(e) => setTier(i, "discountPercent", e.target.value)} aria-label="Discount percent" />
+              <span>% off</span>
+              <Button size="sm" variant="ghost" onClick={() => setDraft({ ...values, tiers: values.tiers.filter((_, j) => j !== i) })}>Remove</Button>
+            </div>
+          ))}
+          {values.tiers.length < 6 && (
+            <Button size="sm" variant="outline" onClick={() => setDraft({ ...values, tiers: [...values.tiers, { fromMessages: "", discountPercent: "" }] })} data-testid="button-add-tier">
+              Add a discount step
+            </Button>
+          )}
         </div>
         <Button onClick={() => save.mutate()} disabled={save.isPending || draft === null} data-testid="button-save-prices">
           {save.isPending ? "Saving…" : "Save prices"}
@@ -1351,7 +1400,7 @@ function CompanyMessagingHealth({ companyId, health, tiers }: { companyId: numbe
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {tiers.map((t) => <SelectItem key={t} value={String(t)}>{t.toLocaleString("en-IN")} / day</SelectItem>)}
+          {tiers.map((t) => <SelectItem key={t} value={String(t)}>{t >= 1_000_000_000 ? "Unlimited" : `${t.toLocaleString("en-IN")} / day`}</SelectItem>)}
         </SelectContent>
       </Select>
       {health?.pinned ? (

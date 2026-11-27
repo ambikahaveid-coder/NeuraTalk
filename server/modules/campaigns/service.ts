@@ -49,7 +49,7 @@ import { countDeliveryOutcomes, deliverCommittedMessage } from "../messaging/del
 import { findOrCreateCustomerConversation } from "../messaging/service";
 import { chargeCampaignMessage, PLACEHOLDER_COST_PER_MESSAGE_PAISE } from "./billing";
 import { createDailyMessagingGate } from "../messaging/account-health";
-import { campaignPricePaise } from "../messaging/pricing";
+import { campaignPricePaise, partnerShareOf, recordMessageCharge, safeQuote } from "../messaging/pricing";
 import { templateMessageExtras } from "../messaging/template-send";
 import { logger } from "../../observability";
 import { reserveCustomerFrequencySlot, reserveBusinessThroughputSlot, findCustomersAtFrequencyCap, peekBusinessThroughputStatus, DEFAULT_CUSTOMER_MARKETING_CAP_PER_DAY, DEFAULT_BUSINESS_MARKETING_THROUGHPUT_PER_HOUR } from "./frequency";
@@ -431,7 +431,28 @@ export async function executeCampaign(businessId: number, actorUserId: number | 
       logger.error("Campaigns", "Daily messaging limit unavailable -- running without it", err as Error);
     }
   }
+  // Template quality (messaging/template-quality.ts): checked before the run
+  // and every 100 sends; a paused or turned-off template stops the rest
+  // (skipped, never charged), like WhatsApp's template pausing.
+  let templateBlocked = false;
+  const checkQuality = async () => {
+    if (!version) return;
+    try {
+      const { checkTemplate } = await import("../messaging/template-quality");
+      templateBlocked = (await checkTemplate(version.templateId, businessId)).status !== "active";
+    } catch { /* never stop a run because the rating can't be read */ }
+  };
+  if (pending.length > 0) await checkQuality();
+  let sinceCheck = 0;
   for (const recipient of pending) {
+    if (!templateBlocked && ++sinceCheck >= 100) { sinceCheck = 0; await checkQuality(); }
+    if (templateBlocked) {
+      const [skippedRow] = await db.update(campaignRecipients).set({
+        status: CAMPAIGN_RECIPIENT_STATUS.SKIPPED, skipReason: CAMPAIGN_SKIP_REASON.TEMPLATE_PAUSED, processedAt: new Date(),
+      }).where(and(eq(campaignRecipients.id, recipient.id), eq(campaignRecipients.status, CAMPAIGN_RECIPIENT_STATUS.PENDING))).returning();
+      if (skippedRow) skipped++;
+      continue;
+    }
     const committed: CommittedSend[] = [];
     const result = await processOneRecipient(businessId, current, version, recipient, committed, dailyGate);
     if (result === "sent") sent++;
@@ -538,10 +559,10 @@ async function processOneRecipient(
       throw err;
     }
 
-    // Price set by NeuraTalk in Admin (falls back to the old fixed price).
-    let pricePaise = PLACEHOLDER_COST_PER_MESSAGE_PAISE;
-    try { pricePaise = await campaignPricePaise(campaign.category, businessId); } catch { /* fixed price */ }
-    const charge = await chargeCampaignMessage(tx, businessId, pricePaise, campaign.category);
+    // Price set by NeuraTalk in Admin: free entry window (ad chats), monthly
+    // volume discount and partner share included (messaging/pricing.ts).
+    const quote = await safeQuote(businessId, campaign.category === MESSAGE_CATEGORY.MARKETING ? "marketing" : "utility", customer.linkedUserId, PLACEHOLDER_COST_PER_MESSAGE_PAISE);
+    const charge = await chargeCampaignMessage(tx, businessId, quote.pricePaise, quote.statementCategory, partnerShareOf(quote));
     if (!charge.charged) {
       return skip(charge.reason === "billing_not_configured" ? CAMPAIGN_SKIP_REASON.BILLING_NOT_CONFIGURED : CAMPAIGN_SKIP_REASON.INSUFFICIENT_CREDIT);
     }
@@ -560,6 +581,7 @@ async function processOneRecipient(
       templateId: version.templateId,
       metadata: templateMessageExtras(version),
     }).returning();
+    await recordMessageCharge(tx, message.id, quote);
 
     // The template's approved photo / video / PDF goes with the text.
     if (version.mediaUrl && version.mediaType && version.mediaUrl.startsWith("/objects/")) {

@@ -143,7 +143,7 @@ export function BusinessHome({ businessId, businessName, verified, canManage, wa
         <Stat label="Messages received" value={s ? s.received : "…"} sub="Last 30 days" icon={<Inbox className="h-5 w-5" />} />
         <Stat label="Messages read" value={s ? `${s.read}` : "…"} sub={s ? `of ${s.delivered} delivered · ${s.sent} sent` : "Last 30 days"} icon={<Send className="h-5 w-5" />} />
         {canManage ? (
-          <Stat label="Wallet" value={rupees(wallet?.availableWalletPaise)} sub={wallet?.canUsePaidServices === false ? "Add money to send updates" : `Account quality: ${quality}${h ? ` · up to ${h.tier} customers a day` : ""}`} icon={<Wallet className="h-5 w-5" />} />
+          <Stat label="Wallet" value={rupees(wallet?.availableWalletPaise)} sub={wallet?.canUsePaidServices === false ? "Add money to send updates" : `Account quality: ${quality}${h ? ` · up to ${h.tier >= 1_000_000_000 ? "unlimited" : h.tier.toLocaleString("en-IN")} customers a day` : ""}`} icon={<Wallet className="h-5 w-5" />} />
         ) : (
           <Stat label="Chats this month" value={s ? s.chats : "…"} sub="Last 30 days" icon={<MessagesSquare className="h-5 w-5" />} />
         )}
