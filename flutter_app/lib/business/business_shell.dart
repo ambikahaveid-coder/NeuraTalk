@@ -1040,6 +1040,12 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
               title: const Text('Take this chat'),
               onTap: () { Navigator.pop(sheet); _claim(); },
             ),
+            ListTile(
+              leading: Icon(Icons.phone_forwarded_outlined, color: AppColors.cyan),
+              title: const Text('Ask to call'),
+              subtitle: const Text('The customer can allow your calls for 7 days or always'),
+              onTap: () { Navigator.pop(sheet); _askToCall(); },
+            ),
           ]),
         ),
       ),
@@ -1058,7 +1064,28 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
       final session = await callService.startCall(calleeIdentifier: phone, callType: video ? 'video' : 'voice', asBusiness: true);
       await navigator.push(MaterialPageRoute(builder: (_) => CallScreen(session: session, callService: callService)));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(friendlyCallError(e))));
+      final noPermission = e is ApiException && e.code == 'NO_CALL_PERMISSION';
+      messenger.showSnackBar(SnackBar(
+        content: Text(friendlyCallError(e)),
+        action: noPermission ? SnackBarAction(label: 'Ask to call', onPressed: _askToCall) : null,
+      ));
+    }
+  }
+
+  /// Asks the customer to allow calls (WhatsApp call permission request):
+  /// they can allow for 7 days, always, or say no. Limited to 1 a day, 2 a week.
+  Future<void> _askToCall() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final typed = _input.text.trim();
+      await ApiService.post('$_base/conversations/${widget.conversationId}/call-permission', typed.isEmpty ? {} : {'text': typed});
+      if (typed.isNotEmpty) _input.clear();
+      messenger.showSnackBar(const SnackBar(content: Text('Asked. The customer can allow calls for 7 days or always.')));
+      await _load(quiet: true);
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message.isNotEmpty ? e.message : 'Could not ask. Try again.')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not ask. Try again.')));
     }
   }
 
@@ -1308,6 +1335,8 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
             MediaCarouselView(cards: ((m['metadata'] as Map)['carousel'] as Map)['cards'] as List),
           if ((m['metadata'] as Map?)?['addressRequest'] is Map)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text('🏠 Asked for a delivery address', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5))),
+          if ((m['metadata'] as Map?)?['callPermissionRequest'] == true)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('📞 Asked to allow calls', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5))),
           if ((m['metadata'] as Map?)?['address'] is Map) AddressCardView(address: (m['metadata'] as Map)['address'] as Map),
           if ((m['metadata'] as Map?)?['payment'] is Map)
             PaymentCardView(

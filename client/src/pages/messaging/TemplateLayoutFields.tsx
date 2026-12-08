@@ -12,9 +12,10 @@ import { useUpload } from "@/hooks/use-upload";
  *  - carousel: text above 2–10 cards, each a photo or video, short text and one button
  *  - offer:    limited-time offer (marketing): offer line up to 16 characters and how long it runs
  *  - location: a map pin as the header
+ *  - call_permission: asks the customer to allow calls (Allow for 7 days / Always / Don't allow)
  * The server checks the same rules (template-send.ts templateLayoutError).
  */
-export type LayoutKind = "standard" | "carousel" | "offer" | "location";
+export type LayoutKind = "standard" | "carousel" | "offer" | "location" | "call_permission";
 export type CarouselCardDraft = { url: string; name: string; mimeType: string; body: string; buttonTitle: string; buttonUrl: string };
 export type LayoutState = {
   kind: LayoutKind;
@@ -67,6 +68,7 @@ export function layoutPayload(s: LayoutState): Record<string, unknown> {
     };
   }
   if (s.kind === "offer") return { offer: { text: s.offerText.trim(), ...(s.offerHours ? { validHours: Number(s.offerHours) } : {}) } };
+  if (s.kind === "call_permission") return { callPermission: true };
   if (s.kind === "location") {
     return { headerLocation: { latitude: Number(s.lat), longitude: Number(s.lng), ...(s.placeName.trim() ? { name: s.placeName.trim() } : {}), ...(s.placeAddress.trim() ? { address: s.placeAddress.trim() } : {}) } };
   }
@@ -91,8 +93,14 @@ export function TemplateLayoutFields({ value, onChange, category, onProblem }: {
           <SelectItem value="carousel">Carousel (2–10 cards)</SelectItem>
           {category === "marketing" && <SelectItem value="offer">Limited-time offer</SelectItem>}
           <SelectItem value="location">Location at the top</SelectItem>
+          <SelectItem value="call_permission">Ask to call (call permission)</SelectItem>
         </SelectContent>
       </Select>
+      {value.kind === "call_permission" && (
+        <p className="text-xs text-muted-foreground" data-testid="template-call-permission-note">
+          The customer gets Allow for 7 days / Always allow / Don't allow under your text. You can ask one customer at a time: once a day, twice a week. Not for broadcasts.
+        </p>
+      )}
 
       {value.kind === "carousel" && (
         <div className="space-y-2">

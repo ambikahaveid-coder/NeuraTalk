@@ -447,7 +447,7 @@ export async function initiate(req: Request, res: Response) {
     // mirrors personal-chat-routes.ts's resolveRecipientUser lookup.
     const calleeIdentifier = parsed.data.calleeIdentifier;
     const normalizedPhone = normalizePhoneNumber(calleeIdentifier);
-    const [calleeUser] = await db.select({ id: users.id }).from(users).where(or(
+    const [calleeUser] = await db.select({ id: users.id, organizationId: users.organizationId }).from(users).where(or(
       eq(users.username, calleeIdentifier),
       eq(users.email, calleeIdentifier),
       eq(users.phone, normalizedPhone),
@@ -457,9 +457,19 @@ export async function initiate(req: Request, res: Response) {
     }
 
     let callerName = user.displayName?.trim() || user.username;
+    // A business calling a customer needs the customer's call permission (WhatsApp Calling API rules).
+    let businessCall: { businessId: number; customerId: number } | null = null;
     if (parsed.data.asBusiness && user.organizationId) {
       const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, user.organizationId));
       if (org?.name) callerName = org.name;
+      const perms = await import("../messaging/call-permissions");
+      const customerId = await perms.customerForCallee(user.organizationId, calleeUser?.id ?? null, normalizedPhone || null);
+      if (!customerId) {
+        return res.status(403).json({ code: "NO_CALL_PERMISSION", message: "This person isn't your customer yet. They need to message you and allow calls first." });
+      }
+      const gate = await perms.businessCallGate(user.organizationId, customerId);
+      if (gate) return res.status(gate.code === "CALL_LIMIT_REACHED" ? 429 : 403).json({ code: gate.code, message: gate.message });
+      businessCall = { businessId: user.organizationId, customerId };
     }
     const result = await svc.initiateCall({
       callerId: String(user.id),
@@ -474,6 +484,13 @@ export async function initiate(req: Request, res: Response) {
       enableLipsync: parsed.data.enableLipsync,
       enableRecording: parsed.data.enableRecording,
     });
+    if (businessCall && result?.callId) {
+      const perms = await import("../messaging/call-permissions");
+      await perms.recordBusinessCall(String(result.callId), businessCall.businessId, businessCall.customerId).catch(() => undefined);
+    } else if (!parsed.data.asBusiness && calleeUser?.organizationId && calleeUser.organizationId !== user.organizationId) {
+      // A customer calling a business: temporary permission to call back, if the business turned that on.
+      void import("../messaging/call-permissions").then((m) => m.grantOnCustomerCall(calleeUser.organizationId!, user.id)).catch(() => undefined);
+    }
     res.json({
       ...result,
       session: buildUnifiedSessionFromInitiateResponse(result, {

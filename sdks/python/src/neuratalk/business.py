@@ -123,6 +123,32 @@ class BusinessClient:
         """Ask for a delivery address (India); the answer arrives as message.received with `address`."""
         return self.me("POST", f"/conversations/{conversation_id}/messages", {"content": text, "requestAddress": True})
 
+    def ask_to_call(self, conversation_id: int, text: Optional[str] = None) -> Any:
+        """Ask the customer to allow your calls (7 days / always / no). 1 request a day, 2 a week; 24-hour rule."""
+        return self.me("POST", f"/conversations/{conversation_id}/call-permission", {"text": text} if text else {})
+
+    def call_permission(self, customer_id: int) -> Any:
+        """A customer's call permission: status none / temporary / permanent, expiresAt, canRequest."""
+        return self.me("GET", f"/customers/{customer_id}/call-permission")
+
+    def create_form(self, name: str, title: str, fields: List[Dict[str, Any]], intro: Optional[str] = None,
+                    screens: Optional[List[Dict[str, str]]] = None) -> Any:
+        """A form (like WhatsApp Flows): up to 8 screens [{title}], up to 50 fields {id, label, type, required?, options?, screen?, link?}.
+        Types: text, long_text, number, date, phone, email, choice, dropdown, checkboxes, opt_in, photo, document."""
+        body: Dict[str, Any] = {"name": name, "title": title, "fields": fields}
+        if intro:
+            body["intro"] = intro
+        if screens:
+            body["screens"] = screens
+        return self.me("POST", "/forms", body)
+
+    def send_form(self, conversation_id: int, form_id: int) -> Any:
+        """Send a form in a chat; answers arrive as message.received with formResponse."""
+        return self.me("POST", f"/conversations/{conversation_id}/form", {"formId": form_id})
+
+    def form_responses(self, form_id: int) -> Any:
+        return self.me("GET", f"/forms/{form_id}/responses")
+
     def send_products(self, conversation_id: int, item_ids: Optional[List[int]] = None, sections: Optional[List[Dict[str, Any]]] = None,
                       header: Optional[str] = None, text: Optional[str] = None, layout: Optional[str] = None) -> Any:
         """Up to 30 products, optionally in up to 10 sections {title, itemIds}, or layout="carousel" (2-10)."""
@@ -141,7 +167,8 @@ class BusinessClient:
 
     def create_template(self, name: str, category: str, content: str, **extras: Any) -> Any:
         """category "marketing" | "utility"; extras: header, footer, buttons, mediaUrl, and one layout:
-        carousel={"cards": [...]}, offer={"text", "validHours"} (marketing), headerLocation={latitude, longitude, ...}.
+        carousel={"cards": [...]}, offer={"text", "validHours"} (marketing), headerLocation={latitude, longitude, ...},
+        callPermission=True (asks to allow calls; no buttons; not for broadcasts).
         NeuraTalk reviews it first."""
         return self.me("POST", "/broadcast-templates", {"name": name, "category": category, "content": content, **extras})
 

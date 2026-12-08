@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Clock, Copy, ExternalLink, FileText, Home, IndianRupee, Loader2, MapPin, MessagesSquare, Paperclip, Phone, Reply, Send, ShoppingBag, UserRound, X } from "lucide-react";
+import { FormFileAnswer, InboxFlowActions } from "./InboxFlowActions";
 import { CarouselCards, ContactCard, ContactCards, MessageListMenu, OfferBanner, PaymentCard, PriceTag, type ExtrasMeta } from "@/components/BusinessMessageExtras";
 import { RequestPaymentDialog } from "@/components/RequestPaymentDialog";
 import { serverMessage } from "@/lib/server-message";
@@ -116,6 +117,8 @@ interface MessageRow {
     locationRequest?: boolean;
     buttonReply?: { messageId: number; buttonId: string; title?: string };
     products?: Array<{ id: number; name: string; pricePaise: number | null; salePricePaise?: number | null; imageUrl: string | null; description?: string | null }>;
+    formResponse?: { answers?: Array<{ id: string; label: string; value: string | null; type?: string }> };
+    callPermissionRequest?: boolean;
   } & Pick<ExtrasMeta, "list" | "contact" | "payment" | "contacts" | "carousel" | "addressRequest" | "address" | "offer"> | null;
 }
 
@@ -136,13 +139,18 @@ function templateBlanks(t: SendableTemplate): string[] {
 function MessageExtras({ message, alignEnd, onSettlePayment }: { message: MessageRow; alignEnd: boolean; onSettlePayment?: (requestId: number, status: "paid" | "cancelled") => void }) {
   const meta = message.metadata ?? null;
   if (!meta) return null;
-  const { header, footer, buttons, location, products, list, contact, payment, locationRequest, contacts, carousel, addressRequest, address, offer } = meta;
+  const { header, footer, buttons, location, products, list, contact, payment, locationRequest, contacts, carousel, addressRequest, address, offer, formResponse, callPermissionRequest } = meta;
+  const formFiles = (formResponse?.answers ?? []).filter((a) => (a.type === "photo" || a.type === "document") && a.value);
   if (!header && !footer && !buttons?.length && !location && !products?.length && !list && !contact && !payment && !locationRequest
-    && !contacts?.length && !carousel && !addressRequest && !address && !offer) return null;
+    && !contacts?.length && !carousel && !addressRequest && !address && !offer && !formFiles.length && !callPermissionRequest) return null;
   const mapUrl = location ? `https://www.google.com/maps?q=${location.latitude},${location.longitude}` : null;
   return (
     <div className={cn("flex flex-col gap-1 max-w-[80%] text-xs", alignEnd ? "items-end self-end" : "items-start self-start")} data-testid={`message-extras-${message.id}`}>
       {offer ? <div className="w-56"><OfferBanner offer={offer} /></div> : null}
+      {callPermissionRequest ? (
+        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-primary" data-testid={`call-permission-request-${message.id}`}><Phone className="w-3 h-3" /> Allow calls?</span>
+      ) : null}
+      {formFiles.map((a) => <FormFileAnswer key={a.id} label={a.label} path={a.value!} kind={a.type as "photo" | "document"} />)}
       {header ? <p className="font-semibold text-foreground">{header}</p> : null}
       {mapUrl ? (
         <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline">
@@ -885,6 +893,15 @@ export default function BusinessInboxPanel({ businessId }: { businessId: number 
                 >
                   <Home className="w-4 h-4" />
                 </Button>
+                {selectedId != null && (
+                  <InboxFlowActions
+                    businessId={businessId}
+                    conversationId={selectedId}
+                    customerId={selectedConversation?.customerId ?? null}
+                    typed={messageInput}
+                    onSent={() => { setMessageInput(""); queryClient.invalidateQueries({ queryKey: messagesQueryKey }); }}
+                  />
+                )}
                 {(catalogQuery.data?.items ?? []).some((i) => i.isAvailable) && (
                   <Button variant="ghost" size="icon" aria-label="Send a catalog item" onClick={() => setCatalogOpen(true)} data-testid="button-inbox-catalog">
                     <ShoppingBag className="w-4 h-4" />

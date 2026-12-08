@@ -10,7 +10,7 @@ import SmsSection from "./SmsSection";
 import AdsSection from "./AdsSection";
 import AssistantSection from "./AssistantSection";
 import {
-  Bot, Wallet, IndianRupee, MessageSquareText, CheckCircle2, ClipboardCheck, Copy, FileText, ImagePlus, KeyRound, Link2, Loader2, Megaphone, Plus, Send, ShieldCheck, ShoppingBag, Trash2, UserPlus, Users, XCircle,
+  Bot, ClipboardList, Wallet, IndianRupee, MessageSquareText, CheckCircle2, ClipboardCheck, Copy, FileText, ImagePlus, KeyRound, Link2, Loader2, Megaphone, Plus, Send, ShieldCheck, ShoppingBag, Trash2, UserPlus, Users, XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { getAuthToken, useAuth } from "@/hooks/use-auth";
 import TemplateAnalyticsCard from "./TemplateAnalyticsCard";
+import FormsSection from "./FormsSection";
 import { emptyLayout, layoutPayload, layoutProblem, TemplateLayoutFields, type LayoutState } from "./TemplateLayoutFields";
 import { QUALITY_LABEL, NOTICE_LABEL, TEMPLATE_QUALITY_LABEL, limitLabel, rupees, type AccountHealth, type TemplateQualityRow } from "@/lib/account-health";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,7 @@ import { PriceTag } from "@/components/BusinessMessageExtras";
  * Delivered/read numbers come from the real in-app delivery receipts.
  */
 
-type Section = "profile" | "credits" | "bots" | "assistant" | "catalog" | "payments" | "sms" | "ads" | "customers" | "templates" | "approvals" | "audiences" | "campaigns" | "codes";
+type Section = "profile" | "credits" | "bots" | "assistant" | "catalog" | "forms" | "payments" | "sms" | "ads" | "customers" | "templates" | "approvals" | "audiences" | "campaigns" | "codes";
 
 interface Customer {
   id: number; name: string | null; phone: string | null; email: string | null;
@@ -140,6 +141,7 @@ export default function MessagingStudio({ businessId }: { businessId: number }) 
     { id: "bots", label: "Auto-reply bot", icon: <Bot className="w-4 h-4" /> },
     { id: "assistant", label: "AI receptionist", icon: <Bot className="w-4 h-4" /> },
     { id: "catalog", label: "Catalog", icon: <ShoppingBag className="w-4 h-4" /> },
+    { id: "forms", label: "Forms", icon: <ClipboardList className="w-4 h-4" /> },
     { id: "payments", label: "Payments (UPI)", icon: <IndianRupee className="w-4 h-4" /> },
     { id: "sms", label: "SMS", icon: <MessageSquareText className="w-4 h-4" /> },
     { id: "ads", label: "Ads", icon: <Megaphone className="w-4 h-4" /> },
@@ -178,6 +180,7 @@ export default function MessagingStudio({ businessId }: { businessId: number }) 
       {section === "bots" && <AutoRespondersSection base={base} />}
       {section === "assistant" && <AssistantSection base={base} />}
       {section === "catalog" && <CatalogSection {...props} />}
+      {section === "forms" && <FormsSection base={base} />}
       {section === "payments" && <PaymentsSection businessId={businessId} />}
       {section === "sms" && <SmsSection base={base} />}
       {section === "ads" && <AdsSection base={base} />}
@@ -408,7 +411,7 @@ function TemplatesSection(props: SectionProps) {
   const reset = () => { setName(""); setContent(""); setHeader(""); setFooter(""); setButtons([]); setMedia(null); setLayout(emptyLayout); };
   // Fields a layout has no place for (WhatsApp rules; the server checks them too).
   const isCarousel = layout.kind === "carousel", isOffer = layout.kind === "offer", isLocation = layout.kind === "location";
-  const showTitle = !isCarousel && !isOffer && !isLocation, showFooter = !isCarousel && !isOffer, showMedia = !isCarousel && !isLocation, showButtons = !isCarousel;
+  const showTitle = !isCarousel && !isOffer && !isLocation, showFooter = !isCarousel && !isOffer, showMedia = !isCarousel && !isLocation, showButtons = !isCarousel && layout.kind !== "call_permission";
   const buttonProblem = buttons.map((b) => !b.title.trim() ? "Each button needs a label"
     : b.type === "url" && !/^https:\/\/\S+\.\S+/.test(b.url ?? "") ? "Website buttons need a link starting with https://"
     : b.type === "call" && (b.phone ?? "").replace(/\D/g, "").length < 10 ? "Call buttons need a phone number"
@@ -949,6 +952,7 @@ interface ChatSettings {
   quickReplies: Array<{ shortcut: string; text: string }>;
   iceBreakers?: string[];
   commands?: Array<{ command: string; hint: string }>;
+  callbackPermission?: boolean;
 }
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -1003,6 +1007,10 @@ function ProfileSection(props: SectionProps & { businessId: number }) {
           <label className="flex items-center justify-between gap-2 pt-2 text-sm">
             <span>Show my business in NeuraTalk search</span>
             <Switch checked={draft.listed} onCheckedChange={(v) => update({ listed: v })} aria-label="Show in search" />
+          </label>
+          <label className="flex items-center justify-between gap-2 text-sm">
+            <span>A customer who calls us may be called back for 7 days<span className="block text-xs text-muted-foreground">Otherwise you ask for call permission in the chat first.</span></span>
+            <Switch checked={draft.callbackPermission === true} onCheckedChange={(v) => update({ callbackPermission: v })} aria-label="Call back customers who called us" data-testid="switch-callback-permission" />
           </label>
         </CardContent>
       </Card>

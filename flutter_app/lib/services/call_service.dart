@@ -291,6 +291,10 @@ String friendlyCallError(Object e) {
       return 'Your plan has expired. Renew it to keep calling.';
     case 'NO_SUBSCRIPTION':
       return 'You need a plan to make calls. Choose one in Settings › Plan.';
+    // Business calls (like WhatsApp): the customer must allow calls first.
+    case 'NO_CALL_PERMISSION':
+    case 'CALL_LIMIT_REACHED':
+      return e.message.isNotEmpty ? e.message : "This customer hasn't allowed calls from your business yet.";
   }
   // Any other billing refusal: the server's own sentence explains it.
   if (e.statusCode == 402 && e.message.isNotEmpty) return e.message;

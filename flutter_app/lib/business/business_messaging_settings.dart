@@ -443,6 +443,17 @@ class _ChatSuggestionsScreenState extends State<ChatSuggestionsScreen> with _Set
                 onTap: () => _editCommand(i),
               ),
             if (_commands.isEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('None yet.', style: TextStyle(color: AppColors.textSecondary))),
+            Divider(height: 28, color: AppColors.border),
+            // WhatsApp "callback permission": a customer who calls you lets you call back for 7 days.
+            SwitchListTile(
+              value: settings!['callbackPermission'] == true,
+              onChanged: (v) async {
+                setState(() => settings!['callbackPermission'] = v);
+                await saveSettings();
+              },
+              title: const Text('Customers who call you allow call-backs'),
+              subtitle: const Text('When a customer calls you, you can call them back for 7 days without asking.'),
+            ),
           ])),
     );
   }

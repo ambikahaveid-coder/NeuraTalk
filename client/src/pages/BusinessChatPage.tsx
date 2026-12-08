@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getAuthToken } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { serverMessage } from "@/lib/server-message";
+import { CallPermissionCard, callPermissionLabel, FormMessageCard, type CallPermission, type FlowAnswers, type FlowForm } from "@/components/BusinessFlowCards";
 import { AddressRequestButton, CarouselCards, ContactCard, ContactCards, effectivePrice, LocationRequestButton, OfferBanner, offerEnded, PriceTag, MessageButtons, MessageListMenu, PaymentCard, type DeliveryAddress, type ExtrasMeta } from "@/components/BusinessMessageExtras";
 
 /**
@@ -93,7 +94,13 @@ interface BusinessMessage {
   /** The message in my language (business messages), original kept in `content`. */
   translatedContent?: string | null;
   attachments?: Array<{ type: string; url: string; mimeType: string | null; sizeBytes: number | null }>;
-  metadata?: ({ products?: Array<{ id: number; name: string; description?: string | null; pricePaise: number | null; salePricePaise?: number | null; imageUrl: string | null }> } & ExtrasMeta) | null;
+  metadata?: ({ products?: Array<{ id: number; name: string; description?: string | null; pricePaise: number | null; salePricePaise?: number | null; imageUrl: string | null }> } & ExtrasMeta & {
+    /** A form (WhatsApp Flows) from the business, and my answer to one. */
+    form?: FlowForm; formResponse?: { formMessageId: number };
+    /** Call permission request from the business, my answer, and system notices after missed calls. */
+    callPermissionRequest?: boolean; callPermissionReply?: { response: string; isPermanent: boolean };
+    callPermissionReconsider?: boolean; callPermissionRevoked?: boolean;
+  }) | null;
 }
 
 interface PublicProfile {
@@ -109,6 +116,28 @@ const ampm = (t: string) => { const [h = 0, m = "00"] = [Number(t.split(":")[0])
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** "Business info", like WhatsApp: about line, description, address, hours, websites, email. */
+/** "Calls from this business" (like WhatsApp's option on the business profile): change it any time. */
+function CallsFromBusiness({ businessId }: { businessId: number }) {
+  const queryClient = useQueryClient();
+  const key = ["/api/messaging/business", businessId, "call-permission"];
+  const q = useQuery<{ permission: CallPermission }>({ queryKey: key, queryFn: async () => (await apiRequest("GET", `/api/messaging/business/${businessId}/call-permission`)).json() });
+  const p = q.data?.permission;
+  const change = async (response: "accept" | "reject", permanent: boolean) => {
+    await apiRequest("POST", `/api/messaging/business/${businessId}/call-permission`, { response, permanent });
+    await queryClient.invalidateQueries({ queryKey: key });
+  };
+  return (
+    <div className="py-3 space-y-2" data-testid="calls-from-business">
+      <p className="flex items-center justify-between"><span className="font-medium">Calls from this business</span><span className="text-muted-foreground text-xs" data-testid="calls-permission-status">{callPermissionLabel(p)}</span></p>
+      <div className="flex flex-wrap gap-1.5">
+        {p?.status !== "temporary" && <Button size="sm" variant="outline" onClick={() => change("accept", false)}>Allow for 7 days</Button>}
+        {p?.status !== "permanent" && <Button size="sm" variant="outline" onClick={() => change("accept", true)} data-testid="button-profile-allow-always">Always allow</Button>}
+        {p && p.status !== "none" && <Button size="sm" variant="ghost" onClick={() => change("reject", false)} data-testid="button-profile-stop-calls">Don't allow</Button>}
+      </div>
+    </div>
+  );
+}
+
 function BusinessInfoDialog({ open, onOpenChange, profile, logoUrl }: { open: boolean; onOpenChange: (v: boolean) => void; profile: PublicProfile; logoUrl?: string | null }) {
   const websites = profile.websites ?? (profile.website ? [profile.website] : []);
   const hours = profile.hours ?? null;
@@ -148,6 +177,7 @@ function BusinessInfoDialog({ open, onOpenChange, profile, logoUrl }: { open: bo
             <a key={w} href={w} target="_blank" rel="noopener noreferrer" className="block py-3 text-primary hover:underline truncate">{w.replace(/^https?:\/\//, "")}</a>
           ))}
           {profile.email && <a href={`mailto:${profile.email}`} className="block py-3 text-primary hover:underline">{profile.email}</a>}
+          <CallsFromBusiness businessId={profile.id} />
         </div>
       </DialogContent>
     </Dialog>
@@ -386,6 +416,31 @@ export default function BusinessChatPage() {
       throw new Error(serverMessage(e, "Could not send. Try again."));
     } finally {
       await refreshMessages();
+    }
+  }
+  /** Forms (WhatsApp Flows): did I already send this one? */
+  const formAnswered = (messageId: number): boolean =>
+    (messagesQuery.data?.messages ?? []).some((m) => m.metadata?.formResponse?.formMessageId === messageId);
+  async function submitForm(messageId: number, answers: FlowAnswers) {
+    try {
+      await apiRequest("POST", `/api/messaging/business/${businessId}/forms/${messageId}/submit`, { answers });
+    } catch (e) {
+      throw new Error(serverMessage(e, "Could not send. Try again."));
+    } finally {
+      await refreshMessages();
+    }
+  }
+  /** My answer to a call permission request (shown under it). */
+  const callPermissionAnswer = (messageId: number): string | null =>
+    (messagesQuery.data?.messages ?? []).find((m) => m.metadata?.callPermissionReply && m.replyToMessageId === messageId)?.content ?? null;
+  async function answerCallPermission(messageId: number | undefined, response: "accept" | "reject", permanent: boolean) {
+    try {
+      await apiRequest("POST", `/api/messaging/business/${businessId}/call-permission`, { response, permanent, ...(messageId ? { messageId } : {}) });
+    } catch (e) {
+      throw new Error(serverMessage(e, "Could not save. Try again."));
+    } finally {
+      await refreshMessages();
+      await queryClient.invalidateQueries({ queryKey: ["/api/messaging/business", businessId, "call-permission"] });
     }
   }
   /** I played a voice message from the business: it sees "Played" (blue mic). Once per message. */
@@ -700,7 +755,8 @@ export default function BusinessChatPage() {
                         </a>
                         </div>
                       )}
-                      {!isMine && (message.metadata?.buttons?.length || message.metadata?.list || message.metadata?.contact || message.metadata?.contacts?.length || message.metadata?.carousel || message.metadata?.addressRequest || message.metadata?.payment || message.metadata?.locationRequest) && (
+                      {!isMine && (message.metadata?.buttons?.length || message.metadata?.list || message.metadata?.contact || message.metadata?.contacts?.length || message.metadata?.carousel || message.metadata?.addressRequest || message.metadata?.payment || message.metadata?.locationRequest
+                        || message.metadata?.form || message.metadata?.callPermissionRequest || message.metadata?.callPermissionReconsider || message.metadata?.callPermissionRevoked) && (
                         <div className="max-w-[85%] sm:max-w-[70%]" data-testid={`business-extras-${message.id}`}>
                           {message.metadata?.buttons?.length ? (
                             <MessageButtons buttons={message.metadata.buttons} tappedId={tappedReply(message.id)} onReply={(id) => replyWithButton(message.id, id)} offerEnded={offerEnded(message.metadata.offer)} />
@@ -715,6 +771,15 @@ export default function BusinessChatPage() {
                           {message.metadata?.contacts?.length ? <ContactCards contacts={message.metadata.contacts} /> : null}
                           {message.metadata?.carousel && (
                             <CarouselCards cards={message.metadata.carousel.cards} tappedId={tappedReply(message.id)} onReply={(id) => replyWithButton(message.id, id)} />
+                          )}
+                          {message.messageType === "form" && message.metadata?.form && (
+                            <FormMessageCard form={message.metadata.form} submitted={formAnswered(message.id)} onSubmit={(a) => submitForm(message.id, a)} />
+                          )}
+                          {message.metadata?.callPermissionRequest && (
+                            <CallPermissionCard answered={callPermissionAnswer(message.id)} onAnswer={(r, perm) => answerCallPermission(message.id, r, perm)} />
+                          )}
+                          {(message.metadata?.callPermissionReconsider || message.metadata?.callPermissionRevoked) && (
+                            <CallPermissionCard title="Change whether this business may call you" onAnswer={(r, perm) => answerCallPermission(undefined, r, perm)} />
                           )}
                           {message.metadata?.addressRequest && (
                             <AddressRequestButton sent={sentAddressAfter(message)} onSend={(a) => sendAddress(message.id, a)} />

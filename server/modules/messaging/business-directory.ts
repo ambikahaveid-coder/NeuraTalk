@@ -42,6 +42,11 @@ export const businessMessagingSettingsSchema = z.object({
     hint: z.string().trim().min(1).max(256).refine((t) => !EMOJI.test(t), "Command hints can't contain emoji"),
   })).max(30, "Up to 30 commands").default([])
     .refine((list) => new Set(list.map((c) => c.command)).size === list.length, "Each command needs a different name"),
+  /**
+   * WhatsApp's callback_permission_status: when on, a customer who calls the
+   * business gives it temporary (7-day) permission to call them back.
+   */
+  callbackPermission: z.boolean().default(false),
 });
 export type BusinessMessagingSettings = z.infer<typeof businessMessagingSettingsSchema>;
 

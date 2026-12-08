@@ -210,6 +210,10 @@ export function registerBroadcastRoutes(expressApp: Express): void {
       if (version.status !== TEMPLATE_VERSION_STATUS.APPROVED) {
         return res.status(400).json({ success: false, error: "NeuraTalk hasn't approved this template yet." });
       }
+      // WhatsApp limits call permission requests per customer (1 a day, 2 a week): sent one by one, not broadcast.
+      if ((version.metadata as { callPermission?: unknown } | null)?.callPermission === true) {
+        return res.status(400).json({ success: false, error: "Ask for call permission one customer at a time (from the chat or the API), not in a broadcast." });
+      }
 
       // Everyone who is on NeuraTalk; consent, blocks and limits are checked at send time.
       const people = await db.select({ id: customers.id }).from(customers)

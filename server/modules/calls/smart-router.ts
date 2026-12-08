@@ -2024,6 +2024,11 @@ export async function endCall(callId: string, reason = "completed"): Promise<{
     billingDurationSeconds: strictBilling?.durationSeconds ?? null,
   });
 
+  // A business-initiated call: connected or not counts for call permission (WhatsApp rules).
+  void import("../messaging/call-permissions").then((m) => m.settleBusinessCall(callId,
+    existing?.status === SMART_CALL_STATE.ANSWERED || existing?.status === SMART_CALL_STATE.ACTIVE || Number(strictBilling?.durationSeconds ?? 0) > 0,
+  )).catch((error) => logger.warn("SmartCallRouter", `call permission settle failed for ${callId}: ${String(error)}`));
+
   // ── PERSIST TO POSTGRESQL (non-blocking, never fails call teardown) ──
   if (updatedCall) {
     logger.info("SmartCallBilling", "billing_stopped", {

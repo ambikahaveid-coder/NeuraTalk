@@ -183,6 +183,8 @@ export const templateLayoutSchema = {
   carousel: messageCarouselSchema.optional(),
   offer: templateOfferSchema.optional(),
   headerLocation: templateLocationSchema.optional(),
+  /** Call permission request (WhatsApp call_permission_request): the customer gets Allow / Don't allow under the text. */
+  callPermission: z.literal(true).optional(),
 };
 /** Values given at send time for those layouts. */
 export const templateSendValuesSchema = {
@@ -195,9 +197,11 @@ export function templateLayoutError(t: {
   category: string; content: string; header?: string; footer?: string; mediaUrl?: string;
   buttons?: Array<{ type: string; code?: string }>;
   carousel?: MessageCarousel; offer?: z.infer<typeof templateOfferSchema>; headerLocation?: z.infer<typeof templateLocationSchema>;
+  callPermission?: true;
 }): string | null {
-  const layouts = [t.carousel, t.offer, t.headerLocation].filter(Boolean).length;
-  if (layouts > 1) return "Use one of: carousel, limited-time offer or location header.";
+  const layouts = [t.carousel, t.offer, t.headerLocation, t.callPermission].filter(Boolean).length;
+  if (layouts > 1) return "Use one of: carousel, limited-time offer, location header or call permission request.";
+  if (t.callPermission && t.buttons?.length) return "A call permission request has no other buttons: Allow / Don't allow are added for the customer.";
   if (t.carousel) {
     if (t.header || t.footer || t.mediaUrl || t.buttons?.length) return "A carousel template has text above the cards only: buttons and photos go on the cards.";
     const kinds = new Set(t.carousel.cards.map((c) => c.media.mimeType.split("/")[0]));
@@ -227,8 +231,9 @@ export async function prepareCarouselMedia(ownerUserId: number, carousel: Messag
 }
 
 /** Saves the layout fields into a version's metadata (only the given ones). */
-export function layoutMetadata(t: { carousel?: MessageCarousel; offer?: unknown; headerLocation?: unknown }): Record<string, unknown> {
+export function layoutMetadata(t: { carousel?: MessageCarousel; offer?: unknown; headerLocation?: unknown; callPermission?: unknown }): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  if (t.callPermission === true) out.callPermission = true;
   if (t.carousel) out.carousel = t.carousel;
   if (t.offer) out.offer = t.offer;
   if (t.headerLocation) out.headerLocation = t.headerLocation;
@@ -239,7 +244,7 @@ export interface TemplateSendValues { offerExpiresAt?: string; location?: z.infe
 
 /** Header/footer/buttons (and carousel / offer / location) a template version carries, as message metadata. */
 export function templateMessageExtras(version: { metadata: unknown }, send: TemplateSendValues = {}, now = new Date()): Record<string, unknown> {
-  const meta = (version.metadata ?? {}) as { header?: unknown; footer?: unknown; carousel?: unknown; offer?: unknown; headerLocation?: unknown };
+  const meta = (version.metadata ?? {}) as { header?: unknown; footer?: unknown; carousel?: unknown; offer?: unknown; headerLocation?: unknown; callPermission?: unknown };
   const out: Record<string, unknown> = {};
   const buttons = templateButtons(version);
   if (buttons.length) out.buttons = buttons;
@@ -255,6 +260,7 @@ export function templateMessageExtras(version: { metadata: unknown }, send: Temp
   }
   const pin = templateLocationSchema.safeParse(meta.headerLocation);
   if (meta.headerLocation && pin.success) out.location = send.location ?? pin.data;
+  if (meta.callPermission === true) out.callPermissionRequest = true;
   return out;
 }
 
@@ -452,6 +458,12 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
   const sendValues: TemplateSendValues = { offerExpiresAt: input.offerExpiresAt, location: input.location };
   const badValues = templateSendValuesError(version, sendValues);
   if (badValues) throw new TemplateSendError(badValues, "BAD_TEMPLATE_VALUES");
+  const asksCallPermission = (version.metadata as { callPermission?: unknown } | null)?.callPermission === true;
+  if (asksCallPermission) {
+    const { requestLimitError } = await import("./call-permissions");
+    const limit = await requestLimitError(input.businessId, customer.id);
+    if (limit) throw new TemplateSendError(limit, "CALL_PERMISSION_LIMIT", 429);
+  }
 
   // A template customers reacted badly to is paused (3 h, 6 h) or turned off, like WhatsApp.
   const { checkTemplate, blockedMessage } = await import("./template-quality");
@@ -534,6 +546,10 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
     return { messageId: message.id, businessConversationId: businessConversation.id, chargedPaise: charge.costPaise ?? price, content: rendered };
   });
 
+  if (asksCallPermission) {
+    const { recordPermissionRequest } = await import("./call-permissions");
+    await recordPermissionRequest(input.businessId, customer.id, result.messageId);
+  }
   await deliverCommittedMessage({ businessId: input.businessId, businessConversationId: result.businessConversationId, messageId: result.messageId, publishCreated: true });
   return result;
 }

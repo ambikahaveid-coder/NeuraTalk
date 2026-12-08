@@ -4553,6 +4553,9 @@ function TemplateReviewsCard() {
               <p className="text-sm" data-testid="review-offer">🏷️ Limited-time offer: <span className="font-semibold">{r.template.offer.text}</span>
                 {r.template.offer.validHours ? <span className="text-muted-foreground"> · runs {r.template.offer.validHours} h after sending</span> : null}</p>
             )}
+            {r.template?.callPermission && (
+              <p className="text-sm" data-testid="review-call-permission">📞 Asks the customer to allow calls (Allow for 7 days / Always allow / Don't allow)</p>
+            )}
             {r.template?.headerLocation && (
               <a className="text-sm text-primary underline" target="_blank" rel="noreferrer" data-testid="review-location"
                 href={`https://www.google.com/maps?q=${r.template.headerLocation.latitude},${r.template.headerLocation.longitude}`}>

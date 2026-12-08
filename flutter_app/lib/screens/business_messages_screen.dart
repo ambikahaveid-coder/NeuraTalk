@@ -428,6 +428,55 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
   }
 
   /// Did I already answer this business's address request?
+  /// My reply to a business's "allow calls?" request, if I answered it.
+  String? _callPermissionAnswer(int messageId) {
+    for (final x in _messages) {
+      if (_isMine(x) && (x['metadata'] as Map?)?['callPermissionReply'] is Map && (x['replyToMessageId'] as num?)?.toInt() == messageId) {
+        return x['content']?.toString();
+      }
+    }
+    return null;
+  }
+
+  /// Allow or refuse calls from this business (answer to a request, or a change later).
+  Future<void> _answerCallPermission(int? messageId, String response, bool permanent) async {
+    try {
+      await ApiService.post('$_base/call-permission', {'response': response, 'permanent': permanent, if (messageId != null) 'messageId': messageId});
+    } finally {
+      await _load(quiet: true);
+    }
+  }
+
+  /// "Calls from this business" in the business profile: see and change it any time.
+  Future<void> _callsFromBusiness() async {
+    Map? perm;
+    try {
+      perm = (await ApiService.get('$_base/call-permission'))['permission'] as Map?;
+    } catch (_) {}
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Calls from ${_name ?? 'this business'}', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text('Now: ${callPermissionLabel(perm)}', style: TextStyle(color: AppColors.textSecondary)),
+            CallPermissionView(
+              title: 'Change it',
+              onAnswer: (r, permanent) async {
+                await _answerCallPermission(null, r, permanent);
+                if (sheet.mounted) Navigator.pop(sheet);
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   bool _sentAddressFor(int messageId) =>
       _messages.any((x) => _isMine(x) && (x['metadata'] as Map?)?['address'] is Map && (x['replyToMessageId'] as num?)?.toInt() == messageId);
 
@@ -877,11 +926,13 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
             onSelected: (v) {
               if (v == 'info') _openInfo();
               if (v == 'offers') _setOffers(!(_offers ?? false));
+              if (v == 'calls') _callsFromBusiness();
               if (v == 'block') _setBlocked(!_blocked);
               if (v == 'report') _report();
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'info', child: Text('Business info')),
+              const PopupMenuItem(value: 'calls', child: Text('Calls from this business')),
               if (_offers != null) CheckedPopupMenuItem(value: 'offers', checked: _offers ?? false, child: const Text('Receive offers')),
               if (_offers != null)
                 PopupMenuItem(value: 'block', child: Text(_blocked ? 'Unblock' : 'Block', style: TextStyle(color: _blocked ? null : AppColors.red))),
@@ -995,7 +1046,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
   }
 
   /// Customer answers a form the business sent.
-  Future<void> _submitForm(int messageId, Map<String, String> answers) async {
+  Future<void> _submitForm(int messageId, Map<String, dynamic> answers) async {
     try {
       await ApiService.post('$_base/forms/$messageId/submit', {'answers': answers});
       await _load(quiet: true);
@@ -1223,6 +1274,10 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
               tappedId: _tappedButton(id),
               onQuickReply: _blocked ? null : (b) => _send(buttonReply: {'messageId': id, 'buttonId': b['id']}),
             ),
+          if (!mine && (m['metadata'] as Map?)?['callPermissionRequest'] == true)
+            CallPermissionView(answered: _callPermissionAnswer(id), onAnswer: _blocked ? null : (r, permanent) => _answerCallPermission(id, r, permanent)),
+          if (!mine && ((m['metadata'] as Map?)?['callPermissionReconsider'] == true || (m['metadata'] as Map?)?['callPermissionRevoked'] == true))
+            CallPermissionView(title: 'Change whether this business may call you', onAnswer: _blocked ? null : (r, permanent) => _answerCallPermission(null, r, permanent)),
           if (!mine && (m['metadata'] as Map?)?['addressRequest'] is Map)
             AddressRequestView(sent: _sentAddressFor(id), onSend: _blocked ? null : (a) => _sendAddress(id, a)),
           if ((m['metadata'] as Map?)?['address'] is Map) AddressCardView(address: (m['metadata'] as Map)['address'] as Map),

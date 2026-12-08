@@ -661,3 +661,75 @@ class _OfferBannerViewState extends State<OfferBannerView> {
     );
   }
 }
+
+/// A business asks to call you (WhatsApp call permission request): allow for
+/// 7 days, always, or not. Also shown after missed calls so you can change it.
+class CallPermissionView extends StatefulWidget {
+  const CallPermissionView({super.key, this.answered, this.onAnswer, this.title = 'Allow calls from this business?'});
+  /// Your answer, when you already replied.
+  final String? answered;
+  final Future<void> Function(String response, bool permanent)? onAnswer;
+  final String title;
+
+  @override
+  State<CallPermissionView> createState() => _CallPermissionViewState();
+}
+
+class _CallPermissionViewState extends State<CallPermissionView> {
+  String? _busy;
+  String? _error;
+
+  Future<void> _go(String key, String response, bool permanent) async {
+    if (widget.onAnswer == null) return;
+    setState(() { _busy = key; _error = null; });
+    try {
+      await widget.onAnswer!(response, permanent);
+    } catch (e) {
+      if (mounted) setState(() => _error = e is ApiException ? e.message : 'Could not save. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Widget _button(String key, String label, IconData icon, String response, bool permanent) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: OutlinedButton.icon(
+          onPressed: widget.onAnswer == null || _busy != null ? null : () => _go(key, response, permanent),
+          icon: _busy == key ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(icon, size: 18),
+          label: Text(label),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Icon(Icons.call_outlined, size: 18, color: AppColors.cyan),
+          const SizedBox(width: 6),
+          Expanded(child: Text(widget.title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+        ]),
+        if (widget.answered != null)
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(widget.answered!, style: TextStyle(color: AppColors.textSecondary)))
+        else ...[
+          _button('temp', 'Allow for 7 days', Icons.call_outlined, 'accept', false),
+          _button('always', 'Always allow', Icons.call_outlined, 'accept', true),
+          _button('no', "Don't allow", Icons.phone_disabled_outlined, 'reject', false),
+        ],
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_error!, style: TextStyle(color: AppColors.red, fontSize: 12))),
+      ]),
+    );
+  }
+}
+
+/// "Calls from this business: Allowed for 7 days / Always / Not allowed".
+String callPermissionLabel(Map? p) {
+  final status = p?['status'];
+  if (status == 'permanent') return 'Always allowed';
+  if (status == 'temporary') {
+    final until = DateTime.tryParse('${p?['expiresAt']}')?.toLocal();
+    return until == null ? 'Allowed' : 'Allowed until ${until.day}/${until.month}';
+  }
+  return 'Not allowed';
+}

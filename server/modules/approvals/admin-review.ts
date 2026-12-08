@@ -79,6 +79,7 @@ async function listReviews(req: Request, res: Response) {
             carousel: ((v.metadata as { carousel?: unknown } | null)?.carousel ?? null),
             offer: ((v.metadata as { offer?: unknown } | null)?.offer ?? null),
             headerLocation: ((v.metadata as { headerLocation?: unknown } | null)?.headerLocation ?? null),
+            callPermission: ((v.metadata as { callPermission?: unknown } | null)?.callPermission === true),
           } : null,
         };
       }),

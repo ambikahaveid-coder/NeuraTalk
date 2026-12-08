@@ -1,12 +1,16 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../business/business_account.dart';
 import '../services/api_service.dart';
+import '../services/media_store.dart';
 import '../theme/app_theme.dart';
 
 /// Business forms (like WhatsApp Flows): customer side card + fill-in sheet,
@@ -14,11 +18,12 @@ import '../theme/app_theme.dart';
 
 // ------------------------------------------------------------------ customer
 
-/// The form inside a business chat. Tapping "Fill in" opens the fields.
+/// The form inside a business chat. Tapping "Fill in" opens the fields
+/// (one or more screens, like WhatsApp Flows).
 class FormMessageCard extends StatelessWidget {
   final Map<String, dynamic> form;
   final bool submitted;
-  final Future<void> Function(Map<String, String> answers)? onSubmit;
+  final Future<void> Function(Map<String, dynamic> answers)? onSubmit;
   const FormMessageCard({super.key, required this.form, required this.submitted, this.onSubmit});
 
   @override
@@ -37,7 +42,7 @@ class FormMessageCard extends StatelessWidget {
       else if (onSubmit != null)
         FilledButton.tonal(
           onPressed: () async {
-            final answers = await showModalBottomSheet<Map<String, String>>(
+            final answers = await showModalBottomSheet<Map<String, dynamic>>(
               context: context,
               isScrollControlled: true,
               backgroundColor: AppColors.surface,
@@ -61,10 +66,19 @@ class _FillFormSheet extends StatefulWidget {
 class _FillFormSheetState extends State<_FillFormSheet> {
   final Map<String, TextEditingController> _text = {};
   final Map<String, String> _choice = {};
+  final Map<String, Set<String>> _multi = {};
+  final Map<String, bool> _agree = {};
   final Map<String, DateTime> _date = {};
+  final Map<String, String> _file = {};
+  final Map<String, String> _fileName = {};
+  String? _uploading;
+  int _screen = 1;
   String? _error;
 
   List<Map<String, dynamic>> get _fields => ((widget.form['fields'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  List<String> get _screens => ((widget.form['screens'] as List?) ?? const []).whereType<Map>().map((e) => '${e['title'] ?? ''}').toList();
+  int get _screenCount => _screens.length > 1 ? _screens.length : 1;
+  List<Map<String, dynamic>> get _onScreen => _fields.where((f) => ((f['screen'] as num?)?.toInt() ?? 1) == _screen).toList();
 
   @override
   void dispose() {
@@ -76,35 +90,167 @@ class _FillFormSheetState extends State<_FillFormSheet> {
 
   TextEditingController _ctrl(String id) => _text.putIfAbsent(id, TextEditingController.new);
 
-  void _submit() {
-    final out = <String, String>{};
-    for (final f in _fields) {
-      final id = f['id'].toString();
-      final type = f['type'].toString();
-      final v = type == 'choice'
-          ? (_choice[id] ?? '')
-          : type == 'date'
-              ? (_date[id] == null ? '' : '${_date[id]!.year.toString().padLeft(4, '0')}-${_date[id]!.month.toString().padLeft(2, '0')}-${_date[id]!.day.toString().padLeft(2, '0')}')
-              : _ctrl(id).text.trim();
-      if (v.isEmpty && f['required'] == true) {
-        setState(() => _error = '"${f['label']}" is required.');
-        return;
-      }
-      out[id] = v;
+  dynamic _value(Map<String, dynamic> f) {
+    final id = f['id'].toString();
+    switch (f['type']) {
+      case 'choice':
+      case 'dropdown':
+        return _choice[id] ?? '';
+      case 'checkboxes':
+        return (_multi[id] ?? <String>{}).toList();
+      case 'opt_in':
+        return _agree[id] == true;
+      case 'date':
+        final d = _date[id];
+        return d == null ? '' : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      case 'photo':
+      case 'document':
+        return _file[id] ?? '';
+      default:
+        return _ctrl(id).text.trim();
     }
-    Navigator.pop(context, out);
+  }
+
+  /// Same checks as the server, for the fields on this screen.
+  String? _problem() {
+    for (final f in _onScreen) {
+      final v = _value(f);
+      final empty = v == '' || v == false || (v is List && v.isEmpty);
+      if (empty) {
+        if (f['required'] == true) return f['type'] == 'opt_in' ? 'Please tick the box to agree.' : '"${f['label']}" is required.';
+        continue;
+      }
+      final s = v is String ? v : '';
+      if (f['type'] == 'number' && !RegExp(r'^-?\d+(\.\d+)?$').hasMatch(s)) return '"${f['label']}" must be a number.';
+      if (f['type'] == 'email' && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(s)) return '"${f['label']}" must be an email address.';
+      if (f['type'] == 'phone') {
+        final digits = s.replaceAll(RegExp(r'\D'), '').length;
+        if (digits < 10 || digits > 15) return '"${f['label']}" must be a phone number.';
+      }
+    }
+    return null;
+  }
+
+  void _next() {
+    final problem = _problem();
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    if (_screen < _screenCount) {
+      setState(() {
+        _screen++;
+        _error = null;
+      });
+      return;
+    }
+    Navigator.pop(context, {for (final f in _fields) f['id'].toString(): _value(f)});
+  }
+
+  Future<void> _pickFile(Map<String, dynamic> f) async {
+    final id = f['id'].toString();
+    File? file;
+    String? name;
+    if (f['type'] == 'photo') {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 2400);
+      if (x == null) return;
+      file = File(x.path);
+      name = x.name;
+    } else {
+      final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx']);
+      final path = r?.files.single.path;
+      if (path == null) return;
+      file = File(path);
+      name = r!.files.single.name;
+    }
+    if (await file.length() > 20 * 1024 * 1024) {
+      setState(() => _error = 'Keep the file under 20 MB.');
+      return;
+    }
+    setState(() => _uploading = id);
+    try {
+      final objectPath = await MediaStore.upload(file, name);
+      setState(() {
+        _file[id] = objectPath;
+        _fileName[id] = name!;
+        _error = null;
+      });
+    } catch (_) {
+      setState(() => _error = 'Upload failed. Try again.');
+    } finally {
+      if (mounted) setState(() => _uploading = null);
+    }
   }
 
   Widget _field(Map<String, dynamic> f) {
     final id = f['id'].toString();
     final label = '${f['label']}${f['required'] == true ? ' *' : ''}';
+    final options = ((f['options'] as List?) ?? const []).map((e) => e.toString()).toList();
+    final title = Text(label, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600));
     switch (f['type']) {
       case 'choice':
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-          Wrap(spacing: 8, children: [
-            for (final o in ((f['options'] as List?) ?? const []).map((e) => e.toString()))
-              ChoiceChip(label: Text(o), selected: _choice[id] == o, onSelected: (_) => setState(() => _choice[id] = o)),
+          title,
+          for (final o in options)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(_choice[id] == o ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: _choice[id] == o ? AppColors.cyan : AppColors.textMuted),
+              onTap: () => setState(() => _choice[id] = o),
+              title: Text(o, style: TextStyle(color: AppColors.ink)),
+            ),
+        ]);
+      case 'dropdown':
+        return DropdownButtonFormField<String>(
+          initialValue: _choice[id],
+          isExpanded: true,
+          items: [for (final o in options) DropdownMenuItem(value: o, child: Text(o, overflow: TextOverflow.ellipsis))],
+          onChanged: (v) => setState(() => _choice[id] = v ?? ''),
+          decoration: InputDecoration(labelText: label),
+        );
+      case 'checkboxes':
+        final picked = _multi.putIfAbsent(id, () => <String>{});
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          title,
+          for (final o in options)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: picked.contains(o),
+              onChanged: (v) => setState(() => v == true ? picked.add(o) : picked.remove(o)),
+              title: Text(o, style: TextStyle(color: AppColors.ink)),
+            ),
+        ]);
+      case 'opt_in':
+        return CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _agree[id] == true,
+          onChanged: (v) => setState(() => _agree[id] = v == true),
+          title: Text(label, style: TextStyle(color: AppColors.ink)),
+          subtitle: (f['link'] ?? '').toString().isEmpty
+              ? null
+              : GestureDetector(
+                  onTap: () => launchUrl(Uri.parse(f['link'].toString()), mode: LaunchMode.externalApplication),
+                  child: Text('Read the terms', style: TextStyle(color: AppColors.cyan, decoration: TextDecoration.underline)),
+                ),
+        );
+      case 'photo':
+      case 'document':
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          title,
+          const SizedBox(height: 4),
+          Row(children: [
+            OutlinedButton.icon(
+              onPressed: _uploading != null ? null : () => _pickFile(f),
+              icon: _uploading == id
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(f['type'] == 'photo' ? Icons.add_a_photo_outlined : Icons.attach_file),
+              label: Text(_file[id] != null ? 'Change' : f['type'] == 'photo' ? 'Add photo' : 'Add file'),
+            ),
+            const SizedBox(width: 8),
+            if (_fileName[id] != null) Expanded(child: Text(_fileName[id]!, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary))),
           ]),
         ]);
       case 'date':
@@ -138,20 +284,28 @@ class _FillFormSheetState extends State<_FillFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final last = _screen == _screenCount;
+    final screenTitle = _screens.length > 1 && _screens[_screen - 1].isNotEmpty ? _screens[_screen - 1] : widget.form['title']?.toString() ?? 'Form';
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text(widget.form['title']?.toString() ?? 'Form', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
-            if ((widget.form['intro'] ?? '').toString().isNotEmpty)
+            Text(screenTitle, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+            if (_screenCount > 1) Text('Step $_screen of $_screenCount', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            if (_screen == 1 && (widget.form['intro'] ?? '').toString().isNotEmpty)
               Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.form['intro'].toString(), style: TextStyle(color: AppColors.textSecondary))),
             const SizedBox(height: 8),
-            for (final f in _fields) Padding(padding: const EdgeInsets.only(top: 10), child: _field(f)),
-            if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: AppColors.red))),
+            for (final f in _onScreen) Padding(padding: const EdgeInsets.only(top: 10), child: _field(f)),
+            if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: AppColors.red))),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _submit, child: const Text('Send')),
+            Row(children: [
+              if (_screen > 1)
+                Expanded(child: OutlinedButton(onPressed: () => setState(() { _screen--; _error = null; }), child: const Text('Back'))),
+              if (_screen > 1) const SizedBox(width: 8),
+              Expanded(child: FilledButton(onPressed: _uploading != null ? null : _next, child: Text(last ? 'Send' : 'Next'))),
+            ]),
             const SizedBox(height: 4),
             Text('Your answers go only to this business.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           ]),
@@ -292,7 +446,16 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
     for (final f in ((widget.form?['fields'] as List?) ?? const []).whereType<Map>()) Map<String, dynamic>.from(f),
   ];
   bool _saving = false;
-  static const _types = {'text': 'Short answer', 'long_text': 'Paragraph', 'number': 'Number', 'date': 'Date', 'choice': 'Choice', 'phone': 'Phone', 'email': 'Email'};
+  static const _types = {
+    'text': 'Short answer', 'long_text': 'Paragraph', 'number': 'Number', 'date': 'Date', 'phone': 'Phone', 'email': 'Email',
+    'choice': 'One choice', 'dropdown': 'Dropdown', 'checkboxes': 'Checkboxes (several)', 'opt_in': 'Agree tick box',
+    'photo': 'Photo upload', 'document': 'File upload',
+  };
+  static const _withOptions = {'choice', 'dropdown', 'checkboxes'};
+  /// Screen titles (2 or more = a multi-screen form, like WhatsApp Flows).
+  late final List<String> _screenTitles = [
+    for (final sc in ((widget.form?['screens'] as List?) ?? const []).whereType<Map>()) '${sc['title'] ?? ''}',
+  ];
 
   @override
   void initState() {
@@ -317,21 +480,31 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
     final f = index == null ? <String, dynamic>{'type': 'text', 'required': false} : Map<String, dynamic>.from(_fields[index]);
     final label = TextEditingController(text: f['label']?.toString() ?? '');
     final options = TextEditingController(text: ((f['options'] as List?) ?? const []).join(', '));
+    final link = TextEditingController(text: f['link']?.toString() ?? '');
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (d) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
         title: Text(index == null ? 'Add a question' : 'Edit question'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: label, autofocus: true, maxLength: 80, decoration: const InputDecoration(labelText: 'Question')),
+            TextField(controller: label, autofocus: true, maxLength: f['type'] == 'opt_in' ? 300 : 80, decoration: const InputDecoration(labelText: 'Question')),
             DropdownButtonFormField<String>(
               initialValue: f['type']?.toString() ?? 'text',
               items: [for (final e in _types.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
               onChanged: (v) => setD(() => f['type'] = v),
               decoration: const InputDecoration(labelText: 'Answer type'),
             ),
-            if (f['type'] == 'choice')
+            if (_withOptions.contains(f['type']))
               TextField(controller: options, decoration: const InputDecoration(labelText: 'Options, separated by commas')),
+            if (f['type'] == 'opt_in')
+              TextField(controller: link, decoration: const InputDecoration(labelText: 'Terms link (optional, https://…)')),
+            if (_screenTitles.length > 1)
+              DropdownButtonFormField<int>(
+                initialValue: ((f['screen'] as num?)?.toInt() ?? 1).clamp(1, _screenTitles.length),
+                items: [for (var n = 1; n <= _screenTitles.length; n++) DropdownMenuItem(value: n, child: Text('Screen $n${_screenTitles[n - 1].isEmpty ? '' : ': ${_screenTitles[n - 1]}'}'))],
+                onChanged: (v) => setD(() => f['screen'] = v),
+                decoration: const InputDecoration(labelText: 'On screen'),
+              ),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: f['required'] == true, onChanged: (v) => setD(() => f['required'] = v), title: const Text('Required')),
           ]),
         ),
@@ -342,11 +515,17 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
               if (label.text.trim().isEmpty) return;
               f['label'] = label.text.trim();
               f['id'] ??= _idFor(label.text.trim());
-              if (f['type'] == 'choice') {
+              if (_withOptions.contains(f['type'])) {
                 f['options'] = options.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
               } else {
                 f.remove('options');
               }
+              if (f['type'] == 'opt_in' && link.text.trim().isNotEmpty) {
+                f['link'] = link.text.trim();
+              } else {
+                f.remove('link');
+              }
+              if (_screenTitles.length < 2) f.remove('screen');
               Navigator.pop(d, f);
             },
             child: const Text('Save'),
@@ -366,7 +545,11 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
       'name': _title.text.trim(),
       'title': _title.text.trim(),
       if (_intro.text.trim().isNotEmpty) 'intro': _intro.text.trim(),
-      'fields': _fields,
+      if (_screenTitles.length > 1) 'screens': [for (final t in _screenTitles) {'title': t.trim().isEmpty ? 'Details' : t.trim()}],
+      'fields': [
+        for (final f in _fields)
+          {...f, if (_screenTitles.length > 1) 'screen': ((f['screen'] as num?)?.toInt() ?? 1).clamp(1, _screenTitles.length)}..removeWhere((k, _) => k == 'screen' && _screenTitles.length < 2),
+      ],
     };
     try {
       if (widget.form == null) {
@@ -400,6 +583,41 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
         TextField(controller: _title, maxLength: 80, style: TextStyle(color: AppColors.ink), decoration: const InputDecoration(labelText: 'Title (customers see this)')),
         TextField(controller: _intro, maxLength: 300, maxLines: 2, style: TextStyle(color: AppColors.ink), decoration: const InputDecoration(labelText: 'Short note (optional)')),
         const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: Text(_screenTitles.length > 1 ? 'Screens (${_screenTitles.length})' : 'One screen', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+          if (_screenTitles.length < 8)
+            TextButton.icon(
+              onPressed: () => setState(() => _screenTitles.isEmpty ? _screenTitles.addAll(['Details', '']) : _screenTitles.add('')),
+              icon: const Icon(Icons.add),
+              label: const Text('Add a screen'),
+            ),
+        ]),
+        for (var n = 0; n < _screenTitles.length && _screenTitles.length > 1; n++)
+          Row(children: [
+            Expanded(
+              child: TextFormField(
+                key: ValueKey('screen-$n-${_screenTitles.length}'),
+                initialValue: _screenTitles[n],
+                maxLength: 30,
+                style: TextStyle(color: AppColors.ink),
+                decoration: InputDecoration(labelText: 'Screen ${n + 1} title'),
+                onChanged: (v) => _screenTitles[n] = v,
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => setState(() {
+                _screenTitles.removeAt(n);
+                for (final f in _fields) {
+                  final sc = (f['screen'] as num?)?.toInt() ?? 1;
+                  if (sc > n + 1) f['screen'] = sc - 1;
+                  if (sc == n + 1) f['screen'] = n < 1 ? 1 : n;
+                }
+                if (_screenTitles.length < 2) _screenTitles.clear();
+              }),
+            ),
+          ]),
+        const SizedBox(height: 8),
         Text('Questions', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
         ReorderableListView(
           shrinkWrap: true,
@@ -414,13 +632,13 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
                 key: ValueKey('${_fields[i]['id']}-$i'),
                 contentPadding: EdgeInsets.zero,
                 title: Text('${_fields[i]['label']}${_fields[i]['required'] == true ? ' *' : ''}', style: TextStyle(color: AppColors.ink)),
-                subtitle: Text(_types[_fields[i]['type']] ?? '', style: TextStyle(color: AppColors.textSecondary)),
+                subtitle: Text('${_types[_fields[i]['type']] ?? ''}${_screenTitles.length > 1 ? ' · screen ${(_fields[i]['screen'] as num?)?.toInt() ?? 1}' : ''}', style: TextStyle(color: AppColors.textSecondary)),
                 onTap: () => _editField(i),
                 trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => _fields.removeAt(i))),
               ),
           ],
         ),
-        if (_fields.length < 15) TextButton.icon(onPressed: () => _editField(), icon: const Icon(Icons.add), label: const Text('Add a question')),
+        if (_fields.length < 50) TextButton.icon(onPressed: () => _editField(), icon: const Icon(Icons.add), label: const Text('Add a question')),
       ]),
     );
   }

@@ -49,6 +49,9 @@ export const ROUTES: Rule[] = [
   R("POST", "/customers/:id/archive", "Archive a customer"),
   R("GET", "/customers/:id/consent", "What the customer agreed to receive"),
   R("POST", "/customers/:id/consent", "Record consent for updates / offers / codes"),
+  // Call permission (like WhatsApp's Calling API): needed before your business calls a customer
+  R("GET", "/customers/:id/call-permission", "Does the customer allow your calls: none / temporary (7 days, expiresAt) / permanent, and canRequest"),
+  R("POST", "/conversations/:id/call-permission", "Ask for call permission in the chat: { text? } (24-hour rule; 1 request per 24 h, 2 per 7 days). Outside 24 h: send an approved template with callPermission"),
   // Block users (like WhatsApp's Block Users API): up to 1,000 per request, only people who wrote in the last 24 hours
   R("GET", "/block-users", "Customers you blocked (?limit=, ?offset=)"),
   R("POST", "/block-users", "Block customers: { customerIds?: [], phones?: [] } (up to 1,000; only people who wrote in the last 24 hours)"),

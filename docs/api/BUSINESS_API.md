@@ -201,6 +201,26 @@ When you send (`POST /api/v1/messaging/messages`, or from the inbox):
 
 Website buttons on carousel cards are tracked links (link clicks in template analytics), like other template buttons. Quick-reply taps on a card come back as `message.received` with `buttonReply`.
 
+## Calling customers (call permission)
+
+Like the WhatsApp Calling API, a business can call a customer only after the customer allows it:
+
+- **Ask**: `POST /api/v1/me/conversations/:id/call-permission` `{ text? }` inside the 24-hour window, or send an approved template created with `callPermission: true` (no buttons; not for broadcasts). The customer sees *Allow for 7 days*, *Always allow* and *Don't allow*.
+- **Limits**: 1 request per customer in 24 hours, 2 in 7 days (`429 CALL_PERMISSION_LIMIT`). A connected call resets both.
+- **Check**: `GET /api/v1/me/customers/:id/call-permission` gives `status` (`none` / `temporary` / `permanent`), `expiresAt` and `canRequest`. Answers also come as the `call_permission.reply` webhook (`response`, `isPermanent`, `expiresAt`, `source`: `user_action` / `automatic` / `callback`).
+- **Calling** without permission is refused with `NO_CALL_PERMISSION`. Up to 100 connected calls per 24 hours per business (`CALL_LIMIT_REACHED`).
+- **Missed calls**: after 2 unanswered calls in a row the customer is asked whether to keep allowing calls; after 4 the permission is turned off automatically.
+- **Customers can change it any time** from the business profile.
+- **Call-back permission** (messaging settings `callbackPermission: true`): when a customer calls you, you may call them back for 7 days.
+
+## Forms (like WhatsApp Flows)
+
+`POST /api/v1/me/forms` `{ name, title, intro?, screens?, fields }`, then `POST /api/v1/me/conversations/:id/form` `{ formId }`.
+
+- Up to 8 screens (`screens: [{ title }]`, each field has `screen: 1..8`; every screen needs a question) and up to 50 questions.
+- Field types: `text`, `long_text`, `number`, `date`, `phone`, `email`, `choice` (one, up to 12 options), `dropdown` (one, up to 200), `checkboxes` (several, up to 20), `opt_in` (a tick box, text up to 300, optional `https://` terms `link`), `photo` and `document` (the customer uploads; your team can open the file).
+- Answers arrive as `message.received` with `formResponse` and in `GET /forms/:id/responses` (CSV in the dashboard). Checkboxes come as `value` (joined) and `values` (list). Each form message can be answered once.
+
 ## SDKs
 
 TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:

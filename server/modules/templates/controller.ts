@@ -114,7 +114,7 @@ export async function putDraftVersion(req: Request, res: Response) {
     } else {
       input.mediaType = undefined;
     }
-    const { buttons, header, footer, carousel, offer, headerLocation, ...draft } = input;
+    const { buttons, header, footer, carousel, offer, headerLocation, callPermission, ...draft } = input;
     let checkedButtons: z.infer<typeof templateButtonsSchema> | undefined;
     if (buttons !== undefined) {
       const parsedButtons = templateButtonsSchema.safeParse(buttons);
@@ -122,7 +122,7 @@ export async function putDraftVersion(req: Request, res: Response) {
       checkedButtons = parsedButtons.data;
     }
     const template = await getTemplate(businessId, templateId) as { category: string };
-    const layoutError = templateLayoutError({ ...draft, category: template.category, header, footer, buttons: checkedButtons, carousel, offer, headerLocation });
+    const layoutError = templateLayoutError({ ...draft, category: template.category, header, footer, buttons: checkedButtons, carousel, offer, headerLocation, callPermission });
     if (layoutError) return badRequest(res, layoutError);
     let preparedCarousel;
     try {
@@ -132,7 +132,7 @@ export async function putDraftVersion(req: Request, res: Response) {
       throw error;
     }
     let version = await createOrEditDraftVersion(businessId, req.user!.id, templateId, draft);
-    const layoutGiven = carousel !== undefined || offer !== undefined || headerLocation !== undefined;
+    const layoutGiven = carousel !== undefined || offer !== undefined || headerLocation !== undefined || callPermission !== undefined;
     if (checkedButtons !== undefined || header !== undefined || footer !== undefined || layoutGiven) {
       const meta: Record<string, unknown> = { ...((version as { metadata?: Record<string, unknown> }).metadata ?? {}) };
       if (checkedButtons !== undefined) meta.buttons = checkedButtons;
@@ -140,8 +140,8 @@ export async function putDraftVersion(req: Request, res: Response) {
       if (footer !== undefined) meta.footer = footer || undefined;
       if (layoutGiven) {
         // One layout per template: saving one replaces any other.
-        delete meta.carousel; delete meta.offer; delete meta.headerLocation;
-        Object.assign(meta, layoutMetadata({ carousel: preparedCarousel, offer, headerLocation }));
+        delete meta.carousel; delete meta.offer; delete meta.headerLocation; delete meta.callPermission;
+        Object.assign(meta, layoutMetadata({ carousel: preparedCarousel, offer, headerLocation, callPermission }));
       }
       const [updated] = await db.update(templateVersions)
         .set({ metadata: meta })

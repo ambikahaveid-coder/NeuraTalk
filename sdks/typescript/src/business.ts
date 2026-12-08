@@ -18,7 +18,17 @@ export interface SendResult { success: boolean; message: { id: number; customerI
 
 export type WebhookEvent =
   | "message.received" | "message.sent" | "message.delivered" | "message.read" | "message.failed"
-  | "template.status_update" | "template.quality_update" | "account.update" | "customer.preferences";
+  | "template.status_update" | "template.quality_update" | "account.update" | "customer.preferences"
+  | "call_permission.reply";
+
+/** Does a customer allow your calls (WhatsApp call permission). Temporary = 7 days. */
+export interface CallPermission { status: "none" | "temporary" | "permanent"; expiresAt: string | null; source: string | null; unansweredStreak: number; canRequest?: boolean }
+/** A form question (like WhatsApp Flows). `screen` 1–8 when the form has several screens. */
+export interface FormField {
+  id: string; label: string;
+  type: "text" | "long_text" | "number" | "date" | "phone" | "email" | "choice" | "dropdown" | "checkboxes" | "opt_in" | "photo" | "document";
+  required?: boolean; options?: string[]; screen?: number; link?: string;
+}
 
 /** A map pin (location-header templates). */
 export interface MapPin { latitude: number; longitude: number; name?: string; address?: string }
@@ -110,6 +120,18 @@ export class BusinessClient {
   requestAddress(conversationId: number, text = "Please share your delivery address.") {
     return this.me("POST", `/conversations/${conversationId}/messages`, { content: text, requestAddress: true });
   }
+  /** Ask the customer to allow your calls (Allow for 7 days / Always / Don't allow). 1 request a day, 2 a week; 24-hour rule. */
+  askToCall(conversationId: number, text?: string) {
+    return this.me<{ success: boolean; messageId: number }>("POST", `/conversations/${conversationId}/call-permission`, text ? { text } : {});
+  }
+  /** A customer's call permission, and whether you may ask now. Answers also arrive as the call_permission.reply webhook. */
+  callPermission(customerId: number) { return this.me<{ permission: CallPermission }>("GET", `/customers/${customerId}/call-permission`); }
+  /** Create a form: one screen, or up to 8 `screens` with each field's `screen` number. Up to 50 questions. */
+  createForm(input: { name: string; title: string; intro?: string; screens?: Array<{ title: string }>; fields: FormField[] }) { return this.me("POST", "/forms", input); }
+  forms() { return this.me("GET", "/forms"); }
+  /** Send a form in a chat; the answers arrive as message.received with formResponse. */
+  sendForm(conversationId: number, formId: number) { return this.me("POST", `/conversations/${conversationId}/form`, { formId }); }
+  formResponses(formId: number) { return this.me("GET", `/forms/${formId}/responses`); }
   /** Products from your catalog: up to 30, optionally in up to 10 titled sections, or a carousel of 2–10. */
   sendProducts(conversationId: number, input: { itemIds?: number[]; sections?: Array<{ title: string; itemIds: number[] }>; header?: string; text?: string; layout?: "list" | "carousel" }) {
     return this.me("POST", `/conversations/${conversationId}/products`, input);
@@ -127,6 +149,8 @@ export class BusinessClient {
   createTemplate(input: {
     name: string; category: "marketing" | "utility"; content: string; header?: string; footer?: string; buttons?: MessageButton[]; mediaUrl?: string;
     carousel?: { cards: CarouselCard[] }; offer?: { text: string; validHours?: number }; headerLocation?: MapPin;
+    /** A call permission request template (no buttons; one customer at a time, not broadcasts). */
+    callPermission?: true;
   }) { return this.me("POST", "/broadcast-templates", input); }
   templates() { return this.me("GET", "/broadcast-templates"); }
   credits() { return this.me("GET", "/credits"); }
