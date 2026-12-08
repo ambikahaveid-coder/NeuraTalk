@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAuthedObjectUrl } from "@/lib/authed-media";
 
 /**
  * Extras under a business message, shared by the customer's chat page and
@@ -19,8 +20,15 @@ export type MessagePayment = {
   requestId: number; amountPaise: number; note?: string | null; upiId: string; payeeName: string;
   status: "requested" | "customer_paid" | "paid" | "cancelled"; upiLink: string; reference: string;
 };
+export type CarouselCard = { media: { url: string; mimeType: string }; body?: string; buttons: MessageButton[] };
+export type DeliveryAddress = {
+  name: string; phone_number: string; in_pin_code: string; house_number?: string; floor_number?: string; tower_number?: string;
+  building_name?: string; address: string; landmark_area?: string; city: string; state: string;
+};
 export type ExtrasMeta = {
   buttons?: MessageButton[]; list?: MessageList; contact?: MessageContact; payment?: MessagePayment; locationRequest?: boolean;
+  contacts?: MessageContact[]; carousel?: { cards: CarouselCard[] }; addressRequest?: { country: string }; address?: DeliveryAddress;
+  productSections?: Array<{ title: string; itemIds: number[] }>; header?: string; layout?: "list" | "carousel";
   location?: { latitude: number; longitude: number; name?: string; address?: string };
   buttonReply?: { messageId: number; buttonId: string; title?: string };
 };
@@ -273,5 +281,106 @@ export function PaymentCard({ payment, onPaid, onSettle }: {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+
+/**
+ * Media carousel from a business (WhatsApp interactive media carousel):
+ * swipeable photo/video cards, each with text and a website or quick-reply
+ * button. A quick-reply tap is sent back like any reply button.
+ */
+export function CarouselCards({ cards, tappedId, onReply }: { cards: CarouselCard[]; tappedId?: string | null; onReply?: (id: string) => void }) {
+  return (
+    <div className="flex gap-2 overflow-x-auto pb-1 mt-1.5 snap-x" data-testid="message-carousel">
+      {cards.map((c, i) => (
+        <div key={i} className="w-56 shrink-0 snap-start overflow-hidden rounded-xl border bg-card">
+          <CardMedia media={c.media} />
+          <div className="space-y-1.5 p-2">
+            {c.body && <p className="text-sm whitespace-pre-wrap">{c.body}</p>}
+            <MessageButtons buttons={c.buttons} tappedId={tappedId} onReply={onReply} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A card's photo/video: stored privately, loaded with the viewer's login (same as chat attachments). */
+function CardMedia({ media }: { media: { url: string; mimeType: string } }) {
+  const { url } = useAuthedObjectUrl(media.url);
+  if (!url) return <div className="h-36 w-full animate-pulse bg-muted" aria-hidden />;
+  return media.mimeType.startsWith("video/")
+    ? <video src={url} controls preload="metadata" className="h-36 w-full bg-black object-cover" />
+    : <img src={url} alt="" className="h-36 w-full object-cover" loading="lazy" />;
+}
+
+/** Several contact cards in one message (up to 257); the first few, then "Show all". */
+export function ContactCards({ contacts }: { contacts: MessageContact[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? contacts : contacts.slice(0, 3);
+  return (
+    <div className="space-y-1.5" data-testid="message-contacts">
+      {shown.map((c, i) => <ContactCard key={`${c.phone}-${i}`} contact={c} />)}
+      {contacts.length > 3 && !all && (
+        <Button size="sm" variant="ghost" onClick={() => setAll(true)}>Show all {contacts.length} contacts</Button>
+      )}
+    </div>
+  );
+}
+
+const STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"];
+
+/**
+ * The business asked for a delivery address (WhatsApp address message, India):
+ * the customer fills in a short form; it goes back as a reply.
+ */
+export function AddressRequestButton({ sent, onSend, defaults }: { sent?: boolean; onSend?: (a: DeliveryAddress) => Promise<void>; defaults?: Partial<DeliveryAddress> }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [a, setA] = useState<DeliveryAddress>({ name: "", phone_number: "", in_pin_code: "", address: "", city: "", state: "", ...defaults });
+  const set = (k: keyof DeliveryAddress) => (e: { target: { value: string } }) => setA({ ...a, [k]: e.target.value });
+  const ok = a.name.trim() && /^\+?[0-9 ]{8,16}$/.test(a.phone_number.trim()) && /^[1-9][0-9]{5}$/.test(a.in_pin_code.trim()) && a.address.trim().length >= 3 && a.city.trim().length >= 2 && a.state;
+  if (sent) return <p className="mt-1.5 text-xs text-muted-foreground" data-testid="address-sent">Address sent</p>;
+  return (
+    <>
+      <Button size="sm" variant="outline" className="mt-1.5 w-full" disabled={!onSend} onClick={() => setOpen(true)} data-testid="button-send-address">
+        <MapPin className="w-3.5 h-3.5 mr-1" />Send address
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Delivery address</DialogTitle></DialogHeader>
+          <div className="grid gap-2">
+            <Input placeholder="Full name" value={a.name} onChange={set("name")} maxLength={80} aria-label="Full name" data-testid="address-name" />
+            <Input placeholder="Phone number" value={a.phone_number} onChange={set("phone_number")} inputMode="tel" maxLength={16} aria-label="Phone number" data-testid="address-phone" />
+            <div className="grid grid-cols-2 gap-2">
+              <Input placeholder="House / flat no." value={a.house_number ?? ""} onChange={set("house_number")} maxLength={40} aria-label="House number" />
+              <Input placeholder="Floor" value={a.floor_number ?? ""} onChange={set("floor_number")} maxLength={20} aria-label="Floor" />
+            </div>
+            <Input placeholder="Building / apartment" value={a.building_name ?? ""} onChange={set("building_name")} maxLength={80} aria-label="Building" />
+            <Input placeholder="Street, area" value={a.address} onChange={set("address")} maxLength={300} aria-label="Street and area" data-testid="address-street" />
+            <Input placeholder="Landmark (optional)" value={a.landmark_area ?? ""} onChange={set("landmark_area")} maxLength={120} aria-label="Landmark" />
+            <div className="grid grid-cols-2 gap-2">
+              <Input placeholder="City" value={a.city} onChange={set("city")} maxLength={60} aria-label="City" data-testid="address-city" />
+              <Input placeholder="PIN code" value={a.in_pin_code} onChange={set("in_pin_code")} inputMode="numeric" maxLength={6} aria-label="PIN code" data-testid="address-pin" />
+            </div>
+            <select className="h-9 rounded-md border bg-background px-3 text-sm" value={a.state} onChange={set("state")} aria-label="State" data-testid="address-state">
+              <option value="">State</option>
+              {STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+            </select>
+            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button disabled={!ok || busy} data-testid="button-address-submit" onClick={async () => {
+              setBusy(true); setError(null);
+              const clean = Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]).filter(([, v]) => v !== "")) as DeliveryAddress;
+              try { await onSend!(clean); setOpen(false); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+            }}>Send</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

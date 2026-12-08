@@ -35,7 +35,7 @@ export async function refundUndeliveredMessages(): Promise<number> {
       JOIN business_conversations bc ON bc.conversation_id = m.conversation_id
       WHERE m.charged_paise > 0 AND m.refunded_at IS NULL
         AND m.created_at > now() - interval '60 days'
-        AND m.created_at < now() - CASE WHEN m.charge_category = 'authentication' THEN interval '10 minutes' ELSE interval '30 days' END
+        AND coalesce(m.expires_at, m.created_at + CASE WHEN m.charge_category = 'authentication' THEN interval '10 minutes' ELSE interval '30 days' END) < now()
         AND NOT EXISTS (
           SELECT 1 FROM messaging_deliveries d WHERE d.message_id = m.id
             AND (d.status IN ('delivered', 'read') OR d.provider_ref = 'sms'))
@@ -70,12 +70,30 @@ export async function refundUndeliveredMessages(): Promise<number> {
             WHERE message_id = ${m.id} AND status IN ('queued', 'sent')`);
           return true;
         });
-        if (done) refunded++;
+        if (done) {
+          refunded++;
+          const { emitBusinessEvent } = await import("../webhooks/service");
+          emitBusinessEvent(m.business_id, "message.failed", { messageIds: [m.id], reason: "expired", refundedPaise: m.charged_paise, at: new Date().toISOString() });
+        }
       } catch (error) {
         logger.warn("MessageRefunds", `refund of message ${m.id} failed: ${String(error)}`);
       }
     }
     if (due.length < BATCH) break;
+  }
+  // Free messages with a time-to-live (nothing to refund) are dropped too, and the business's server is told.
+  try {
+    const expired = rows<{ message_id: number; business_id: number }>(await db.execute(sql`
+      UPDATE messaging_deliveries d SET status = 'failed', failure_reason = 'expired', status_at = now()
+      FROM messaging_messages m, business_conversations bc
+      WHERE d.message_id = m.id AND bc.conversation_id = m.conversation_id
+        AND m.expires_at IS NOT NULL AND m.expires_at <= now() AND m.expires_at > now() - interval '60 days'
+        AND d.status IN ('queued', 'sent') AND d.provider_ref IS DISTINCT FROM 'sms'
+      RETURNING d.message_id, bc.business_id`));
+    const { emitBusinessEvent } = await import("../webhooks/service");
+    for (const e of expired) emitBusinessEvent(e.business_id, "message.failed", { messageIds: [e.message_id], reason: "expired", at: new Date().toISOString() });
+  } catch (error) {
+    logger.warn("MessageRefunds", `expiry pass skipped: ${String(error)}`);
   }
   return refunded;
 }

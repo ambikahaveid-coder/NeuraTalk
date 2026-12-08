@@ -16,7 +16,12 @@ export interface ListMenu {
 
 export interface SendResult { success: boolean; message: { id: number; customerId: number; type: string; chargedPaise?: number } }
 
-export type WebhookEvent = "message.received" | "message.sent" | "message.delivered" | "message.read" | "message.failed";
+export type WebhookEvent =
+  | "message.received" | "message.sent" | "message.delivered" | "message.read" | "message.failed"
+  | "template.status_update" | "template.quality_update" | "account.update" | "customer.preferences";
+
+/** Who to block/unblock: customer ids and/or phone numbers (up to 1,000 in all). */
+export interface BlockTargets { customerIds?: number[]; phones?: string[] }
 
 /**
  * NeuraTalk Business API client — the business's own key (X-API-Key), like the
@@ -36,8 +41,8 @@ export class BusinessClient {
   // ---- Messages (/api/v1/messaging) ----
 
   /** Send an approved template, any time. Charged at your price for its category; free inside an ad's free window. */
-  sendTemplate(to: Recipient, templateVersionId: number, variables?: Record<string, unknown>): Promise<SendResult> {
-    return this.http.request("POST", "/api/v1/messaging/messages", { ...to, templateVersionId, variables });
+  sendTemplate(to: Recipient, templateVersionId: number, variables?: Record<string, unknown>, options: { ttlSeconds?: number } = {}): Promise<SendResult> {
+    return this.http.request("POST", "/api/v1/messaging/messages", { ...to, templateVersionId, variables, ...options });
   }
 
   /** Send free text (optionally with up to 3 buttons, a list menu or a location request). Only inside the 24-hour window. */
@@ -61,8 +66,9 @@ export class BusinessClient {
   }
 
   /** Send a one-time code to the customer's NeuraTalk app. */
-  sendOtp(to: Recipient, purpose: string, templateVersionId?: number): Promise<{ success: boolean; challenge: { id: number; expiresAt: string } }> {
-    return this.http.request("POST", "/api/v1/messaging/otp", { ...to, purpose, templateVersionId });
+  /** ttlSeconds 30–900 (default 600): a code not on the phone by then is dropped and refunded. */
+  sendOtp(to: Recipient, purpose: string, templateVersionId?: number, options: { ttlSeconds?: number } = {}): Promise<{ success: boolean; challenge: { id: number; expiresAt: string } }> {
+    return this.http.request("POST", "/api/v1/messaging/otp", { ...to, purpose, templateVersionId, ...options });
   }
 
   /** Check the code the customer typed. */
@@ -85,6 +91,22 @@ export class BusinessClient {
   listConversations(query: { status?: string; limit?: number; offset?: number } = {}) { return this.me("GET", "/conversations", undefined, query); }
   conversationMessages(conversationId: number, markRead = true) { return this.me("GET", `/conversations/${conversationId}/messages`, undefined, { markRead }); }
   reply(conversationId: number, content: string, extras: Record<string, unknown> = {}) { return this.me("POST", `/conversations/${conversationId}/messages`, { content, ...extras }); }
+  /** Media carousel: 2–10 cards (uploaded /objects/ photo or video, text up to 160, one URL button or up to 2 quick replies, same on every card). */
+  sendCarousel(conversationId: number, text: string, cards: Array<{ media: { url: string; mimeType: string }; body?: string; buttons: MessageButton[] }>) {
+    return this.me("POST", `/conversations/${conversationId}/messages`, { content: text, carousel: { cards } });
+  }
+  /** Up to 257 contact cards in one message. */
+  sendContacts(conversationId: number, contacts: Array<{ name: string; phone: string; email?: string; organization?: string }>) {
+    return this.me("POST", `/conversations/${conversationId}/messages`, { contacts });
+  }
+  /** Ask for a delivery address (India); the answer arrives as message.received with `address`. */
+  requestAddress(conversationId: number, text = "Please share your delivery address.") {
+    return this.me("POST", `/conversations/${conversationId}/messages`, { content: text, requestAddress: true });
+  }
+  /** Products from your catalog: up to 30, optionally in up to 10 titled sections, or a carousel of 2–10. */
+  sendProducts(conversationId: number, input: { itemIds?: number[]; sections?: Array<{ title: string; itemIds: number[] }>; header?: string; text?: string; layout?: "list" | "carousel" }) {
+    return this.me("POST", `/conversations/${conversationId}/products`, input);
+  }
   replyWindow(conversationId: number) { return this.me<{ open: boolean; closesAt: string | null }>("GET", `/conversations/${conversationId}/window`); }
   listCustomers(query: { search?: string; limit?: number; offset?: number } = {}) { return this.me("GET", "/customers", undefined, query); }
   addCustomer(input: { name?: string; phone: string; email?: string }) { return this.me("POST", "/customers", input); }
@@ -94,6 +116,13 @@ export class BusinessClient {
   createTemplate(input: { name: string; category: "marketing" | "utility"; content: string; header?: string; footer?: string; buttons?: MessageButton[]; mediaUrl?: string }) { return this.me("POST", "/broadcast-templates", input); }
   templates() { return this.me("GET", "/broadcast-templates"); }
   credits() { return this.me("GET", "/credits"); }
+  /** Per template, by day: sent, delivered, read, failed, quick-reply taps, link clicks (days 1–90, up to 10 template ids). */
+  templateAnalytics(days = 30, templateIds: number[] = []) { return this.me("GET", "/template-analytics", undefined, { days, templateIds: templateIds.length ? templateIds.join(",") : undefined }); }
+  templateQuality() { return this.me("GET", "/template-quality"); }
+  /** Block customers who wrote in the last 24 hours (up to 1,000). Per-customer results. */
+  blockUsers(targets: BlockTargets) { return this.me("POST", "/block-users", targets); }
+  unblockUsers(targets: BlockTargets) { return this.me("DELETE", "/block-users", targets); }
+  blockedUsers(query: { limit?: number; offset?: number } = {}) { return this.me("GET", "/block-users", undefined, query); }
   profile() { return this.me("GET", "/profile"); }
 
   // ---- Webhooks (/api/v1/me/webhooks) ----

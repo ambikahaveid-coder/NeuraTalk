@@ -120,6 +120,7 @@ export async function checkTemplate(templateId: number, businessId: number): Pro
     const since = r?.counting_since && new Date(r.counting_since) > weekAgo ? new Date(r.counting_since) : weekAgo;
     const s = await signals(templateId, businessId, since);
     const quality = ratingFor(s.recipients, s.negative);
+    const previousQuality = (r?.quality as TemplateQuality | undefined) ?? "unknown";
     if (quality === "low") {
       const count = Number(r?.pause_count ?? 0) + 1;
       const disable = count > PAUSE_HOURS.length;
@@ -133,13 +134,17 @@ export async function checkTemplate(templateId: number, businessId: number): Pro
           pause_count = EXCLUDED.pause_count, paused_until = EXCLUDED.paused_until, disabled_at = EXCLUDED.disabled_at,
           counting_since = EXCLUDED.counting_since, updated_at = now()
         RETURNING *`))[0];
-      return present(templateId, r);
+      const state = present(templateId, r);
+      notifyTemplate(businessId, "template.quality_update", { templateId, previousQuality, quality: "low", recipients: s.recipients, negative: s.negative });
+      notifyTemplate(businessId, "template.status_update", { templateId, status: state.status, pausedUntil: state.pausedUntil, pauseCount: state.pauseCount, reason: "low_quality" });
+      return state;
     }
     r = rows<Row>(await db.execute(sql`
       INSERT INTO template_quality (template_id, business_id, quality, recipients, negative, updated_at)
       VALUES (${templateId}, ${businessId}, ${quality}, ${s.recipients}, ${s.negative}, now())
       ON CONFLICT (template_id) DO UPDATE SET quality = EXCLUDED.quality, recipients = EXCLUDED.recipients, negative = EXCLUDED.negative, updated_at = now()
       RETURNING *`))[0];
+    if (quality !== previousQuality) notifyTemplate(businessId, "template.quality_update", { templateId, previousQuality, quality, recipients: s.recipients, negative: s.negative });
     return present(templateId, r);
   } catch {
     return present(templateId, undefined);
@@ -169,9 +174,15 @@ export async function listTemplateQuality(businessId: number): Promise<Array<Tem
 
 /** Super admin: turn a disabled or paused template back on (rating starts fresh). */
 export async function reenableTemplate(templateId: number): Promise<boolean> {
-  const done = rows<{ template_id: number }>(await db.execute(sql`
+  const done = rows<{ template_id: number; business_id: number }>(await db.execute(sql`
     UPDATE template_quality SET disabled_at = NULL, paused_until = NULL, pause_count = 0, quality = 'unknown',
       counting_since = now(), updated_at = now()
-    WHERE template_id = ${templateId} RETURNING template_id`));
+    WHERE template_id = ${templateId} RETURNING template_id, business_id`));
+  if (done[0]) notifyTemplate(done[0].business_id, "template.status_update", { templateId, status: "active", reason: "reenabled_by_neuratalk" });
   return done.length > 0;
+}
+
+/** Webhook to the business's own server (like WhatsApp's template status / quality webhooks). */
+function notifyTemplate(businessId: number, event: "template.status_update" | "template.quality_update", data: Record<string, unknown>): void {
+  void import("../webhooks/service").then((m) => m.emitBusinessEvent(businessId, event, data)).catch(() => undefined);
 }

@@ -279,6 +279,11 @@ export function verifyWebhookSignature(secret: string, rawBody: string, provided
  * webhook customer's unreachable server must not be able to affect the
  * call/translation flow that triggered the event.
  */
+/** Fire-and-forget webhook event for a business (never throws, never blocks the caller). */
+export function emitBusinessEvent(organizationId: number, eventType: WebhookEventType, payload: Record<string, unknown>): void {
+  void dispatchEvent(organizationId, eventType, payload).catch(() => undefined);
+}
+
 export async function dispatchEvent(
   organizationId: number,
   eventType: WebhookEventType,

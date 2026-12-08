@@ -417,6 +417,26 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
     return _messages.any((x) => x['messageType'] == 'location' && _isMine(x) && '${x['createdAt'] ?? ''}'.compareTo(at) >= 0);
   }
 
+  /// Products grouped by the message's sections (title, items); one untitled group when there are none.
+  List<(String?, List<Map<String, dynamic>>)> _productGroups(Map m, List<Map<String, dynamic>> products) {
+    final sections = ((m['metadata'] as Map?)?['productSections'] as List?)?.whereType<Map>().toList() ?? const [];
+    if (sections.isEmpty) return [(null, products)];
+    return [
+      for (final sec in sections)
+        ('${sec['title'] ?? ''}', products.where((p) => ((sec['itemIds'] as List?) ?? const []).contains(p['id'])).toList()),
+    ].where((g) => g.$2.isNotEmpty).toList();
+  }
+
+  /// Did I already answer this business's address request?
+  bool _sentAddressFor(int messageId) =>
+      _messages.any((x) => _isMine(x) && (x['metadata'] as Map?)?['address'] is Map && (x['replyToMessageId'] as num?)?.toInt() == messageId);
+
+  /// Send the delivery address as a reply to the business's request (errors go back to the form).
+  Future<void> _sendAddress(int requestId, Map<String, String> address) async {
+    await ApiService.post('$_base/messages', {'address': address, 'replyToMessageId': requestId});
+    await _load(quiet: true);
+  }
+
   Future<void> _send({Map<String, dynamic>? attachment, Map<String, dynamic>? location, Map<String, dynamic>? buttonReply}) async {
     final text = _input.text.trim();
     if ((text.isEmpty && attachment == null && location == null && buttonReply == null) || _sending) return;
@@ -907,6 +927,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
             ),
           )
         else ...[
+        _chatSuggestions(),
         if (_replyTo != null)
           ReplyBar(
             message: _replyTo!,
@@ -927,7 +948,11 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
                   maxLines: 4,
                   maxLength: 8192,
                   textInputAction: TextInputAction.send,
-                  onChanged: _typing.onChanged,
+                  onChanged: (v) {
+                    _typing.onChanged(v);
+                    // Show or hide the business's "/" commands as the customer types.
+                    if (v.startsWith('/') || _showingCommands) setState(() {});
+                  },
                   onSubmitted: (_) => _send(),
                   decoration: const InputDecoration(hintText: 'Message', counterText: '', border: InputBorder.none),
                 ),
@@ -958,6 +983,14 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
     if (type == 'video' || (mime?.startsWith('video/') ?? false)) {
       return ChatVideoAttachment(objectPath: path, name: label, size: size);
     }
+    if (type == 'voice' || type == 'audio' || (mime?.startsWith('audio/') ?? false)) {
+      // Played in the chat; the business sees "Played" the first time (its own voice messages only).
+      final messageId = (a['messageId'] as num?)?.toInt();
+      return ChatAudioAttachment(
+        objectPath: path,
+        onFirstPlay: messageId == null ? null : () => ApiService.post('$_base/messages/$messageId/played', {}).catchError((_) => <String, dynamic>{}),
+      );
+    }
     return ChatFileAttachment(objectPath: path, name: label.replaceFirst(RegExp(r'^\S+\s'), ''), size: size, mime: mime);
   }
 
@@ -982,6 +1015,55 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
     }
     setState(() => _cart[itemId] = ((_cart[itemId] ?? 0) + 1).clamp(1, 99));
     _openCatalog();
+  }
+
+  bool _showingCommands = false;
+
+  /// Ice breakers (until the customer has written here) and "/" commands,
+  /// set by the business (like WhatsApp's conversational components).
+  Widget _chatSuggestions() {
+    final p = _profile;
+    if (p == null) return const SizedBox.shrink();
+    final ice = (p['iceBreakers'] as List? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
+    final commands = (p['commands'] as List? ?? const []).whereType<Map>().toList();
+    final typed = _input.text.trimLeft();
+    final cmds = typed.startsWith('/') && !typed.contains(' ')
+        ? commands.where((c) => '${c['command']}'.startsWith(typed.substring(1).toLowerCase())).toList()
+        : <Map>[];
+    _showingCommands = cmds.isNotEmpty;
+    final wroteBefore = _messages.any(_isMine);
+    if (cmds.isNotEmpty) {
+      return Container(
+        constraints: const BoxConstraints(maxHeight: 200),
+        decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+        child: ListView(shrinkWrap: true, children: [
+          for (final c in cmds)
+            ListTile(
+              dense: true,
+              title: Text('/${c['command']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+              subtitle: Text('${c['hint']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => setState(() {
+                _input.text = '/${c['command']}';
+                _input.selection = TextSelection.collapsed(offset: _input.text.length);
+              }),
+            ),
+        ]),
+      );
+    }
+    if (wroteBefore || ice.isEmpty || _input.text.isNotEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+      child: Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final q in ice)
+          ActionChip(
+            label: Text(q),
+            onPressed: _sending ? null : () {
+              _input.text = q;
+              _send();
+            },
+          ),
+      ]),
+    );
   }
 
   bool _formAnswered(int messageId) => _messages.any((x) => ((x['metadata'] as Map?)?['formResponse'] as Map?)?['formMessageId'] == messageId);
@@ -1051,7 +1133,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
               quoted: m['replyTo'] as Map,
               fromLabel: _isMine(m['replyTo'] as Map) ? 'You' : (_name ?? 'Business'),
             ),
-          for (final a in attachments) Padding(padding: const EdgeInsets.only(bottom: 6), child: _attachment(a, original)),
+          for (final a in attachments) Padding(padding: const EdgeInsets.only(bottom: 6), child: _attachment({...a, if (!mine) 'messageId': id}, original)),
           if (form != null)
             FormMessageCard(
               form: Map<String, dynamic>.from(form),
@@ -1064,12 +1146,20 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
               child: Text(products.length == 1 ? 'Product' : '${products.length} products',
                   style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600)),
             ),
-            ProductCardsView(
-              products: products,
-              // Price and availability come from the catalog as it is now, not from the old message.
-              isAvailable: (itemId) => _catalog.any((c) => (c['id'] as num?)?.toInt() == itemId),
-              onAdd: mine || _blocked ? null : (p) => _addFromCard(p),
-            ),
+            // Sections (WhatsApp multi-product message): a title above each group.
+            for (final group in _productGroups(m, products)) ...[
+              if (group.$1 != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Text(group.$1!.toUpperCase(), style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                ),
+              ProductCardsView(
+                products: group.$2,
+                // Price and availability come from the catalog as it is now, not from the old message.
+                isAvailable: (itemId) => _catalog.any((c) => (c['id'] as num?)?.toInt() == itemId),
+                onAdd: mine || _blocked ? null : (p) => _addFromCard(p),
+              ),
+            ],
           ]
           else if (location != null)
             ChatLocationAttachment(
@@ -1114,6 +1204,16 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
               },
             ),
           if ((m['metadata'] as Map?)?['contact'] is Map) ContactCardView(contact: (m['metadata'] as Map)['contact'] as Map),
+          if ((m['metadata'] as Map?)?['contacts'] is List) ContactCardsView(contacts: (m['metadata'] as Map)['contacts'] as List),
+          if (!mine && ((m['metadata'] as Map?)?['carousel'] as Map?)?['cards'] is List)
+            MediaCarouselView(
+              cards: ((m['metadata'] as Map)['carousel'] as Map)['cards'] as List,
+              tappedId: _tappedButton(id),
+              onQuickReply: _blocked ? null : (b) => _send(buttonReply: {'messageId': id, 'buttonId': b['id']}),
+            ),
+          if (!mine && (m['metadata'] as Map?)?['addressRequest'] is Map)
+            AddressRequestView(sent: _sentAddressFor(id), onSend: _blocked ? null : (a) => _sendAddress(id, a)),
+          if ((m['metadata'] as Map?)?['address'] is Map) AddressCardView(address: (m['metadata'] as Map)['address'] as Map),
           if ((m['metadata'] as Map?)?['payment'] is Map)
             PaymentCardView(
               payment: (m['metadata'] as Map)['payment'] as Map,

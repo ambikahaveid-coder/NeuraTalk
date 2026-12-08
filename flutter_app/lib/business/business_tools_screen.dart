@@ -65,6 +65,7 @@ class BusinessToolsScreen extends StatelessWidget {
             _tool(Icons.schedule_outlined, 'Away message & hours', 'Reply when you are closed', () => open(const AwayMessageScreen())),
             _tool(Icons.smart_toy_outlined, 'Auto-reply bot', 'Answer "price", "timings" and button taps instantly', () => open(const BusinessAutoReplyScreen())),
             _tool(Icons.bolt_outlined, 'Quick replies', 'Type / in a chat to send saved answers', () => open(const QuickRepliesScreen())),
+            _tool(Icons.tips_and_updates_outlined, 'Chat suggestions', 'Questions customers can tap, and / commands', () => open(const ChatSuggestionsScreen())),
             _tool(Icons.insights_outlined, 'Statistics', 'Messages sent, delivered, read, received', () => open(const BusinessStatsScreen())),
             _tool(Icons.campaign_outlined, 'Broadcasts', 'Send offers and updates to your customers', () => open(const BusinessBroadcastsScreen())),
             _tool(Icons.assignment_outlined, 'Forms', 'Bookings, enquiries and feedback filled in inside the chat', () => open(const BusinessFormsScreen())),

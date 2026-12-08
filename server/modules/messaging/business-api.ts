@@ -49,10 +49,16 @@ export const ROUTES: Rule[] = [
   R("POST", "/customers/:id/archive", "Archive a customer"),
   R("GET", "/customers/:id/consent", "What the customer agreed to receive"),
   R("POST", "/customers/:id/consent", "Record consent for updates / offers / codes"),
+  // Block users (like WhatsApp's Block Users API): up to 1,000 per request, only people who wrote in the last 24 hours
+  R("GET", "/block-users", "Customers you blocked (?limit=, ?offset=)"),
+  R("POST", "/block-users", "Block customers: { customerIds?: [], phones?: [] } (up to 1,000; only people who wrote in the last 24 hours)"),
+  R("DELETE", "/block-users", "Unblock customers: { customerIds?: [], phones?: [] }"),
   // Templates
   R("GET", "/broadcast-templates", "Your templates and their review status"),
   R("POST", "/broadcast-templates", "Create a template; NeuraTalk reviews it before it can be sent"),
   R("GET", "/sendable-templates", "Approved templates you can send now"),
+  R("GET", "/template-analytics", "Per template, by day: sent, delivered, read, failed, quick-reply taps and link clicks (?days=1–90, ?templateIds=1,2 up to 10)"),
+  R("GET", "/template-quality", "Each template's quality (high / medium / low / pending) and whether it is paused or turned off"),
   // Catalog and orders
   R("GET", "/catalog", "Catalog items"),
   R("POST", "/catalog", "Add an item"),

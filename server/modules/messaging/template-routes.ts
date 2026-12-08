@@ -123,6 +123,7 @@ export function registerTemplateSendRoutes(app: Express): void {
     const parsed = z.object({
       templateVersionId: z.number().int().positive(),
       variables: z.record(z.unknown()).optional(),
+      ttlSeconds: z.number().int().positive().optional(),
     }).safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ success: false, error: "Pick a template." });
     try {
@@ -131,6 +132,7 @@ export function registerTemplateSendRoutes(app: Express): void {
       if (!conv?.customerId) return res.status(404).json({ success: false, error: "Conversation not found" });
       const sent = await sendTemplateToCustomer({
         businessId: p.businessId, customerId: conv.customerId, templateVersionId: parsed.data.templateVersionId, variables: parsed.data.variables,
+        ttlSeconds: parsed.data.ttlSeconds,
       });
       return res.status(201).json({ success: true, messageId: sent.messageId, chargedPaise: sent.chargedPaise });
     } catch (error) {

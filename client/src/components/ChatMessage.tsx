@@ -17,6 +17,8 @@ interface ChatMessageProps {
   attachmentUrl?: string | null;
   attachmentSize?: number | null;
   attachmentMime?: string | null;
+  /** Called the first time a voice/audio message is played (business "Played" status). */
+  onMediaPlay?: () => void;
 }
 
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".heic", ".heif"];
@@ -57,10 +59,10 @@ function AuthedVideo({ path, title, size }: { path: string; title: string; size?
   );
 }
 
-function AuthedAudio({ path }: { path: string }) {
+function AuthedAudio({ path, onPlay }: { path: string; onPlay?: () => void }) {
   const { url, error } = useAuthedObjectUrl(path);
   if (error) return <p className="mt-2 text-destructive">{error}</p>;
-  return url ? <audio controls src={url} className="mt-2 w-full max-w-xs" /> : <Loader2 className="mt-2 h-4 w-4 animate-spin" />;
+  return url ? <audio controls src={url} className="mt-2 w-full max-w-xs" onPlay={onPlay} /> : <Loader2 className="mt-2 h-4 w-4 animate-spin" />;
 }
 
 /** PDF, Word, Excel, ZIP...: name, type and size with a Download button. */
@@ -107,6 +109,7 @@ export function ChatMessage({
   attachmentUrl,
   attachmentSize,
   attachmentMime,
+  onMediaPlay,
 }: ChatMessageProps) {
   const isUser = role === "user";
   const lowerAttachmentTitle = String(attachmentTitle || "").toLowerCase();
@@ -162,7 +165,7 @@ export function ChatMessage({
             </div>
 
 
-            {isVoiceNote && attachmentUrl ? <AuthedAudio path={attachmentUrl} /> : null}
+            {isVoiceNote && attachmentUrl ? <AuthedAudio path={attachmentUrl} onPlay={onMediaPlay} /> : null}
             {!isVoiceNote && isImageAttachment && attachmentUrl ? <AuthedImage path={attachmentUrl} title={fileTitle} size={attachmentSize} /> : null}
             {!isVoiceNote && isVideo && attachmentUrl ? <AuthedVideo path={attachmentUrl} title={fileTitle} size={attachmentSize} /> : null}
             {!isVoiceNote && !isImageAttachment && !isVideo && attachmentUrl ? <FileCard path={attachmentUrl} title={fileTitle} size={attachmentSize} /> : null}

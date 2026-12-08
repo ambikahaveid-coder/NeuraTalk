@@ -139,6 +139,51 @@ Your ad shows as "Sponsored" in customers' Business messages (app and web) after
 - **Daily limit:** how many new customers you can message a day. It goes 250 → 2,000 → 10,000 → 100,000 → Unlimited as your quality stays high. A verified business starts at 2,000.
 - **Template pausing:** a template that many customers block or report is paused for 3 hours, then 6 hours, then turned off. The API answers `409 TEMPLATE_PAUSED` / `TEMPLATE_DISABLED`, and you are not charged.
 
+## More message types (WhatsApp parity)
+
+All sent to `POST /api/v1/me/conversations/:id/messages`, inside the 24-hour window:
+
+| Message | Body | Limits |
+|---|---|---|
+| Media carousel | `{ content, carousel: { cards: [{ media: { url: "/objects/…", mimeType }, body?, buttons }] } }` | 2–10 cards; card text up to 160 characters; per card one website button or up to 2 quick replies, the same on every card |
+| Several contacts | `{ contacts: [{ name, phone, email?, organization? }] }` | Up to 257, sent on their own |
+| Address request (India) | `{ content, requestAddress: true }` | The customer fills in name, phone, house/floor/building, street, landmark, city, state and a 6-digit PIN code. The answer arrives as `message.received` with `address` |
+
+**Products:** `POST /api/v1/me/conversations/:id/products` with `{ itemIds?, sections?: [{ title, itemIds }], header?, text?, layout?: "list" | "carousel" }`.
+- Up to 30 products.
+- Up to 10 sections; section titles up to 24 characters.
+- A carousel shows 2–10 products.
+
+**Voice messages** play in the customer's chat. The first time the customer plays one, the business sees **Played**, and its server gets `message.played`.
+
+**Time-to-live:** add `ttlSeconds` when sending a template (`/api/v1/messaging/messages`, `/api/v1/me/conversations/:id/template`) or a code (`/api/v1/messaging/otp`). If the message hasn't reached the phone by then, it is dropped (never shown later) and refunded, and your server gets `message.failed` with `reason: "expired"`.
+
+| Kind | Allowed range | Default |
+|---|---|---|
+| Codes | 30–900 s | 10 minutes |
+| Updates | 30–43,200 s (12 h) | 30 days |
+| Offers | 43,200–2,592,000 s (12 h to 30 days) | 30 days |
+
+**Template analytics:** `GET /api/v1/me/template-analytics?days=1–90&templateIds=…` (up to 10 ids). Gives, per template and per day:
+- sent, delivered, read and not delivered;
+- quick-reply taps and website-button clicks. Website buttons go through a NeuraTalk short link that counts the tap and forwards to your address.
+
+**Block customers:** `POST` / `DELETE` / `GET /api/v1/me/block-users` with `{ customerIds?, phones? }`.
+- Up to 1,000 per request; your block list holds up to 64,000.
+- Only customers who wrote to you in the last 24 hours can be blocked here.
+- A blocked customer's messages don't reach you.
+
+**Chat suggestions:** set in `PUT /api/business/:id/messaging-settings` (dashboard or Business app → Chat suggestions).
+- Ice breakers: up to 4 questions of 80 characters, no emoji, shown when a customer first opens your chat.
+- Commands: up to 30, shown when the customer types "/". Names up to 32 characters; hints up to 256.
+
+**More webhook events:**
+- `template.status_update`: approved, rejected (with the reason), recategorized, paused, turned off, or turned back on.
+- `template.quality_update`
+- `account.update`: limit upgraded, warning, restriction.
+- `customer.preferences`: offers stopped or resumed.
+- `message.played`
+
 ## SDKs
 
 TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:

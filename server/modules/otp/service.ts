@@ -204,6 +204,7 @@ async function issueChallenge(
   resolved: ResolvedContent,
   resendCount: number,
   supersedesChallengeId: number | null,
+  ttlSeconds = 600,
 ) {
   // SMS/email have no provider connected; only the in-app channel delivers.
   if (channel !== BUSINESS_OTP_CHANNEL.IN_APP && !isBusinessOtpDeliveryEnabled()) throw new OtpDeliveryUnavailableError();
@@ -250,6 +251,9 @@ async function issueChallenge(
     templateId: resolved.templateId,
   }).returning();
   await recordMessageCharge(tx, message.id, quote);
+  // A code that hasn't reached the phone in its time-to-live is dropped (and refunded).
+  const { setMessageExpiry } = await import("../messaging/pricing");
+  await setMessageExpiry(tx, message.id, Math.min(900, Math.max(30, ttlSeconds)));
 
   await tx.insert(messagingDeliveries).values({
     messageId: message.id, participantId: customerParticipant.id, status: MESSAGE_DELIVERY_STATUS.QUEUED,
@@ -287,6 +291,8 @@ export interface CreateChallengeInput {
   purpose: string;
   channel?: string;
   templateVersionId?: number;
+  /** Code time-to-live, 30–900 s (default 600), like WhatsApp authentication templates. */
+  ttlSeconds?: number;
 }
 
 export async function createChallenge(businessId: number, actorUserId: number, input: CreateChallengeInput) {
@@ -318,7 +324,7 @@ export async function createChallenge(businessId: number, actorUserId: number, i
     ));
     if (existingPending) throw new DuplicateChallengeError(existingPending.id);
 
-    const { challenge } = await issueChallenge(tx, businessId, actorUserId, customer, purpose, channel, destination, resolved, 0, null);
+    const { challenge } = await issueChallenge(tx, businessId, actorUserId, customer, purpose, channel, destination, resolved, 0, null, input.ttlSeconds ?? 600);
 
     await createAuditLog(actorUserId, businessId, AUDIT_ACTION_OTP.CHALLENGE_CREATED, challenge.id, { purpose, channel });
     return toSafeChallenge(challenge);

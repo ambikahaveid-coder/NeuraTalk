@@ -34,11 +34,14 @@ class BusinessClient:
     # ---- Messages (/api/v1/messaging) ----
 
     def send_template(self, template_version_id: int, *, customer_id: Optional[int] = None, phone: Optional[str] = None,
-                      name: Optional[str] = None, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Send an approved template, any time."""
+                      name: Optional[str] = None, variables: Optional[Dict[str, Any]] = None,
+                      ttl_seconds: Optional[int] = None) -> Dict[str, Any]:
+        """Send an approved template, any time. ttl_seconds: updates 30-43200, offers 43200-2592000."""
         body = {**_to(customer_id, phone, name), "templateVersionId": template_version_id}
         if variables:
             body["variables"] = variables
+        if ttl_seconds:
+            body["ttlSeconds"] = ttl_seconds
         return self._http.request("POST", "/api/v1/messaging/messages", body)
 
     def send_text(self, text: str, *, customer_id: Optional[int] = None, phone: Optional[str] = None,
@@ -71,10 +74,13 @@ class BusinessClient:
         return self._http.request("POST", "/api/v1/messaging/utility-events", body)
 
     def send_otp(self, purpose: str, *, customer_id: Optional[int] = None, phone: Optional[str] = None,
-                 template_version_id: Optional[int] = None) -> Dict[str, Any]:
+                 template_version_id: Optional[int] = None, ttl_seconds: Optional[int] = None) -> Dict[str, Any]:
+        """ttl_seconds 30-900 (default 600): a code not on the phone by then is dropped and refunded."""
         body = {**_to(customer_id, phone, None), "purpose": purpose}
         if template_version_id:
             body["templateVersionId"] = template_version_id
+        if ttl_seconds:
+            body["ttlSeconds"] = ttl_seconds
         return self._http.request("POST", "/api/v1/messaging/otp", body)
 
     def verify_otp(self, challenge_id: int, code: str) -> Dict[str, Any]:
@@ -98,6 +104,24 @@ class BusinessClient:
     def reply(self, conversation_id: int, content: str, **extras: Any) -> Any:
         return self.me("POST", f"/conversations/{conversation_id}/messages", {"content": content, **extras})
 
+    def send_carousel(self, conversation_id: int, text: str, cards: List[Dict[str, Any]]) -> Any:
+        """Media carousel: 2-10 cards {media: {url, mimeType}, body?, buttons}."""
+        return self.me("POST", f"/conversations/{conversation_id}/messages", {"content": text, "carousel": {"cards": cards}})
+
+    def send_contacts(self, conversation_id: int, contacts: List[Dict[str, str]]) -> Any:
+        """Up to 257 contact cards {name, phone, email?, organization?}."""
+        return self.me("POST", f"/conversations/{conversation_id}/messages", {"contacts": contacts})
+
+    def request_address(self, conversation_id: int, text: str = "Please share your delivery address.") -> Any:
+        """Ask for a delivery address (India); the answer arrives as message.received with `address`."""
+        return self.me("POST", f"/conversations/{conversation_id}/messages", {"content": text, "requestAddress": True})
+
+    def send_products(self, conversation_id: int, item_ids: Optional[List[int]] = None, sections: Optional[List[Dict[str, Any]]] = None,
+                      header: Optional[str] = None, text: Optional[str] = None, layout: Optional[str] = None) -> Any:
+        """Up to 30 products, optionally in up to 10 sections {title, itemIds}, or layout="carousel" (2-10)."""
+        body = {k: v for k, v in {"itemIds": item_ids, "sections": sections, "header": header, "text": text, "layout": layout}.items() if v}
+        return self.me("POST", f"/conversations/{conversation_id}/products", body)
+
     def list_customers(self, **params: Any) -> Any:
         return self.me("GET", "/customers", params=params)
 
@@ -114,6 +138,26 @@ class BusinessClient:
 
     def credits(self) -> Any:
         return self.me("GET", "/credits")
+
+    def template_analytics(self, days: int = 30, template_ids: Optional[List[int]] = None) -> Any:
+        """Per template, by day: sent, delivered, read, failed, quick-reply taps, link clicks (days 1-90, up to 10 ids)."""
+        params: Dict[str, Any] = {"days": days}
+        if template_ids:
+            params["templateIds"] = ",".join(str(i) for i in template_ids)
+        return self.me("GET", "/template-analytics", params=params)
+
+    def template_quality(self) -> Any:
+        return self.me("GET", "/template-quality")
+
+    def block_users(self, customer_ids: Optional[List[int]] = None, phones: Optional[List[str]] = None) -> Any:
+        """Block customers who wrote in the last 24 hours (up to 1,000). Per-customer results."""
+        return self.me("POST", "/block-users", {k: v for k, v in {"customerIds": customer_ids, "phones": phones}.items() if v})
+
+    def unblock_users(self, customer_ids: Optional[List[int]] = None, phones: Optional[List[str]] = None) -> Any:
+        return self.me("DELETE", "/block-users", {k: v for k, v in {"customerIds": customer_ids, "phones": phones}.items() if v})
+
+    def blocked_users(self, limit: int = 100, offset: int = 0) -> Any:
+        return self.me("GET", "/block-users", params={"limit": limit, "offset": offset})
 
     # ---- Webhooks ----
 

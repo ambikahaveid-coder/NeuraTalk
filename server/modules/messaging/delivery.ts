@@ -36,7 +36,7 @@ import {
   MESSAGE_DELIVERY_STATUS,
   MESSAGING_PARTICIPANT_TYPE,
 } from "@shared/schema";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { logger } from "../../observability";
 import { sendPushNotification } from "../../firebase-admin";
 import { publishMessagingEvent, publishPersonalChatEvent } from "./realtime";
@@ -50,6 +50,7 @@ const STATUS_RANK: Record<string, number> = {
   [MESSAGE_DELIVERY_STATUS.SENT]: 2,
   [MESSAGE_DELIVERY_STATUS.DELIVERED]: 3,
   [MESSAGE_DELIVERY_STATUS.READ]: 4,
+  [MESSAGE_DELIVERY_STATUS.PLAYED]: 5,
 };
 
 /** Highest-progress status of a set of deliveries (read > delivered > sent > queued > failed). */
@@ -185,13 +186,15 @@ export async function deliverCommittedMessage(input: DeliverCommittedMessageInpu
     const [senderParticipant] = await db.select().from(messagingParticipants).where(eq(messagingParticipants.id, message.senderParticipantId));
     if (senderParticipant && isCustomerSide(senderParticipant)) {
       void notifyBusinessTeam(input.businessId, businessConversationId, bizConv.assignedToUserId ?? null, customer?.id ?? null, message.content);
-      const meta = (message.metadata ?? {}) as { buttonReply?: unknown; location?: unknown; formResponse?: unknown; order?: unknown };
+      const meta = (message.metadata ?? {}) as { buttonReply?: unknown; location?: unknown; formResponse?: unknown; order?: unknown; address?: unknown };
       notifyBusinessServer(input.businessId, "message.received", {
         messageId: message.id, customerId: customer?.id ?? null, text: message.content, messageType: message.messageType,
         replyToMessageId: message.replyToMessageId ?? null,
         ...(meta.buttonReply ? { buttonReply: meta.buttonReply } : {}),
         ...(meta.formResponse ? { formResponse: meta.formResponse } : {}),
         ...(meta.location ? { location: meta.location } : {}),
+        // A delivery address the customer filled in (answer to an address request).
+        ...(meta.address ? { address: meta.address } : {}),
         // An order placed from the catalog / product cards (items, quantities, total).
         ...(meta.order ? { order: meta.order } : {}),
         // Photos, files and voice: fetch them with GET /api/v1/me/conversations/:id/messages.
@@ -312,6 +315,10 @@ async function advanceDeliveries(
       inArray(messagingDeliveries.participantId, participantIds),
       inArray(messagingDeliveries.status, from),
       inArray(messagingDeliveries.messageId, messageIds),
+      // Time-to-live: a message not delivered before it expired is dropped, never delivered (or read) later.
+      // One that was delivered in time can still be read after.
+      sql`(${messagingDeliveries.status} = 'delivered' OR NOT EXISTS (
+        SELECT 1 FROM messaging_messages mm WHERE mm.id = ${messagingDeliveries.messageId} AND mm.expires_at IS NOT NULL AND mm.expires_at <= now()))`,
     ))
     .returning({ id: messagingDeliveries.id, messageId: messagingDeliveries.messageId });
 

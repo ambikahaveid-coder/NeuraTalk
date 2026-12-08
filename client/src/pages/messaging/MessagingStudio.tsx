@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { getAuthToken, useAuth } from "@/hooks/use-auth";
+import TemplateAnalyticsCard from "./TemplateAnalyticsCard";
 import { QUALITY_LABEL, NOTICE_LABEL, TEMPLATE_QUALITY_LABEL, limitLabel, rupees, type AccountHealth, type TemplateQualityRow } from "@/lib/account-health";
 import { cn } from "@/lib/utils";
 import { PriceTag } from "@/components/BusinessMessageExtras";
@@ -180,7 +181,7 @@ export default function MessagingStudio({ businessId }: { businessId: number }) 
       {section === "sms" && <SmsSection base={base} />}
       {section === "ads" && <AdsSection base={base} />}
       {section === "customers" && <CustomersSection {...props} customers={customersQuery.data?.customers ?? []} loading={customersQuery.isLoading} />}
-      {section === "templates" && <TemplatesSection {...props} />}
+      {section === "templates" && <><TemplatesSection {...props} /><TemplateAnalyticsCard base={base} /></>}
       {section === "approvals" && <ApprovalsSection {...props} />}
       {section === "audiences" && <AudiencesSection {...props} customers={customersQuery.data?.customers ?? []} />}
       {section === "campaigns" && <CampaignsSection {...props} />}
@@ -938,6 +939,8 @@ interface ChatSettings {
   greeting: { enabled: boolean; text: string };
   away: { enabled: boolean; text: string; hours: Record<string, { open: string; close: string }>; timezone: string };
   quickReplies: Array<{ shortcut: string; text: string }>;
+  iceBreakers?: string[];
+  commands?: Array<{ command: string; hint: string }>;
 }
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -962,6 +965,9 @@ function ProfileSection(props: SectionProps & { businessId: number }) {
   }, [link]);
   const [shortcut, setShortcut] = useState("");
   const [replyText, setReplyText] = useState("");
+  const [iceText, setIceText] = useState("");
+  const [cmdName, setCmdName] = useState("");
+  const [cmdHint, setCmdHint] = useState("");
 
   if (!draft) return <Loader2 className="w-5 h-5 animate-spin mx-auto" />;
   const update = (patch: Partial<ChatSettings>) => setDraft({ ...draft, ...patch });
@@ -1058,6 +1064,46 @@ function ProfileSection(props: SectionProps & { businessId: number }) {
               <Button variant="outline" disabled={!shortcut || !replyText.trim()}
                 onClick={() => { update({ quickReplies: [...draft.quickReplies, { shortcut, text: replyText.trim() }] }); setShortcut(""); setReplyText(""); }}>Add</Button>
             </div>
+          </div>
+
+          <div className="space-y-2" data-testid="ice-breakers">
+            <p className="text-sm font-medium">Ice breakers — up to 4 questions customers can tap when they first open your chat</p>
+            <ul className="space-y-1">
+              {(draft.iceBreakers ?? []).map((q, i) => (
+                <li key={`${q}-${i}`} className="flex items-center justify-between gap-2 rounded-md bg-muted/40 p-2 text-sm">
+                  <span>{q}</span>
+                  <Button size="icon" variant="ghost" className="h-6 w-6" aria-label={`Remove ${q}`}
+                    onClick={() => update({ iceBreakers: (draft.iceBreakers ?? []).filter((_, j) => j !== i) })}><Trash2 className="w-3.5 h-3.5" /></Button>
+                </li>
+              ))}
+            </ul>
+            {(draft.iceBreakers ?? []).length < 4 && (
+              <div className="flex flex-wrap gap-2">
+                <Input className="flex-1 min-w-[12rem]" maxLength={80} placeholder="e.g. What are your timings?" value={iceText} onChange={(e) => setIceText(e.target.value)} aria-label="Ice breaker" data-testid="input-ice-breaker" />
+                <Button variant="outline" disabled={!iceText.trim()} onClick={() => { update({ iceBreakers: [...(draft.iceBreakers ?? []), iceText.trim()] }); setIceText(""); }}>Add</Button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2" data-testid="chat-commands">
+            <p className="text-sm font-medium">Commands — customers type "/" in your chat to see them (up to 30). Add a keyword bot to answer each.</p>
+            <ul className="space-y-1">
+              {(draft.commands ?? []).map((c, i) => (
+                <li key={`${c.command}-${i}`} className="flex items-start justify-between gap-2 rounded-md bg-muted/40 p-2 text-sm">
+                  <span><strong>/{c.command}</strong> — {c.hint}</span>
+                  <Button size="icon" variant="ghost" className="h-6 w-6" aria-label={`Remove /${c.command}`}
+                    onClick={() => update({ commands: (draft.commands ?? []).filter((_, j) => j !== i) })}><Trash2 className="w-3.5 h-3.5" /></Button>
+                </li>
+              ))}
+            </ul>
+            {(draft.commands ?? []).length < 30 && (
+              <div className="flex flex-wrap gap-2">
+                <Input className="w-32" maxLength={32} placeholder="menu" value={cmdName} onChange={(e) => setCmdName(e.target.value.replace(/[^a-z0-9_]/gi, "").toLowerCase())} aria-label="Command name" data-testid="input-command-name" />
+                <Input className="flex-1 min-w-[12rem]" maxLength={256} placeholder="What it does, e.g. See today's menu" value={cmdHint} onChange={(e) => setCmdHint(e.target.value)} aria-label="Command hint" />
+                <Button variant="outline" disabled={!cmdName || !cmdHint.trim()}
+                  onClick={() => { update({ commands: [...(draft.commands ?? []), { command: cmdName, hint: cmdHint.trim() }] }); setCmdName(""); setCmdHint(""); }}>Add</Button>
+              </div>
+            )}
           </div>
 
           <Button onClick={() => save.mutate(draft)} disabled={save.isPending} data-testid="button-save-chat-settings">

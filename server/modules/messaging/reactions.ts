@@ -86,6 +86,8 @@ async function userParticipantId(conversationId: number, userId: number): Promis
 }
 
 async function messageIn(conversationId: number, messageId: number) {
+  // A missing or bad id (e.g. "undefined") is simply "not found", never a database error.
+  if (!Number.isSafeInteger(messageId) || messageId <= 0) return null;
   const [m] = await db.select().from(messagingMessages)
     .where(and(eq(messagingMessages.id, messageId), eq(messagingMessages.conversationId, conversationId), isNull(messagingMessages.deletedAt)));
   return m ?? null;

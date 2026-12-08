@@ -72,7 +72,7 @@ export type MessagingRealtimeEvent =
       businessId: number;
       conversationId: number;
       customerUserId: number | null;
-      status: "delivered" | "read";
+      status: "delivered" | "read" | "played";
     };
 
 type PersonalChatRealtimeEnvelope = {

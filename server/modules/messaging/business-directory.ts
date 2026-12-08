@@ -16,6 +16,8 @@ import { organizations } from "@shared/schema";
 export const BUSINESS_MESSAGING_SETTINGS_KEY = "businessMessaging";
 
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+const EMOJI = new RegExp("\\p{Extended_Pictographic}", "u");
+
 export const businessMessagingSettingsSchema = z.object({
   listed: z.boolean().default(true),
   greeting: z.object({ enabled: z.boolean().default(false), text: z.string().trim().max(1000).default("") }).default({}),
@@ -27,6 +29,19 @@ export const businessMessagingSettingsSchema = z.object({
     timezone: z.string().max(64).default("Asia/Kolkata"),
   }).default({}),
   quickReplies: z.array(z.object({ shortcut: z.string().trim().min(1).max(30), text: z.string().trim().min(1).max(2000) })).max(50).default([]),
+  /**
+   * Like WhatsApp's conversational components: ice breakers (up to 4 tappable
+   * questions shown when a customer first opens the chat, 80 characters, no
+   * emoji) and commands (up to 30, shown when the customer types "/":
+   * name up to 32 characters, hint up to 256). A tap or command is sent as the
+   * customer's own text, so keyword bots can answer it.
+   */
+  iceBreakers: z.array(z.string().trim().min(1).max(80).refine((t) => !EMOJI.test(t), "Ice breakers can't contain emoji")).max(4, "Up to 4 ice breakers").default([]),
+  commands: z.array(z.object({
+    command: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{1,32}$/, "Command names: a-z, 0-9 and _ (up to 32)"),
+    hint: z.string().trim().min(1).max(256).refine((t) => !EMOJI.test(t), "Command hints can't contain emoji"),
+  })).max(30, "Up to 30 commands").default([])
+    .refine((list) => new Set(list.map((c) => c.command)).size === list.length, "Each command needs a different name"),
 });
 export type BusinessMessagingSettings = z.infer<typeof businessMessagingSettingsSchema>;
 
@@ -83,6 +98,8 @@ export interface PublicBusinessProfile {
   verified: boolean;
   openNow: boolean;
   hours: BusinessMessagingSettings["away"]["hours"];
+  iceBreakers: string[];
+  commands: Array<{ command: string; hint: string }>;
 }
 
 const publicColumns = {
@@ -127,6 +144,8 @@ function toPublic(row: PublicRow): PublicBusinessProfile {
     verified: Boolean(row.verifiedAt) && row.status === "approved",
     openNow: isWithinOpeningHours(settings),
     hours: settings.away.hours,
+    iceBreakers: settings.iceBreakers,
+    commands: settings.commands,
   };
 }
 

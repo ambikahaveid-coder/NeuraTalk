@@ -583,7 +583,11 @@ export default function ApiDocs() {
                     { event: "message.sent", description: "Your message reached NeuraTalk and was pushed to the customer's app" },
                     { event: "message.delivered", description: "The customer's app received it (messageIds)" },
                     { event: "message.read", description: "The customer opened the chat (messageIds)" },
-                    { event: "message.failed", description: "Not delivered: customer not on NeuraTalk, or blocked you" },
+                    { event: "message.failed", description: "Not delivered: customer not on NeuraTalk, or blocked you, or it expired (TTL)" },
+                    { event: "template.status_update", description: "A template was approved, rejected (with reason), moved to another category, paused, turned off or turned back on" },
+                    { event: "template.quality_update", description: "A template's quality changed (unknown / high / medium / low)" },
+                    { event: "account.update", description: "Daily messaging limit upgraded, or NeuraTalk warned, restricted or lifted a restriction" },
+                    { event: "customer.preferences", description: "A customer stopped or resumed your offers (customerId, marketing: stopped | resumed)" },
                     { event: "call.initiated / call.connected / call.ended / call.failed", description: "Calls made with the calling API" },
                     { event: "translation.started / translation.completed / recording.ready", description: "Call translation and recordings" },
                   ].map((item) => (

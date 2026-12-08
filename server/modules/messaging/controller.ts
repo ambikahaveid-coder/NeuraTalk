@@ -33,7 +33,7 @@ import { getMessagingSettings, getPublicBusinessProfile, searchBusinesses, updat
 import { viewerTranslationLanguage, withTranslations } from "./translate";
 import { attachmentInputSchema, AttachmentNotOwnedError } from "./attachments";
 import { isTyping } from "./reactions";
-import { messageButtonsSchema, messageContactSchema, messageListSchema } from "./template-send";
+import { addressSchema, messageButtonsSchema, messageCarouselSchema, messageContactSchema, messageContactsSchema, messageListSchema } from "./template-send";
 import { getCustomerConsents, setChannelConsent } from "../customers/service";
 import { db } from "../../db";
 import { and, eq, sql } from "drizzle-orm";
@@ -216,6 +216,12 @@ const createMessageSchema = z.object({
   contact: messageContactSchema.optional(),
   // Ask the customer to share their location ("Send location" button under the text).
   requestLocation: z.boolean().optional(),
+  // Several contact cards at once (up to 257, like WhatsApp).
+  contacts: messageContactsSchema.optional(),
+  // Ask for a delivery address (India): the customer fills in a structured form.
+  requestAddress: z.boolean().optional(),
+  // Media carousel: 2–10 swipeable photo/video cards with buttons, under the text.
+  carousel: messageCarouselSchema.optional(),
   // A sticker: an uploaded WebP/PNG up to 500 KB, shown without a bubble.
   sticker: attachmentInputSchema.extend({
     mimeType: z.enum(["image/webp", "image/png"], { errorMap: () => ({ message: "Stickers are WebP or PNG images" }) }),
@@ -223,7 +229,10 @@ const createMessageSchema = z.object({
   }).optional(),
   // category is deliberately NOT accepted here -- structural governance,
   // see doc 24 section 6. Any category field in the request body is ignored.
-}).refine((v) => v.content.trim() || v.attachment || v.location || v.contact || v.sticker, { message: "content must not be empty" })
+}).refine((v) => v.content.trim() || v.attachment || v.location || v.contact || v.contacts?.length || v.sticker, { message: "content must not be empty" })
+  .refine((v) => !v.contacts?.length || (!v.contact && !v.attachment && !v.location && !v.buttons?.length && !v.list && !v.carousel), { message: "Send contact cards on their own" })
+  .refine((v) => !v.requestAddress || (v.content.trim() && !v.buttons?.length && !v.list && !v.attachment && !v.location && !v.contact && !v.carousel && !v.requestLocation), { message: "An address request goes with a text message on its own, e.g. \"Where should we deliver?\"" })
+  .refine((v) => !v.carousel || (v.content.trim() && v.content.trim().length <= 1024 && !v.buttons?.length && !v.list && !v.attachment && !v.location && !v.contact && !v.requestLocation), { message: "A carousel goes under a text message (up to 1024 characters), without other buttons, files or a location" })
   .refine((v) => !v.sticker || (!v.content.trim() && !v.attachment && !v.location && !v.contact && !v.buttons?.length && !v.list), { message: "Send a sticker on its own" })
   .refine((v) => !v.buttons?.length || v.content.trim(), { message: "Buttons go with a text message" })
   .refine((v) => !v.list || (v.content.trim() && !v.buttons?.length && !v.attachment && !v.location && !v.contact), { message: "A list menu goes with a text message, without buttons, files or a location" })
@@ -262,7 +271,10 @@ export async function postMessage(req: Request, res: Response) {
       buttons: parsed.data.buttons,
       list: parsed.data.list,
       contact: parsed.data.contact,
+      contacts: parsed.data.contacts,
       locationRequest: parsed.data.requestLocation,
+      addressRequest: parsed.data.requestAddress,
+      carousel: parsed.data.carousel,
     });
     return res.status(201).json({ success: true, ...result });
   } catch (error) {
@@ -303,7 +315,10 @@ const sendUserMessageSchema = z.object({
   location: locationSchema.optional(),
   // Tapped a quick-reply button on a business message.
   buttonReply: z.object({ messageId: z.number().int().positive(), buttonId: z.string().trim().min(1).max(40) }).optional(),
-}).refine((v) => v.content.trim() || v.attachment || v.location || v.buttonReply, { message: "content must not be empty" });
+  // Answered the business's address request (sent as a reply to it).
+  address: addressSchema.optional(),
+}).refine((v) => v.content.trim() || v.attachment || v.location || v.buttonReply || v.address, { message: "content must not be empty" })
+  .refine((v) => !v.address || v.replyToMessageId, { message: "Send the address as a reply to the business's request" });
 
 export async function sendUserMessage(req: Request, res: Response) {
   const businessId = Number(req.params.businessId);
@@ -329,6 +344,7 @@ export async function sendUserMessage(req: Request, res: Response) {
       replyToMessageId: parsed.data.replyToMessageId,
       location: parsed.data.location,
       buttonReply: parsed.data.buttonReply,
+      address: parsed.data.address,
     });
     // "Stop offers" button, or replying STOP: no more marketing from this business.
     const stopped = parsed.data.buttonReply?.buttonId === "stop" || /^\s*stop\s*$/i.test(parsed.data.content ?? "");
@@ -340,6 +356,9 @@ export async function sendUserMessage(req: Request, res: Response) {
         if (customer) {
           await setChannelConsent(businessId, req.user!.id, customer.id, CUSTOMER_CONSENT_CHANNEL.MARKETING, false, "stop_reply");
           offersStopped = true;
+          void import("../webhooks/service").then((m) => m.emitBusinessEvent(businessId, "customer.preferences", {
+            customerId: customer.id, marketing: "stopped", source: "stop_reply", at: new Date().toISOString(),
+          })).catch(() => undefined);
         }
       } catch (err) {
         logger.warn("Messaging", `STOP opt-out failed: ${String(err)}`);
@@ -353,6 +372,8 @@ export async function sendUserMessage(req: Request, res: Response) {
     if (error instanceof AttachmentNotOwnedError) return res.status(403).json({ success: false, error: error.message });
     // Blocked this business: unblock first (as in WhatsApp).
     if (error instanceof BusinessBlockedError) return res.status(409).json({ success: false, code: "BUSINESS_BLOCKED", error: error.message });
+    if ((error as Error)?.message === "VALIDATION_ADDRESS_TARGET") return badRequest(res, "Send the address as a reply to the business's address request.");
+    if ((error as Error)?.name === "BlockedByBusinessError") return res.status(403).json({ success: false, code: "BLOCKED_BY_BUSINESS", error: (error as Error).message });
     // Not expected on this path (sendUserInitiatedMessage always resolves/
     // creates the caller's own participant before creating the message),
     // but mapped defensively for consistency with postMessage above rather
@@ -652,6 +673,10 @@ export async function setUserBusinessPreferences(req: Request, res: Response) {
   if (!customer) return res.status(404).json({ success: false, error: "You have no chat with this business" });
   try {
     await setChannelConsent(businessId, req.user!.id, customer.id, CUSTOMER_CONSENT_CHANNEL.MARKETING, parsed.data.promotions, "customer_app");
+    // Like WhatsApp's user_preferences webhook: the customer turned offers off (or back on).
+    void import("../webhooks/service").then((m) => m.emitBusinessEvent(businessId, "customer.preferences", {
+      customerId: customer.id, marketing: parsed.data.promotions ? "resumed" : "stopped", source: "customer_app", at: new Date().toISOString(),
+    })).catch(() => undefined);
     return res.json({ success: true, promotions: parsed.data.promotions });
   } catch (error) {
     logger.error("Messaging", "Failed to update business message preferences", error as Error);

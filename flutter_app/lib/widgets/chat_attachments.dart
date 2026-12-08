@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
@@ -292,6 +293,103 @@ class _ChatFileAttachmentState extends State<ChatFileAttachment> with _DownloadO
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// A voice/audio message played inside the chat (like WhatsApp), instead of
+/// a file to download. [onFirstPlay] runs once, the first time it is played
+/// (used to tell the business "Played").
+class ChatAudioAttachment extends StatefulWidget {
+  const ChatAudioAttachment({super.key, required this.objectPath, this.onFirstPlay});
+  final String objectPath;
+  final VoidCallback? onFirstPlay;
+
+  @override
+  State<ChatAudioAttachment> createState() => _ChatAudioAttachmentState();
+}
+
+class _ChatAudioAttachmentState extends State<ChatAudioAttachment> {
+  final _player = AudioPlayer();
+  bool _playing = false;
+  bool _loading = false;
+  bool _played = false;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _player.onPositionChanged.listen((p) { if (mounted) setState(() => _position = p); });
+    _player.onDurationChanged.listen((d) { if (mounted) setState(() => _duration = d); });
+    _player.onPlayerComplete.listen((_) { if (mounted) setState(() { _playing = false; _position = Duration.zero; }); });
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    if (_playing) {
+      await _player.pause();
+      if (mounted) setState(() => _playing = false);
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      if (_position > Duration.zero) {
+        await _player.resume();
+      } else {
+        // Private file: downloaded with the session, cached after the first play.
+        final name = widget.objectPath.split('/').last;
+        final file = await MediaStore.download(widget.objectPath, 'audio-$name');
+        await _player.play(DeviceFileSource(file.path));
+      }
+      if (!_played) {
+        _played = true;
+        widget.onFirstPlay?.call();
+      }
+      if (mounted) setState(() => _playing = true);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't play this voice message.")));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = _duration.inMilliseconds > 0 ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0) : 0.0;
+    return SizedBox(
+      width: 230,
+      child: Row(children: [
+        Material(
+          color: AppColors.cyan,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _loading ? null : _toggle,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: _loading
+                  ? Padding(padding: const EdgeInsets.all(10), child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onAccent))
+                  : Icon(_playing ? Icons.pause : Icons.play_arrow, color: AppColors.onAccent, semanticLabel: _playing ? 'Pause voice message' : 'Play voice message'),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          LinearProgressIndicator(value: progress, minHeight: 3, color: AppColors.cyan, backgroundColor: AppColors.border),
+          const SizedBox(height: 4),
+          Text(_duration > Duration.zero ? '${_fmt(_position)} / ${_fmt(_duration)}' : 'Voice message', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+        ])),
+      ]),
     );
   }
 }

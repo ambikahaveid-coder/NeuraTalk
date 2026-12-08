@@ -1,7 +1,7 @@
 export { NeuraTalkClient } from "./client.js";
 export type { NeuraTalkClientOptions } from "./client.js";
 export { BusinessClient } from "./business.js";
-export type { Recipient, MessageButton, ListMenu, SendResult, WebhookEvent } from "./business.js";
+export type { Recipient, MessageButton, ListMenu, SendResult, WebhookEvent, BlockTargets } from "./business.js";
 export { PartnerClient } from "./partner.js";
 export type { Rates, PartnerWebhookEvent } from "./partner.js";
 export type { HttpOptions } from "./http.js";

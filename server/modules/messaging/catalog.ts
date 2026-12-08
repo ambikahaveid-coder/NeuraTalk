@@ -75,15 +75,29 @@ export async function listCatalog(businessId: number, onlyAvailable: boolean) {
     .orderBy(asc(businessCatalogItems.sortOrder), asc(businessCatalogItems.id));
 }
 
-export const MAX_PRODUCTS_PER_CARD = 10;
+/** Like WhatsApp's multi-product message: up to 30 products in up to 10 sections; a carousel shows 2–10. */
+export const MAX_PRODUCTS_PER_CARD = 30;
+export const MAX_PRODUCT_SECTIONS = 10;
+export const MAX_CAROUSEL_PRODUCTS = 10;
+
+export type ProductMessageOptions = {
+  /** Up to 10 titled groups (title up to 24 characters); together at most 30 products. */
+  sections?: Array<{ title: string; itemIds: number[] }>;
+  /** Optional bold line above (up to 60) and text (up to 1024). */
+  header?: string;
+  text?: string;
+  /** "carousel": swipeable cards, 2–10 products, no sections. */
+  layout?: "list" | "carousel";
+};
 
 /**
  * A product-card message built from the catalog as it is now: only this
  * business's items, only available ones, in the order asked. Null when none
  * are left (deleted or marked unavailable since).
  */
-export async function productCardMessage(businessId: number, itemIds: number[]): Promise<{ content: string; metadata: Record<string, unknown> } | null> {
-  const wanted = Array.from(new Set(itemIds.filter((n) => Number.isSafeInteger(n) && n > 0))).slice(0, MAX_PRODUCTS_PER_CARD);
+export async function productCardMessage(businessId: number, itemIds: number[], opts: ProductMessageOptions = {}): Promise<{ content: string; metadata: Record<string, unknown> } | null> {
+  const fromSections = (opts.sections ?? []).flatMap((s) => s.itemIds);
+  const wanted = Array.from(new Set([...itemIds, ...fromSections].filter((n) => Number.isSafeInteger(n) && n > 0))).slice(0, MAX_PRODUCTS_PER_CARD);
   if (!wanted.length) return null;
   const items = (await listCatalog(businessId, true)).filter((i) => wanted.includes(i.id));
   if (!items.length) return null;
@@ -91,12 +105,23 @@ export async function productCardMessage(businessId: number, itemIds: number[]):
   const price = (p: number | null) => (p == null ? "price on request" : `₹${(p / 100).toLocaleString("en-IN")}`);
   const priceText = (i: { pricePaise: number | null; salePricePaise: number | null }) =>
     i.salePricePaise != null && i.pricePaise != null ? `${price(i.salePricePaise)} (was ${price(i.pricePaise)})` : price(i.pricePaise);
-  const content = items.length === 1
+  const summary = items.length === 1
     ? `🛍️ ${items[0].name} — ${priceText(items[0])}`
     : `🛍️ ${items.length} products: ${items.map((i) => i.name).join(", ")}`.slice(0, 500);
+  const content = opts.text?.trim() ? opts.text.trim().slice(0, 1024) : summary;
+  const available = new Set(items.map((i) => i.id));
+  // Sections keep only items still available; empty sections are dropped (WhatsApp drops unmatched items too).
+  const sections = (opts.sections ?? [])
+    .map((s) => ({ title: s.title.trim().slice(0, 24), itemIds: s.itemIds.filter((id) => available.has(id)) }))
+    .filter((s) => s.itemIds.length > 0);
   return {
     content,
-    metadata: { products: items.map(({ id, name, description, pricePaise, salePricePaise, itemCode, link, imageUrl }) => ({ id, name, description, pricePaise, salePricePaise, itemCode, link, imageUrl })) },
+    metadata: {
+      products: items.map(({ id, name, description, pricePaise, salePricePaise, itemCode, link, imageUrl }) => ({ id, name, description, pricePaise, salePricePaise, itemCode, link, imageUrl })),
+      ...(sections.length ? { productSections: sections } : {}),
+      ...(opts.header?.trim() ? { header: opts.header.trim().slice(0, 60) } : {}),
+      ...(opts.layout === "carousel" ? { layout: "carousel" } : {}),
+    },
   };
 }
 
@@ -106,6 +131,27 @@ export async function foreignOrMissingItems(businessId: number, itemIds: number[
   const own = new Set((await listCatalog(businessId, false)).map((i) => i.id));
   return itemIds.filter((id) => !own.has(id));
 }
+
+/** Send products: itemIds and/or titled sections (WhatsApp multi-product rules). */
+export const productMessageSchema = z.object({
+  itemIds: z.array(z.number().int().positive()).max(MAX_PRODUCTS_PER_CARD).optional(),
+  sections: z.array(z.object({
+    title: z.string().trim().min(1).max(24, "Section titles: up to 24 characters"),
+    itemIds: z.array(z.number().int().positive()).min(1).max(MAX_PRODUCTS_PER_CARD),
+  })).max(MAX_PRODUCT_SECTIONS, `Up to ${MAX_PRODUCT_SECTIONS} sections`).optional(),
+  header: z.string().trim().max(60).optional(),
+  text: z.string().trim().max(1024).optional(),
+  layout: z.enum(["list", "carousel"]).optional(),
+}).superRefine((v, ctx) => {
+  const ids = [...(v.itemIds ?? []), ...(v.sections ?? []).flatMap((s) => s.itemIds)];
+  const unique = new Set(ids);
+  if (unique.size === 0) ctx.addIssue({ code: "custom", message: `Choose 1 to ${MAX_PRODUCTS_PER_CARD} products` });
+  if (unique.size > MAX_PRODUCTS_PER_CARD) ctx.addIssue({ code: "custom", message: `Up to ${MAX_PRODUCTS_PER_CARD} products in one message` });
+  if (v.layout === "carousel") {
+    if (v.sections?.length) ctx.addIssue({ code: "custom", message: "A carousel has no sections" });
+    if (unique.size < 2 || unique.size > MAX_CAROUSEL_PRODUCTS) ctx.addIssue({ code: "custom", message: `A carousel shows 2 to ${MAX_CAROUSEL_PRODUCTS} products` });
+  }
+});
 
 export function registerCatalogRoutes(app: Express): void {
   const view = [requireAuth, requireCompanyAccess("businessId"), requirePermission(PERMISSIONS.MESSAGING_VIEW)];
@@ -176,10 +222,12 @@ export function registerCatalogRoutes(app: Express): void {
     requireAuth, requireCompanyAccess("businessId"), requirePermission(PERMISSIONS.MESSAGING_SEND), async (req: Request, res: Response) => {
       try {
         const businessId = Number(req.params.businessId);
-        const parsed = z.object({ itemIds: z.array(z.number().int().positive()).min(1).max(MAX_PRODUCTS_PER_CARD) }).safeParse(req.body ?? {});
-        if (!parsed.success) return res.status(400).json({ success: false, error: `Choose 1 to ${MAX_PRODUCTS_PER_CARD} products` });
-        if ((await foreignOrMissingItems(businessId, parsed.data.itemIds)).length) return res.status(400).json({ success: false, error: "Some products aren't in your catalog" });
-        const card = await productCardMessage(businessId, parsed.data.itemIds);
+        const parsed = productMessageSchema.safeParse(req.body ?? {});
+        if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.issues[0]?.message ?? `Choose 1 to ${MAX_PRODUCTS_PER_CARD} products` });
+        const d = parsed.data;
+        const allIds = [...(d.itemIds ?? []), ...(d.sections ?? []).flatMap((s) => s.itemIds)];
+        if ((await foreignOrMissingItems(businessId, allIds)).length) return res.status(400).json({ success: false, error: "Some products aren't in your catalog" });
+        const card = await productCardMessage(businessId, d.itemIds ?? [], { sections: d.sections, header: d.header, text: d.text, layout: d.layout });
         if (!card) return res.status(400).json({ success: false, error: "These products are not available right now" });
         const { sendBusinessAgentMessage } = await import("./service");
         const sent = await sendBusinessAgentMessage({

@@ -104,6 +104,9 @@ import { registerSimpleSendApi } from "./modules/messaging/simple-send-api";
 import { registerAutomationAdminRoutes } from "./modules/messaging/automation-admin";
 import { registerMessageCreditRoutes } from "./modules/billing/message-credits";
 import { registerPartnerRoutes } from "./modules/partners/partners";
+import { registerTemplateAnalyticsRoutes } from "./modules/messaging/template-analytics";
+import { registerBlockUserRoutes } from "./modules/messaging/block-users";
+import { registerVoicePlayedRoutes } from "./modules/messaging/voice-played";
 import { registerPartnerApiBridge, registerPartnerApiRoutes } from "./modules/partners/partner-api";
 import { registerBusinessApiBridge } from "./modules/messaging/business-api";
 import { registerTemplateSendRoutes } from "./modules/messaging/template-routes";
@@ -257,6 +260,9 @@ export async function registerRoutes(
   registerMessageCreditRoutes(app);
   registerPartnerRoutes(app);
   registerPartnerApiRoutes(app); console.log("[Routes] ✓ Partner API (keys, business keys, webhooks, sign-up link)");
+  registerTemplateAnalyticsRoutes(app); // also the tracked /r/<token> links
+  registerBlockUserRoutes(app);
+  registerVoicePlayedRoutes(app);
   registerTemplateSendRoutes(app); console.log("[Routes] ✓ Business template send + 24h window routes");
   registerBusinessVerificationRoutes(app); console.log("[Routes] ✓ Business verification (blue tick) routes");
   registerMarketingRoutes(app); console.log("[Routes] ✓ Business marketing reporting routes (Phase 8B-R0)");

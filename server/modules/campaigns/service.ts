@@ -582,6 +582,8 @@ async function processOneRecipient(
       metadata: templateMessageExtras(version),
     }).returning();
     await recordMessageCharge(tx, message.id, quote);
+    const { trackTemplateButtons } = await import("../messaging/template-analytics");
+    await trackTemplateButtons(tx, message.id, message.metadata as Record<string, unknown> | null);
 
     // The template's approved photo / video / PDF goes with the text.
     if (version.mediaUrl && version.mediaType && version.mediaUrl.startsWith("/objects/")) {

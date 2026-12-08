@@ -469,6 +469,8 @@ app.use((req, res, next) => {
     await ensurePolicyTable();
     const { ensureTemplateQualityTable } = await import("./modules/messaging/template-quality");
     await ensureTemplateQualityTable();
+    const { ensureTemplateAnalyticsTables } = await import("./modules/messaging/template-analytics");
+    await ensureTemplateAnalyticsTables();
     const { ensureReactionsTable } = await import("./modules/messaging/reactions");
     await ensureReactionsTable();
     const { ensureOrdersTable } = await import("./modules/messaging/orders");

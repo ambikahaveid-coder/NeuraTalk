@@ -12,7 +12,7 @@ class AttachmentPicker {
 
   /// [onLocation] adds a Location tile; it runs instead of picking files.
   /// [onAskLocation] (businesses) adds "Ask location": the customer gets a Send location button.
-  static Future<List<(File, String)>> show(BuildContext context, {VoidCallback? onLocation, VoidCallback? onAskLocation}) async {
+  static Future<List<(File, String)>> show(BuildContext context, {VoidCallback? onLocation, VoidCallback? onAskLocation, VoidCallback? onAskAddress}) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -51,6 +51,7 @@ class AttachmentPicker {
                 item('document', Icons.insert_drive_file, 'Document', const Color(0xFF2563EB)),
                 if (onLocation != null) item('location', Icons.location_on, 'Location', const Color(0xFF16A34A)),
                 if (onAskLocation != null) item('ask_location', Icons.share_location, 'Ask location', const Color(0xFF0891B2)),
+                if (onAskAddress != null) item('ask_address', Icons.home_outlined, 'Ask address', const Color(0xFF7C3AED)),
               ],
             ),
           ),
@@ -64,6 +65,10 @@ class AttachmentPicker {
     }
     if (choice == 'ask_location') {
       onAskLocation?.call();
+      return const [];
+    }
+    if (choice == 'ask_address') {
+      onAskAddress?.call();
       return const [];
     }
 

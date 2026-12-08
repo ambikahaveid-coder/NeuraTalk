@@ -16,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getAuthToken } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { serverMessage } from "@/lib/server-message";
-import { ContactCard, effectivePrice, LocationRequestButton, PriceTag, MessageButtons, MessageListMenu, PaymentCard, type ExtrasMeta } from "@/components/BusinessMessageExtras";
+import { AddressRequestButton, CarouselCards, ContactCard, ContactCards, effectivePrice, LocationRequestButton, PriceTag, MessageButtons, MessageListMenu, PaymentCard, type DeliveryAddress, type ExtrasMeta } from "@/components/BusinessMessageExtras";
 
 /**
  * P1-3 / P1-3A / P1-4: smallest production-quality consumer UI for
@@ -87,6 +87,7 @@ interface BusinessMessage {
   createdAt: string;
   category?: string;
   messageType?: string;
+  replyToMessageId?: number | null;
   /** Ticks on MY messages: how far they got on the business side. */
   deliveryToBusiness?: string | null;
   /** The message in my language (business messages), original kept in `content`. */
@@ -99,6 +100,7 @@ interface PublicProfile {
   id: number; name: string; slug: string; logoUrl: string | null; description: string | null;
   category: string | null; city: string | null; website: string | null; verified: boolean; openNow: boolean;
   about?: string | null; websites?: string[]; email?: string | null; address?: string | null;
+  iceBreakers?: string[]; commands?: Array<{ command: string; hint: string }>;
   hours?: Record<string, { open: string; close: string } | null> | null;
 }
 
@@ -155,7 +157,7 @@ interface CatalogItem { id: number; name: string; description: string | null; pr
 
 const rupees = (paise: number | null) => (paise == null ? "Price on request" : `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`);
 
-const TICK_LABEL: Record<string, string> = { queued: "Sending", sent: "Sent", delivered: "Delivered", read: "Seen", failed: "Not delivered" };
+const TICK_LABEL: Record<string, string> = { queued: "Sending", sent: "Sent", delivered: "Delivered", read: "Seen", played: "Played", failed: "Not delivered" };
 
 interface MessagesResponse {
   success: true;
@@ -372,6 +374,26 @@ export default function BusinessChatPage() {
     } finally {
       await refreshMessages();
     }
+  }
+  /** Did I already send an address after this business message asked for it? */
+  const sentAddressAfter = (message: BusinessMessage): boolean =>
+    (messagesQuery.data?.messages ?? []).some((m) => Boolean(m.metadata?.address) && viewerParticipantId != null
+      && m.senderParticipantId === viewerParticipantId && m.replyToMessageId === message.id);
+  async function sendAddress(messageId: number, address: DeliveryAddress) {
+    try {
+      await apiRequest("POST", `/api/messaging/business/${businessId}/messages`, { address, replyToMessageId: messageId });
+    } catch (e) {
+      throw new Error(serverMessage(e, "Could not send. Try again."));
+    } finally {
+      await refreshMessages();
+    }
+  }
+  /** I played a voice message from the business: it sees "Played" (blue mic). Once per message. */
+  const playedRef = useRef(new Set<number>());
+  function markPlayed(messageId: number) {
+    if (playedRef.current.has(messageId)) return;
+    playedRef.current.add(messageId);
+    void apiRequest("POST", `/api/messaging/business/${businessId}/messages/${messageId}/played`, {}).catch(() => playedRef.current.delete(messageId));
   }
   async function sayPaid(requestId: number, reference?: string) {
     try {
@@ -592,9 +614,16 @@ export default function BusinessChatPage() {
                     const products = message.metadata?.products ?? [];
                     return (
                       <div key={message.id} className="space-y-1.5">
-                      {products.length > 0 && !isMine && (
-                        <div className="flex gap-2 overflow-x-auto pb-1" data-testid={`customer-product-cards-${message.id}`}>
-                          {products.map((p) => (
+                      {products.length > 0 && !isMine && message.metadata?.header && (
+                        <p className="text-sm font-semibold">{message.metadata.header}</p>
+                      )}
+                      {products.length > 0 && !isMine && (message.metadata?.productSections?.length
+                        ? message.metadata.productSections.map((sec) => ({ title: sec.title as string | null, items: products.filter((p) => sec.itemIds.includes(p.id)) }))
+                        : [{ title: null as string | null, items: products }]).map((group, gi) => (
+                        <div key={gi} className="space-y-1" data-testid={gi === 0 ? `customer-product-cards-${message.id}` : undefined}>
+                          {group.title && <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground" data-testid="product-section-title">{group.title}</p>}
+                        <div className="flex gap-2 overflow-x-auto pb-1">
+                          {group.items.map((p) => (
                             <div key={p.id} className="w-40 shrink-0 overflow-hidden rounded-xl border bg-card">
                               <div className="flex h-24 items-center justify-center bg-muted text-3xl">{p.imageUrl ? <img src={p.imageUrl} alt="" className="h-24 w-full object-cover" /> : "🛍️"}</div>
                               <div className="space-y-1 p-2">
@@ -607,14 +636,16 @@ export default function BusinessChatPage() {
                             </div>
                           ))}
                         </div>
-                      )}
+                        </div>
+                      ))}
                       {/* The original text goes in secondaryContent when a translation is shown.
                           A contact or payment card from the business is shown on its own, like WhatsApp. */}
                       {!(!isMine && (message.metadata?.contact || message.metadata?.payment)) && <ChatMessage
                         role={isMine ? "user" : "assistant"}
                         content={message.translatedContent || message.content}
                         secondaryContent={message.translatedContent ? message.content : null}
-                        messageType={message.attachments?.length ? "attachment" : "text"}
+                        messageType={message.attachments?.length ? (String(message.attachments[0]?.mimeType ?? "").startsWith("audio/") ? "voice_note" : "attachment") : "text"}
+                        onMediaPlay={!isMine && String(message.attachments?.[0]?.mimeType ?? "").startsWith("audio/") ? () => markPlayed(message.id) : undefined}
                         attachmentUrl={message.attachments?.[0]?.url ?? null}
                         attachmentMime={message.attachments?.[0]?.mimeType ?? null}
                         attachmentSize={message.attachments?.[0]?.sizeBytes ?? null}
@@ -647,7 +678,7 @@ export default function BusinessChatPage() {
                         </a>
                         </div>
                       )}
-                      {!isMine && (message.metadata?.buttons?.length || message.metadata?.list || message.metadata?.contact || message.metadata?.payment || message.metadata?.locationRequest) && (
+                      {!isMine && (message.metadata?.buttons?.length || message.metadata?.list || message.metadata?.contact || message.metadata?.contacts?.length || message.metadata?.carousel || message.metadata?.addressRequest || message.metadata?.payment || message.metadata?.locationRequest) && (
                         <div className="max-w-[85%] sm:max-w-[70%]" data-testid={`business-extras-${message.id}`}>
                           {message.metadata?.buttons?.length ? (
                             <MessageButtons buttons={message.metadata.buttons} tappedId={tappedReply(message.id)} onReply={(id) => replyWithButton(message.id, id)} />
@@ -659,6 +690,13 @@ export default function BusinessChatPage() {
                             <LocationRequestButton sent={sentLocationAfter(message)} onSend={(loc) => sendLocation(message.id, loc)} />
                           )}
                           {message.metadata?.contact && <ContactCard contact={message.metadata.contact} />}
+                          {message.metadata?.contacts?.length ? <ContactCards contacts={message.metadata.contacts} /> : null}
+                          {message.metadata?.carousel && (
+                            <CarouselCards cards={message.metadata.carousel.cards} tappedId={tappedReply(message.id)} onReply={(id) => replyWithButton(message.id, id)} />
+                          )}
+                          {message.metadata?.addressRequest && (
+                            <AddressRequestButton sent={sentAddressAfter(message)} onSend={(a) => sendAddress(message.id, a)} />
+                          )}
                           {message.metadata?.payment && (
                             <PaymentCard payment={message.metadata.payment} onPaid={(ref) => sayPaid(message.metadata!.payment!.requestId, ref)} />
                           )}
@@ -678,6 +716,39 @@ export default function BusinessChatPage() {
             </ScrollArea>
 
             <div className="border-t bg-background/80 backdrop-blur-md p-4">
+              {(() => {
+                // Ice breakers: shown until the customer has written to this business (like WhatsApp).
+                const msgs = messagesQuery.data?.messages ?? [];
+                const wroteBefore = viewerParticipantId != null && msgs.some((m) => m.senderParticipantId === viewerParticipantId);
+                const ice = profile?.iceBreakers ?? [];
+                const typed = messageInput.trimStart();
+                const cmds = typed.startsWith("/") && !typed.includes(" ")
+                  ? (profile?.commands ?? []).filter((c) => c.command.startsWith(typed.slice(1).toLowerCase()))
+                  : [];
+                return (
+                  <>
+                    {!wroteBefore && ice.length > 0 && !messageInput && (
+                      <div className="max-w-2xl mx-auto mb-2 flex flex-wrap gap-2" data-testid="ice-breakers">
+                        {ice.map((q) => (
+                          <Button key={q} size="sm" variant="outline" className="rounded-full" disabled={sendMessageMutation.isPending}
+                            onClick={() => sendMessageMutation.mutate(q)}>{q}</Button>
+                        ))}
+                      </div>
+                    )}
+                    {cmds.length > 0 && (
+                      <ul className="max-w-2xl mx-auto mb-2 rounded-md border bg-card max-h-48 overflow-y-auto" role="listbox" aria-label="Commands" data-testid="command-suggestions">
+                        {cmds.map((c) => (
+                          <li key={c.command}>
+                            <button type="button" className="w-full text-left px-3 py-2 hover:bg-muted text-sm" onClick={() => setMessageInput(`/${c.command}`)}>
+                              <span className="font-semibold text-primary">/{c.command}</span> <span className="text-muted-foreground">{c.hint}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                );
+              })()}
               <div className="max-w-2xl mx-auto flex gap-2">
                 <input
                   ref={fileInputRef}

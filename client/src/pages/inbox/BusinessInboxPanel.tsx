@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Building2, Clock, Copy, ExternalLink, FileText, IndianRupee, Loader2, MapPin, MessagesSquare, Paperclip, Phone, Reply, Send, ShoppingBag, UserRound, X } from "lucide-react";
-import { ContactCard, MessageListMenu, PaymentCard, PriceTag, type ExtrasMeta } from "@/components/BusinessMessageExtras";
+import { ArrowLeft, Building2, Clock, Copy, ExternalLink, FileText, Home, IndianRupee, Loader2, MapPin, MessagesSquare, Paperclip, Phone, Reply, Send, ShoppingBag, UserRound, X } from "lucide-react";
+import { CarouselCards, ContactCard, ContactCards, MessageListMenu, PaymentCard, PriceTag, type ExtrasMeta } from "@/components/BusinessMessageExtras";
 import { RequestPaymentDialog } from "@/components/RequestPaymentDialog";
 import { serverMessage } from "@/lib/server-message";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -116,7 +116,7 @@ interface MessageRow {
     locationRequest?: boolean;
     buttonReply?: { messageId: number; buttonId: string; title?: string };
     products?: Array<{ id: number; name: string; pricePaise: number | null; salePricePaise?: number | null; imageUrl: string | null; description?: string | null }>;
-  } & Pick<ExtrasMeta, "list" | "contact" | "payment"> | null;
+  } & Pick<ExtrasMeta, "list" | "contact" | "payment" | "contacts" | "carousel" | "addressRequest" | "address"> | null;
 }
 
 interface SendableTemplate {
@@ -136,8 +136,9 @@ function templateBlanks(t: SendableTemplate): string[] {
 function MessageExtras({ message, alignEnd, onSettlePayment }: { message: MessageRow; alignEnd: boolean; onSettlePayment?: (requestId: number, status: "paid" | "cancelled") => void }) {
   const meta = message.metadata ?? null;
   if (!meta) return null;
-  const { header, footer, buttons, location, products, list, contact, payment, locationRequest } = meta;
-  if (!header && !footer && !buttons?.length && !location && !products?.length && !list && !contact && !payment && !locationRequest) return null;
+  const { header, footer, buttons, location, products, list, contact, payment, locationRequest, contacts, carousel, addressRequest, address } = meta;
+  if (!header && !footer && !buttons?.length && !location && !products?.length && !list && !contact && !payment && !locationRequest
+    && !contacts?.length && !carousel && !addressRequest && !address) return null;
   const mapUrl = location ? `https://www.google.com/maps?q=${location.latitude},${location.longitude}` : null;
   return (
     <div className={cn("flex flex-col gap-1 max-w-[80%] text-xs", alignEnd ? "items-end self-end" : "items-start self-start")} data-testid={`message-extras-${message.id}`}>
@@ -174,6 +175,20 @@ function MessageExtras({ message, alignEnd, onSettlePayment }: { message: Messag
       ) : null}
       {list ? <div className="w-56"><MessageListMenu list={list} /></div> : null}
       {contact ? <div className="w-64"><ContactCard contact={contact} /></div> : null}
+      {contacts?.length ? <div className="w-64"><ContactCards contacts={contacts} /></div> : null}
+      {carousel ? <div className="max-w-full"><CarouselCards cards={carousel.cards} /></div> : null}
+      {addressRequest ? (
+        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-primary"><MapPin className="w-3 h-3" /> Send address</span>
+      ) : null}
+      {address ? (
+        <div className="w-64 rounded-lg border bg-card p-2 text-foreground" data-testid={`address-${message.id}`}>
+          <p className="font-semibold">🏠 Delivery address</p>
+          <p>{address.name} · {address.phone_number}</p>
+          <p>{[address.house_number, address.floor_number && `Floor ${address.floor_number}`, address.building_name].filter(Boolean).join(", ")}</p>
+          <p>{address.address}{address.landmark_area ? `, ${address.landmark_area}` : ""}</p>
+          <p>{address.city}, {address.state} {address.in_pin_code}</p>
+        </div>
+      ) : null}
       {payment ? (
         <div className="w-64">
           <PaymentCard payment={payment} onSettle={(s) => onSettlePayment?.(payment.requestId, s)} />
@@ -183,7 +198,7 @@ function MessageExtras({ message, alignEnd, onSettlePayment }: { message: Messag
   );
 }
 
-const TICK_LABEL: Record<string, string> = { queued: "Sending", sent: "Sent", delivered: "Delivered", read: "Seen", failed: "Not delivered — customer is not on NeuraTalk" };
+const TICK_LABEL: Record<string, string> = { queued: "Sending", sent: "Sent", delivered: "Delivered", read: "Seen", played: "Played 🎤", failed: "Not delivered" };
 
 interface EligibleMember {
   id: number;
@@ -399,7 +414,7 @@ export default function BusinessInboxPanel({ businessId }: { businessId: number 
   }, [businessId, queryClient]);
 
   const sendReplyMutation = useMutation({
-    mutationFn: async (input: string | { content: string; attachment?: Record<string, unknown>; requestLocation?: boolean }) => {
+    mutationFn: async (input: string | { content: string; attachment?: Record<string, unknown>; requestLocation?: boolean; requestAddress?: boolean }) => {
       const body: Record<string, unknown> = typeof input === "string" ? { content: input } : { ...input };
       if (replyTo) body.replyToMessageId = replyTo.id;
       const res = await apiRequest("POST", `/api/business/${businessId}/conversations/${selectedId}/messages`, body);
@@ -857,6 +872,17 @@ export default function BusinessInboxPanel({ businessId }: { businessId: number 
                   data-testid="button-inbox-ask-location"
                 >
                   <MapPin className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Ask the customer for a delivery address"
+                  title="Ask for a delivery address (the customer fills in a form)"
+                  disabled={sendReplyMutation.isPending}
+                  onClick={() => sendReplyMutation.mutate({ content: messageInput.trim() || "Please share your delivery address.", requestAddress: true })}
+                  data-testid="button-inbox-ask-address"
+                >
+                  <Home className="w-4 h-4" />
                 </Button>
                 {(catalogQuery.data?.items ?? []).some((i) => i.isAvailable) && (
                   <Button variant="ghost" size="icon" aria-label="Send a catalog item" onClick={() => setCatalogOpen(true)} data-testid="button-inbox-catalog">

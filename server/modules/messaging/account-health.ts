@@ -223,8 +223,13 @@ export async function getAccountHealth(businessId: number): Promise<AccountHealt
       earned = quality === "high" && (await busiestDayLast7(businessId)) >= tier / 2;
     }
     if (earned) {
+      const previous = tier;
       tier = next;
       await saveLimit(businessId, { tier, pinned: false, updatedAt: new Date(now).toISOString() });
+      // Like WhatsApp's account_update webhook (messaging limit upgraded).
+      void import("../webhooks/service").then((m) => m.emitBusinessEvent(businessId, "account.update", {
+        event: "MESSAGING_LIMIT_UPGRADED", previousLimit: previous, limit: tier, unlimited: tier >= UNLIMITED_TIER,
+      })).catch(() => undefined);
     }
   }
   const rawTier = Number(((org.settings as Record<string, unknown> | null)?.[LIMIT_SETTINGS_KEY] as { tier?: unknown } | undefined)?.tier);

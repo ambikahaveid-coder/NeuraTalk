@@ -612,7 +612,7 @@ class BusinessConversationScreen extends StatefulWidget {
 }
 
 class _BusinessConversationScreenState extends State<BusinessConversationScreen> {
-  static const _ticks = {'queued': 'Sending', 'sent': 'Sent', 'delivered': 'Delivered', 'read': 'Seen', 'failed': 'Not delivered'};
+  static const _ticks = {'queued': 'Sending', 'sent': 'Sent', 'delivered': 'Delivered', 'read': 'Seen', 'played': 'Played', 'failed': 'Not delivered'};
   final _input = TextEditingController();
   List<Map<String, dynamic>> _messages = [];
   // The business's own participant id: its reactions are keyed by it.
@@ -920,8 +920,24 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
     }
   }
 
+  /// Ask the customer for a delivery address (India): they fill in a short form.
+  Future<void> _askAddress() async {
+    if (_sending) return;
+    final text = _input.text.trim().isEmpty ? 'Please share your delivery address.' : _input.text.trim();
+    setState(() => _sending = true);
+    try {
+      await ApiService.post('$_base/conversations/${widget.conversationId}/messages', {'content': text, 'requestAddress': true});
+      _input.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not send. Try again.')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Future<void> _attach() async {
-    final picked = await AttachmentPicker.show(context, onLocation: _shareLocation, onAskLocation: _askLocation);
+    final picked = await AttachmentPicker.show(context, onLocation: _shareLocation, onAskLocation: _askLocation, onAskAddress: _askAddress);
     for (final (file, name) in picked.take(5)) {
       try {
         setState(() => _sending = true);
@@ -1248,6 +1264,8 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
                   ? ChatImageAttachment(objectPath: a['url'] as String, name: original)
                   : (a['type'] == 'video' || '${a['mimeType']}'.startsWith('video/'))
                       ? ChatVideoAttachment(objectPath: a['url'] as String, name: original, size: (a['sizeBytes'] as num?)?.toInt())
+                      : (a['type'] == 'voice' || a['type'] == 'audio' || '${a['mimeType']}'.startsWith('audio/'))
+                      ? ChatAudioAttachment(objectPath: a['url'] as String)
                       : ChatFileAttachment(
                           objectPath: a['url'] as String,
                           name: original.replaceFirst(RegExp(r'^\S+\s'), ''),
@@ -1274,6 +1292,12 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
           if ((m['metadata'] as Map?)?['list'] is Map) MessageListView(list: (m['metadata'] as Map)['list'] as Map),
           if ((m['metadata'] as Map?)?['locationRequest'] == true) const LocationRequestView(),
           if ((m['metadata'] as Map?)?['contact'] is Map) ContactCardView(contact: (m['metadata'] as Map)['contact'] as Map),
+          if ((m['metadata'] as Map?)?['contacts'] is List) ContactCardsView(contacts: (m['metadata'] as Map)['contacts'] as List),
+          if (((m['metadata'] as Map?)?['carousel'] as Map?)?['cards'] is List)
+            MediaCarouselView(cards: ((m['metadata'] as Map)['carousel'] as Map)['cards'] as List),
+          if ((m['metadata'] as Map?)?['addressRequest'] is Map)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('🏠 Asked for a delivery address', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5))),
+          if ((m['metadata'] as Map?)?['address'] is Map) AddressCardView(address: (m['metadata'] as Map)['address'] as Map),
           if ((m['metadata'] as Map?)?['payment'] is Map)
             PaymentCardView(
               payment: (m['metadata'] as Map)['payment'] as Map,

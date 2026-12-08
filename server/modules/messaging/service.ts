@@ -25,10 +25,13 @@ import {
   MESSAGE_TYPE,
   MESSAGE_DELIVERY_STATUS,
   MESSAGE_EVENT_TYPE,
+  CUSTOMER_STATUS,
   type MessagingParticipantType,
 } from "@shared/schema";
 import { eq, and, isNull, desc, ne, inArray, sql } from "drizzle-orm";
 import { findOrCreateCustomerByLinkedUser } from "../customers/service";
+import { pgIntArray } from "./pg-array";
+import { logger } from "../../observability";
 import { createAuditLog } from "../../audit";
 import { AUDIT_ACTION } from "@shared/schema";
 import { publishMessagingEvent } from "./realtime";
@@ -50,6 +53,20 @@ export class NotFoundError extends Error {
   }
 }
 /** The authenticated caller has no participant record in this conversation. */
+/** One readable line from a delivery address (same order as template-send.ts addressSummary). */
+function deliveryAddressLine(a: Record<string, string | undefined>): string {
+  return [a.name, [a.house_number, a.floor_number && `Floor ${a.floor_number}`, a.tower_number, a.building_name].filter(Boolean).join(", "),
+    a.address, a.landmark_area, `${a.city ?? ""}, ${a.state ?? ""} ${a.in_pin_code ?? ""}`.trim()].filter(Boolean).join(", ");
+}
+
+/** The business blocked this person: their messages don't reach it (like WhatsApp's business block). */
+export class BlockedByBusinessError extends Error {
+  constructor() {
+    super("This business isn't accepting messages from you.");
+    this.name = "BlockedByBusinessError";
+  }
+}
+
 /** The person blocked this business; they must unblock it to write to it. */
 export class BusinessBlockedError extends Error {
   constructor() {
@@ -329,6 +346,14 @@ export interface CreateMessageInput {
   buttons?: Array<Record<string, unknown>>;
   /** Ask the customer to share their location (shows a "Send location" button). */
   locationRequest?: boolean;
+  /** Ask the customer for a delivery address (India). */
+  addressRequest?: boolean;
+  /** Several contact cards (already validated, up to 257). */
+  contacts?: Array<{ name: string; phone: string; email?: string; organization?: string }>;
+  /** Media carousel (already validated: 2–10 cards). */
+  carousel?: { cards: Array<{ media: { url: string; mimeType: string }; body?: string; buttons: Array<Record<string, unknown>> }> };
+  /** The customer's delivery address, answering an address request (already validated). */
+  address?: Record<string, string | undefined>;
   /** Interactive list menu (already validated, see messageListSchema). */
   list?: Record<string, unknown>;
   /** The attachment is a sticker (shown small, without a bubble). */
@@ -413,9 +438,11 @@ async function createMessageTx(tx: DbLike, input: CreateMessageInput): Promise<C
     const targetMeta = target?.metadata as {
       buttons?: Array<{ type: string; id?: string; title: string }>;
       list?: { sections?: Array<{ rows?: Array<{ id: string; title: string }> }> };
+      carousel?: { cards?: Array<{ buttons?: Array<{ type: string; id?: string; title: string }> }> };
     } | null;
     // A quick-reply button, or an option of a list menu.
     const button = (targetMeta?.buttons ?? []).find((b) => b.type === "quick_reply" && b.id === input.buttonReply!.buttonId)
+      ?? (targetMeta?.carousel?.cards ?? []).flatMap((c) => c.buttons ?? []).find((b) => b.type === "quick_reply" && b.id === input.buttonReply!.buttonId)
       ?? (targetMeta?.list?.sections ?? []).flatMap((s) => s.rows ?? []).map((r) => ({ type: "list_row", id: r.id, title: r.title }))
         .find((r) => r.id === input.buttonReply!.buttonId);
     if (!target || !button || target.sender === ownParticipant.id) throw new Error("VALIDATION_BUTTON");
@@ -427,6 +454,10 @@ async function createMessageTx(tx: DbLike, input: CreateMessageInput): Promise<C
     ? `📍 ${input.location.name?.trim() || input.location.address?.trim() || "Location"}`
     : input.contact
     ? `👤 ${input.contact.name}`
+    : input.contacts?.length
+    ? (input.contacts.length === 1 ? `👤 ${input.contacts[0].name}` : `👤 ${input.contacts.length} contacts: ${input.contacts.slice(0, 5).map((c) => c.name).join(", ")}${input.contacts.length > 5 ? "…" : ""}`)
+    : input.address
+    ? `🏠 ${deliveryAddressLine(input.address)}`
     : input.content?.trim() || (input.attachment ? (input.sticker ? "🙂 Sticker" : attachmentLabel(messageType, input.attachment)) : "");
   if (!content) throw new Error("VALIDATION_EMPTY_CONTENT");
   if (content.length > 8192) throw new Error("VALIDATION_CONTENT_TOO_LONG");
@@ -443,8 +474,20 @@ async function createMessageTx(tx: DbLike, input: CreateMessageInput): Promise<C
     if (!target) throw new Error("VALIDATION_REPLY_TARGET");
     replyToMessageId = target.id;
   }
+  if (input.address) {
+    // Only as the answer to this business's address request in this chat.
+    const [request] = replyToMessageId ? await tx.select({ metadata: messagingMessages.metadata, sender: messagingMessages.senderParticipantId })
+      .from(messagingMessages).where(eq(messagingMessages.id, replyToMessageId)) : [];
+    if (!request || request.sender === ownParticipant.id || !(request.metadata as { addressRequest?: unknown } | null)?.addressRequest) {
+      throw new Error("VALIDATION_ADDRESS_TARGET");
+    }
+  }
   const metadata: Record<string, unknown> = {};
   if (input.location) metadata.location = input.location;
+  if (input.addressRequest) metadata.addressRequest = { country: "IN" };
+  if (input.address) metadata.address = input.address;
+  if (input.contacts?.length) metadata.contacts = input.contacts;
+  if (input.carousel) metadata.carousel = input.carousel;
   if (buttonReply) metadata.buttonReply = buttonReply;
   if (input.buttons?.length) metadata.buttons = input.buttons;
   if (input.list) metadata.list = input.list;
@@ -641,6 +684,8 @@ export interface SendUserInitiatedMessageInput {
   replyToMessageId?: number;
   location?: LocationInput;
   buttonReply?: { messageId: number; buttonId: string; title?: string };
+  /** A delivery address answering the business's address request. */
+  address?: Record<string, string | undefined>;
   /** Server-built extras (a form response). Never taken from a request body. */
   extraMetadata?: Record<string, unknown>;
 }
@@ -741,6 +786,7 @@ export async function sendUserInitiatedMessage(
 
     const customer = await findOrCreateCustomerByLinkedUser(input.businessId, input.authenticatedUserId, tx);
     if (customer.blockedByCustomerAt) throw new BusinessBlockedError();
+    if (customer.status === CUSTOMER_STATUS.BLOCKED) throw new BlockedByBusinessError();
 
     const { businessConversation } = await findOrCreateCustomerConversation(tx, input.businessId, customer.id);
     businessConversationId = businessConversation.id;
@@ -757,6 +803,7 @@ export async function sendUserInitiatedMessage(
       replyToMessageId: input.replyToMessageId,
       location: input.location,
       buttonReply: input.buttonReply,
+      address: input.address,
       extraMetadata: input.extraMetadata,
     });
   });
@@ -824,11 +871,13 @@ export async function sendBusinessAgentMessage(input: CreateMessageInput): Promi
     if (!window) throw new NotFoundError("Conversation not found");
     if (!window.open) throw new ServiceWindowClosedError();
   }
-  if (input.attachment) {
+  if (input.attachment || input.carousel) {
     const [conv] = await db.select({ customerId: businessConversations.customerId }).from(businessConversations)
       .where(and(eq(businessConversations.id, input.businessConversationId), eq(businessConversations.businessId, input.businessId)));
     if (!conv) throw new NotFoundError("Conversation not found");
-    await shareAttachment(input.authenticatedUserId, input.businessId, conv.customerId, input.attachment.url);
+    if (input.attachment) await shareAttachment(input.authenticatedUserId, input.businessId, conv.customerId, input.attachment.url);
+    // Each carousel card's photo/video becomes readable by this customer (same rule as an attachment).
+    for (const card of input.carousel?.cards ?? []) await shareAttachment(input.authenticatedUserId, input.businessId, conv.customerId, card.media.url);
   }
   const result = await db.transaction(async (tx) => {
     const [bizConversation] = await tx.select().from(businessConversations)
@@ -959,8 +1008,22 @@ export async function listUserInitiatedMessages(
 
   const result = await listMessages(businessId, bizConversation.id, opts);
   if (!result) return { ...emptyResult, viewerParticipantId: viewerParticipant?.id ?? null };
+  // Time-to-live: a business message that expired before reaching this person is dropped (never shown).
+  const ids = result.messages.map((m) => m.id);
+  let dropped = new Set<number>();
+  if (ids.length) try {
+    const expired = await db.execute(sql`
+      SELECT m.id FROM messaging_messages m
+      WHERE m.id = ANY(${pgIntArray(ids)}::int[]) AND m.expires_at IS NOT NULL AND m.expires_at <= now()
+        AND NOT EXISTS (SELECT 1 FROM messaging_deliveries d JOIN messaging_participants p ON p.id = d.participant_id
+          WHERE d.message_id = m.id AND d.status IN ('delivered', 'read') AND (p.participant_type = 'customer' OR (p.participant_type = 'user' AND p.role = 'customer')))`);
+    dropped = new Set(((expired as unknown as { rows?: Array<{ id: number }> }).rows ?? []).map((r) => Number(r.id)));
+  } catch (error) {
+    // Never break the chat over this check; the expiry job also marks such messages failed.
+    logger.warn("Messaging", `expiry filter skipped: ${String(error)}`);
+  }
   // Only the customer's own view ever shows a live in-app OTP code.
-  const messages = await revealInAppOtpCodes(result.messages);
+  const messages = await revealInAppOtpCodes(dropped.size ? result.messages.filter((m) => !dropped.has(m.id)) : result.messages);
   return { ...result, messages, viewerParticipantId: viewerParticipant?.id ?? null };
 }
 

@@ -3445,6 +3445,12 @@ export const WEBHOOK_EVENT_TYPES = [
   "message.read",
   "message.failed",
   "message.received",
+  // Like WhatsApp's message_template_status_update / _quality_update, account_update and user_preferences webhooks.
+  "template.status_update",
+  "template.quality_update",
+  "account.update",
+  "customer.preferences",
+  "message.played",
 ] as const;
 
 export const webhookEndpoints = pgTable("webhook_endpoints", {
@@ -3617,6 +3623,8 @@ export const MESSAGE_DELIVERY_STATUS = {
   SENT: "sent",
   DELIVERED: "delivered",
   READ: "read",
+  // A voice message the customer played (WhatsApp's blue microphone).
+  PLAYED: "played",
   FAILED: "failed",
 } as const;
 export type MessageDeliveryStatus = typeof MESSAGE_DELIVERY_STATUS[keyof typeof MESSAGE_DELIVERY_STATUS];

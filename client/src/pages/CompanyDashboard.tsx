@@ -1445,6 +1445,10 @@ const MESSAGE_WEBHOOK_EVENTS: Array<{ id: string; label: string }> = [
   { id: "message.delivered", label: "Delivered to the customer's phone" },
   { id: "message.read", label: "The customer read it" },
   { id: "message.failed", label: "Could not be delivered" },
+  { id: "template.status_update", label: "A template was approved, rejected, paused or turned off" },
+  { id: "template.quality_update", label: "A template's quality changed" },
+  { id: "account.update", label: "Your daily limit went up, or NeuraTalk warned or paused you" },
+  { id: "customer.preferences", label: "A customer turned your offers off or on" },
 ];
 
 /** Your server gets told about message events (signed with a secret). */

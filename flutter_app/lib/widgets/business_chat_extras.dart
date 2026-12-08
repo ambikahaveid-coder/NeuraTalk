@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_service.dart';
+import 'chat_attachments.dart';
 import '../theme/app_theme.dart';
 
 /// The message a reply quotes, shown at the top of the reply bubble.
@@ -408,6 +409,185 @@ class _PaymentCardViewState extends State<PaymentCardView> {
             TextButton(onPressed: () => widget.onSettle!('cancelled'), child: const Text('Cancel')),
           ]),
         ],
+      ]),
+    );
+  }
+}
+
+
+/// Media carousel from a business (like WhatsApp): swipeable photo/video
+/// cards, each with text and a website or quick-reply button.
+class MediaCarouselView extends StatelessWidget {
+  const MediaCarouselView({super.key, required this.cards, this.onQuickReply, this.tappedId});
+  final List cards;
+  final void Function(Map button)? onQuickReply;
+  final String? tappedId;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 300,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: cards.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final c = cards[i] as Map;
+          final media = (c['media'] as Map?) ?? const {};
+          final mime = '${media['mimeType'] ?? ''}';
+          final path = '${media['url'] ?? ''}';
+          return Container(
+            width: 220,
+            decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(
+                height: 130,
+                child: mime.startsWith('video/')
+                    ? ChatVideoAttachment(objectPath: path, name: 'Video')
+                    : ChatImageAttachment(objectPath: path, name: 'Photo'),
+              ),
+              if ((c['body'] ?? '').toString().isNotEmpty)
+                Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 0), child: Text('${c['body']}', maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 13.5))),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: MessageButtonsView(buttons: (c['buttons'] as List?) ?? const [], onQuickReply: onQuickReply, tappedId: tappedId),
+              ),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Several contact cards in one message: the first three, then "Show all".
+class ContactCardsView extends StatefulWidget {
+  const ContactCardsView({super.key, required this.contacts});
+  final List contacts;
+
+  @override
+  State<ContactCardsView> createState() => _ContactCardsViewState();
+}
+
+class _ContactCardsViewState extends State<ContactCardsView> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.contacts.whereType<Map>().toList();
+    final shown = _all ? list : list.take(3).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final c in shown) Padding(padding: const EdgeInsets.only(bottom: 6), child: ContactCardView(contact: c)),
+      if (list.length > 3 && !_all)
+        TextButton(onPressed: () => setState(() => _all = true), child: Text('Show all ${list.length} contacts')),
+    ]);
+  }
+}
+
+/// The business asked for a delivery address (India): a short form; sent back as a reply.
+class AddressRequestView extends StatelessWidget {
+  const AddressRequestView({super.key, this.onSend, this.sent = false});
+  final Future<void> Function(Map<String, String> address)? onSend;
+  final bool sent;
+
+  static const states = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'];
+
+  Future<void> _open(BuildContext context) async {
+    final f = {for (final k in ['name', 'phone_number', 'house_number', 'floor_number', 'building_name', 'address', 'landmark_area', 'city', 'in_pin_code']) k: TextEditingController()};
+    String? state;
+    String? error;
+    bool busy = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheet) => StatefulBuilder(builder: (sheet, setSheet) {
+        Widget field(String key, String label, {TextInputType? type, int? max}) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TextField(controller: f[key], keyboardType: type, maxLength: max, decoration: InputDecoration(labelText: label, counterText: '')),
+            );
+        Future<void> submit() async {
+          final v = {for (final e in f.entries) e.key: e.value.text.trim()}..removeWhere((_, x) => x.isEmpty);
+          if ((v['name'] ?? '').isEmpty || !RegExp(r'^\+?[0-9 ]{8,16}$').hasMatch(v['phone_number'] ?? '') || !RegExp(r'^[1-9][0-9]{5}$').hasMatch(v['in_pin_code'] ?? '')
+              || (v['address'] ?? '').length < 3 || (v['city'] ?? '').length < 2 || state == null) {
+            setSheet(() => error = 'Fill in name, phone, street, city, a 6-digit PIN code and the state.');
+            return;
+          }
+          setSheet(() { busy = true; error = null; });
+          try {
+            await onSend!({...v, 'state': state!});
+            if (sheet.mounted) Navigator.pop(sheet);
+          } catch (e) {
+            setSheet(() { busy = false; error = e is ApiException ? e.message : 'Could not send. Try again.'; });
+          }
+        }
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Delivery address', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            field('name', 'Full name', max: 80),
+            field('phone_number', 'Phone number', type: TextInputType.phone, max: 16),
+            Row(children: [Expanded(child: field('house_number', 'House / flat no.', max: 40)), const SizedBox(width: 8), Expanded(child: field('floor_number', 'Floor', max: 20))]),
+            field('building_name', 'Building / apartment', max: 80),
+            field('address', 'Street, area', max: 300),
+            field('landmark_area', 'Landmark (optional)', max: 120),
+            Row(children: [Expanded(child: field('city', 'City', max: 60)), const SizedBox(width: 8), Expanded(child: field('in_pin_code', 'PIN code', type: TextInputType.number, max: 6))]),
+            DropdownButtonFormField<String>(
+              value: state,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'State'),
+              items: [for (final st in states) DropdownMenuItem(value: st, child: Text(st))],
+              onChanged: (v) => setSheet(() => state = v),
+            ),
+            if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: AppColors.red))),
+            const SizedBox(height: 12),
+            ElevatedButton(onPressed: busy ? null : submit, child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Send address')),
+          ])),
+        );
+      }),
+    );
+    for (final c in f.values) {
+      c.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(foregroundColor: AppColors.cyan, side: BorderSide(color: AppColors.border), visualDensity: VisualDensity.compact),
+        icon: Icon(sent ? Icons.check : Icons.home_outlined, size: 18),
+        label: Text(sent ? 'Address sent' : 'Send address'),
+        onPressed: sent || onSend == null ? null : () => _open(context),
+      ),
+    );
+  }
+}
+
+/// A delivery address the customer sent (shown to the business).
+class AddressCardView extends StatelessWidget {
+  const AddressCardView({super.key, required this.address});
+  final Map address;
+
+  @override
+  Widget build(BuildContext context) {
+    String v(String k) => '${address[k] ?? ''}'.trim();
+    final line1 = [v('house_number'), if (v('floor_number').isNotEmpty) 'Floor ${v('floor_number')}', v('building_name')].where((x) => x.isNotEmpty).join(', ');
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('🏠 Delivery address', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('${v('name')} · ${v('phone_number')}', style: TextStyle(color: AppColors.ink)),
+        if (line1.isNotEmpty) Text(line1, style: TextStyle(color: AppColors.textSecondary)),
+        Text([v('address'), v('landmark_area')].where((x) => x.isNotEmpty).join(', '), style: TextStyle(color: AppColors.textSecondary)),
+        Text('${v('city')}, ${v('state')} ${v('in_pin_code')}', style: TextStyle(color: AppColors.textSecondary)),
       ]),
     );
   }

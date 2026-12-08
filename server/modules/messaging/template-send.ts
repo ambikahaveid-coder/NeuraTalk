@@ -102,6 +102,60 @@ export const messageContactSchema = z.object({
 });
 export type MessageContact = z.infer<typeof messageContactSchema>;
 
+/** Several contact cards in one message (WhatsApp allows up to 257). */
+export const messageContactsSchema = z.array(messageContactSchema).min(1).max(257, "Up to 257 contacts in one message");
+
+/**
+ * An Indian delivery address, filled in by the customer after the business
+ * asks for it (WhatsApp's address message, India). PIN code 6 digits.
+ */
+export const addressSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone_number: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, "Enter a valid phone number"),
+  in_pin_code: z.string().trim().regex(/^[1-9][0-9]{5}$/, "PIN code is 6 digits"),
+  house_number: z.string().trim().max(40).optional(),
+  floor_number: z.string().trim().max(20).optional(),
+  tower_number: z.string().trim().max(40).optional(),
+  building_name: z.string().trim().max(80).optional(),
+  address: z.string().trim().min(3).max(300),
+  landmark_area: z.string().trim().max(120).optional(),
+  city: z.string().trim().min(2).max(60),
+  state: z.string().trim().min(2).max(60),
+});
+export type DeliveryAddress = z.infer<typeof addressSchema>;
+export function addressSummary(a: DeliveryAddress): string {
+  return [a.name, [a.house_number, a.floor_number && `Floor ${a.floor_number}`, a.tower_number, a.building_name].filter(Boolean).join(", "),
+    a.address, a.landmark_area, `${a.city}, ${a.state} ${a.in_pin_code}`].filter(Boolean).join(", ");
+}
+
+/**
+ * Media carousel (WhatsApp interactive media carousel): 2–10 cards, each with
+ * a photo or video, optional text (up to 160 characters), and either one
+ * website button or up to 2 quick-reply buttons. Every card has the same kind
+ * and number of buttons. The message text above the cards is required.
+ */
+export const carouselCardSchema = z.object({
+  media: z.object({
+    url: z.string().trim().min(1).max(2000).refine((u) => u.startsWith("/objects/"), "Upload the photo or video first"),
+    mimeType: z.string().trim().regex(/^(image\/(jpeg|png|webp)|video\/(mp4|3gpp))$/, "Cards use a JPG/PNG/WebP photo or an MP4 video"),
+  }),
+  body: z.string().trim().max(160).optional(),
+  buttons: z.array(messageButtonSchema).min(1).max(2),
+}).superRefine((c, ctx) => {
+  const types = new Set(c.buttons.map((b) => b.type));
+  if (types.size > 1) ctx.addIssue({ code: "custom", message: "A card has one website button or quick-reply buttons, not both" });
+  if (c.buttons.some((b) => b.type !== "url" && b.type !== "quick_reply")) ctx.addIssue({ code: "custom", message: "Card buttons are a website link or quick replies" });
+  if (c.buttons[0]?.type === "url" && c.buttons.length > 1) ctx.addIssue({ code: "custom", message: "A card has one website button" });
+});
+export const messageCarouselSchema = z.object({ cards: z.array(carouselCardSchema).min(2, "A carousel has 2 to 10 cards").max(10, "A carousel has 2 to 10 cards") })
+  .superRefine((c, ctx) => {
+    const sig = (card: z.infer<typeof carouselCardSchema>) => `${card.buttons[0]?.type}:${card.buttons.length}`;
+    if (new Set(c.cards.map(sig)).size > 1) ctx.addIssue({ code: "custom", message: "Every card needs the same kind and number of buttons" });
+    const ids = c.cards.flatMap((card) => card.buttons.filter((b) => b.type === "quick_reply").map((b) => (b as { id: string }).id));
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "Each quick-reply button needs a different id" });
+  });
+export type MessageCarousel = z.infer<typeof messageCarouselSchema>;
+
 /** Optional bold line above the text and small line below it (like WhatsApp). */
 export const templateHeaderSchema = z.string().trim().max(60).optional();
 export const templateFooterSchema = z.string().trim().max(60).optional();
@@ -240,6 +294,8 @@ export interface SendTemplateInput {
   customerId: number;
   templateVersionId: number;
   variables?: Record<string, unknown>;
+  /** Time-to-live in seconds (WhatsApp ranges per category; see pricing.ts TTL_RULES). Default: 30 days. */
+  ttlSeconds?: number;
 }
 
 export interface SendTemplateResult {
@@ -270,6 +326,10 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
   if (template.category === MESSAGE_CATEGORY.MARKETING && !(await isEligibleForChannel(input.businessId, customer.id, MESSAGE_CATEGORY.MARKETING as any))) {
     throw new TemplateSendError("This customer hasn't agreed to receive offers from you.", "NO_MARKETING_CONSENT", 409);
   }
+
+  const { ttlError, setMessageExpiry } = await import("./pricing");
+  const badTtl = ttlError(template.category, input.ttlSeconds);
+  if (badTtl) throw new TemplateSendError(badTtl, "BAD_TTL");
 
   // A template customers reacted badly to is paused (3 h, 6 h) or turned off, like WhatsApp.
   const { checkTemplate, blockedMessage } = await import("./template-quality");
@@ -334,6 +394,10 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
       metadata: templateMessageExtras(version),
     }).returning();
     await recordMessageCharge(tx, message.id, quote);
+    if (input.ttlSeconds) await setMessageExpiry(tx, message.id, input.ttlSeconds);
+    // Website buttons go through a tracked NeuraTalk link (template analytics: clicks).
+    const { trackTemplateButtons } = await import("./template-analytics");
+    await trackTemplateButtons(tx, message.id, message.metadata as Record<string, unknown> | null);
     if (version.mediaUrl && version.mediaType && version.mediaUrl.startsWith("/objects/")) {
       await tx.insert(messagingAttachments).values({
         messageId: message.id,

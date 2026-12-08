@@ -4497,11 +4497,11 @@ function TemplateReviewsCard() {
     refetchInterval: 30000,
   });
   const decide = useMutation({
-    mutationFn: async ({ requestId, approve, why }: { requestId: number; approve: boolean; why?: string }) => {
+    mutationFn: async ({ requestId, approve, why, category }: { requestId: number; approve: boolean; why?: string; category?: "marketing" | "utility" }) => {
       const res = await fetch(`/api/admin/template-reviews/${requestId}/${approve ? "approve" : "reject"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken()}` },
-        body: JSON.stringify(approve ? {} : { reason: why }),
+        body: JSON.stringify(approve ? (category ? { category } : {}) : { reason: why }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error || "Could not save the decision");
@@ -4512,7 +4512,7 @@ function TemplateReviewsCard() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/messaging-overview"] });
       setRejecting(null);
       setReason("");
-      toast({ title: vars.approve ? "Template approved" : "Template rejected" });
+      toast({ title: vars.approve ? (vars.category ? `Template approved as ${vars.category}` : "Template approved") : "Template rejected" });
     },
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
@@ -4576,6 +4576,12 @@ function TemplateReviewsCard() {
                 <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ requestId: r.requestId, approve: true })} data-testid={`button-approve-template-${r.requestId}`}>
                   <Check className="w-4 h-4 mr-1" />Approve
                 </Button>
+                {(r.template?.category === "utility" || r.category === "utility") && (
+                  <Button size="sm" variant="secondary" disabled={decide.isPending} title="It is really an offer: approve it as marketing (charged as marketing, needs offer consent)"
+                    onClick={() => decide.mutate({ requestId: r.requestId, approve: true, category: "marketing" })} data-testid={`button-approve-as-marketing-${r.requestId}`}>
+                    Approve as marketing
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" onClick={() => { setRejecting(r.requestId); setReason(""); }} data-testid={`button-reject-template-${r.requestId}`}>
                   <X className="w-4 h-4 mr-1" />Reject
                 </Button>

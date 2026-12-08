@@ -326,3 +326,124 @@ class _QuickRepliesScreenState extends State<QuickRepliesScreen> with _SettingsL
     );
   }
 }
+
+/// Chat suggestions, like WhatsApp's conversational components:
+/// ice breakers (up to 4 questions a customer can tap when they first open
+/// your chat) and commands (up to 30, shown when the customer types "/").
+class ChatSuggestionsScreen extends StatefulWidget {
+  const ChatSuggestionsScreen({super.key});
+
+  @override
+  State<ChatSuggestionsScreen> createState() => _ChatSuggestionsScreenState();
+}
+
+class _ChatSuggestionsScreenState extends State<ChatSuggestionsScreen> with _SettingsLoader {
+  static final _emoji = RegExp(r'\p{Extended_Pictographic}', unicode: true);
+  List get _ice => (settings!['iceBreakers'] as List?) ?? (settings!['iceBreakers'] = []);
+  List get _commands => (settings!['commands'] as List?) ?? (settings!['commands'] = []);
+
+  void _say(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _editIce([int? index]) async {
+    final c = TextEditingController(text: index == null ? '' : '${_ice[index]}');
+    final result = await _sheet(index == null ? 'New ice breaker' : 'Edit ice breaker', [
+      TextField(controller: c, maxLength: 80, autofocus: true, decoration: const InputDecoration(labelText: 'Question', hintText: 'What are your timings?')),
+    ], canDelete: index != null);
+    if (result == 'delete' && index != null) {
+      setState(() => _ice.removeAt(index));
+      await saveSettings();
+    } else if (result == 'save') {
+      final t = c.text.trim();
+      if (t.isEmpty) return;
+      if (_emoji.hasMatch(t)) return _say("Ice breakers can't contain emoji.");
+      setState(() => index == null ? _ice.add(t) : _ice[index] = t);
+      await saveSettings();
+    }
+  }
+
+  Future<void> _editCommand([int? index]) async {
+    final existing = index == null ? null : _commands[index] as Map;
+    final name = TextEditingController(text: existing?['command']?.toString() ?? '');
+    final hint = TextEditingController(text: existing?['hint']?.toString() ?? '');
+    final result = await _sheet(index == null ? 'New command' : 'Edit command', [
+      TextField(controller: name, maxLength: 32, autofocus: true, decoration: const InputDecoration(labelText: 'Command', prefixText: '/', hintText: 'menu')),
+      TextField(controller: hint, maxLength: 256, decoration: const InputDecoration(labelText: 'What it does', hintText: 'See today\'s menu')),
+    ], canDelete: index != null);
+    if (result == 'delete' && index != null) {
+      setState(() => _commands.removeAt(index));
+      await saveSettings();
+    } else if (result == 'save') {
+      final n = name.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '');
+      final h = hint.text.trim();
+      if (n.isEmpty || h.isEmpty) return;
+      if (_emoji.hasMatch(h)) return _say("Command hints can't contain emoji.");
+      setState(() {
+        final entry = {'command': n, 'hint': h};
+        if (index == null) {
+          _commands.add(entry);
+        } else {
+          _commands[index] = entry;
+        }
+      });
+      await saveSettings();
+    }
+  }
+
+  Future<String?> _sheet(String title, List<Widget> fields, {required bool canDelete}) => showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (sheet) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            ...fields,
+            const SizedBox(height: 12),
+            Row(children: [
+              if (canDelete) TextButton(onPressed: () => Navigator.pop(sheet, 'delete'), child: Text('Delete', style: TextStyle(color: AppColors.red))),
+              const Spacer(),
+              ElevatedButton(onPressed: () => Navigator.pop(sheet, 'save'), child: const Text('Done')),
+            ]),
+          ]),
+        ),
+      );
+
+  Widget _header(String title, String subtitle, {VoidCallback? onAdd}) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 8, 6),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 15)),
+            const SizedBox(height: 2),
+            Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+          ])),
+          if (onAdd != null) IconButton(onPressed: onAdd, icon: Icon(Icons.add_circle_outline, color: AppColors.cyan), tooltip: 'Add'),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: const Text('Chat suggestions')),
+      body: body(() => ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+            _header('Ice breakers', 'Up to 4 questions customers can tap when they first open your chat.',
+                onAdd: _ice.length < 4 ? () => _editIce() : null),
+            for (var i = 0; i < _ice.length; i++)
+              ListTile(leading: Icon(Icons.chat_bubble_outline, color: AppColors.cyan), title: Text('${_ice[i]}'), onTap: () => _editIce(i)),
+            if (_ice.isEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('None yet.', style: TextStyle(color: AppColors.textSecondary))),
+            Divider(height: 28, color: AppColors.border),
+            _header('Commands', 'Customers type "/" in your chat to see these (up to 30). Pair them with a keyword bot to answer.',
+                onAdd: _commands.length < 30 ? () => _editCommand() : null),
+            for (var i = 0; i < _commands.length; i++)
+              ListTile(
+                title: Text('/${(_commands[i] as Map)['command']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                subtitle: Text('${(_commands[i] as Map)['hint']}'),
+                onTap: () => _editCommand(i),
+              ),
+            if (_commands.isEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('None yet.', style: TextStyle(color: AppColors.textSecondary))),
+          ])),
+    );
+  }
+}

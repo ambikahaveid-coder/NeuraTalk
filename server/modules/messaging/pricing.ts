@@ -77,6 +77,8 @@ export async function ensurePricesTable(): Promise<void> {
   await db.execute(sql`ALTER TABLE "messaging_messages" ADD COLUMN IF NOT EXISTS "charge_partner_id" integer`);
   await db.execute(sql`ALTER TABLE "messaging_messages" ADD COLUMN IF NOT EXISTS "charge_partner_share_paise" integer`);
   await db.execute(sql`ALTER TABLE "messaging_messages" ADD COLUMN IF NOT EXISTS "refunded_at" timestamp`);
+  // Time-to-live: not delivered by then = dropped (never shown later) and refunded, like WhatsApp.
+  await db.execute(sql`ALTER TABLE "messaging_messages" ADD COLUMN IF NOT EXISTS "expires_at" timestamp`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS "messaging_messages_unrefunded_idx" ON "messaging_messages" ("created_at")
     WHERE "charged_paise" > 0 AND "refunded_at" IS NULL`);
 }
@@ -329,6 +331,35 @@ export async function chargeServiceReply(tx: unknown, businessId: number, messag
     );
   }
   await recordMessageCharge(tx, messageId, quote);
+}
+
+/**
+ * WhatsApp's time-to-live ranges per category (seconds), and the defaults.
+ * Codes: 30 s–15 min (default 10 min). Updates: 30 s–12 h (default 30 days).
+ * Offers: 12 h–30 days (default 30 days).
+ */
+export const TTL_RULES: Record<"authentication" | "utility" | "marketing", { min: number; max: number; defaultSeconds: number }> = {
+  authentication: { min: 30, max: 900, defaultSeconds: 600 },
+  utility: { min: 30, max: 43_200, defaultSeconds: 30 * 86_400 },
+  marketing: { min: 43_200, max: 2_592_000, defaultSeconds: 30 * 86_400 },
+};
+
+/** Checks a requested TTL for a category; returns an error sentence or null. */
+export function ttlError(category: string, ttlSeconds: number | undefined | null): string | null {
+  if (ttlSeconds === undefined || ttlSeconds === null) return null;
+  const rule = TTL_RULES[category as keyof typeof TTL_RULES];
+  if (!rule) return "This kind of message has no time-to-live.";
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds < rule.min || ttlSeconds > rule.max) {
+    return `ttlSeconds for ${category} must be ${rule.min}–${rule.max} seconds.`;
+  }
+  return null;
+}
+
+/** Sets a message's expiry (in the send transaction). */
+export async function setMessageExpiry(tx: unknown, messageId: number, ttlSeconds: number): Promise<void> {
+  const execute = (tx as { execute?: typeof db.execute })?.execute;
+  if (typeof execute !== "function") return;
+  await execute.call(tx, sql`UPDATE messaging_messages SET expires_at = now() + make_interval(secs => ${ttlSeconds}) WHERE id = ${messageId}`);
 }
 
 /** A quote at a fixed price, when the price lookup itself failed (never blocks a send). */

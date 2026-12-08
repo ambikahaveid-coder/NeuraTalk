@@ -87,17 +87,32 @@ async function listReviews(req: Request, res: Response) {
 
 async function decide(req: Request, res: Response, approve: boolean) {
   const requestId = Number(req.params.requestId);
-  const parsed = z.object({ reason: z.string().trim().max(500).optional() }).safeParse(req.body ?? {});
+  // category: NeuraTalk may approve a template in another category (like WhatsApp's recategorization),
+  // e.g. an "update" that is really an offer is approved as marketing.
+  const parsed = z.object({ reason: z.string().trim().max(500).optional(), category: z.enum(["marketing", "utility"]).optional() }).safeParse(req.body ?? {});
   if (!Number.isInteger(requestId) || !parsed.success) return res.status(400).json({ success: false, error: "Invalid request" });
   if (!approve && !parsed.data.reason) return res.status(400).json({ success: false, error: "Tell the business why (for example: this is marketing, not utility)" });
   const [request] = await db.select().from(approvalRequests)
     .where(and(eq(approvalRequests.id, requestId), eq(approvalRequests.resourceType, TEMPLATE_RESOURCE)));
   if (!request) return res.status(404).json({ success: false, error: "Review not found" });
   try {
+    const [version] = await db.select({ templateId: templateVersions.templateId }).from(templateVersions).where(eq(templateVersions.id, request.resourceId));
+    const [tpl] = version ? await db.select({ id: templates.id, name: templates.name, category: templates.category }).from(templates).where(eq(templates.id, version.templateId)) : [];
     const result = approve
       ? await approveRequest(request.businessId, req.user!.id, requestId, true)
       : await rejectRequest(request.businessId, req.user!.id, requestId, parsed.data.reason!, true);
-    return res.json({ success: true, request: result });
+    let recategorized: { from: string; to: string } | null = null;
+    if (approve && parsed.data.category && tpl && tpl.category !== parsed.data.category) {
+      await db.update(templates).set({ category: parsed.data.category }).where(eq(templates.id, tpl.id));
+      recategorized = { from: tpl.category, to: parsed.data.category };
+    }
+    const { emitBusinessEvent } = await import("../webhooks/service");
+    emitBusinessEvent(request.businessId, "template.status_update", {
+      templateId: tpl?.id ?? null, templateName: tpl?.name ?? null, templateVersionId: request.resourceId,
+      status: approve ? "approved" : "rejected", reason: approve ? null : parsed.data.reason,
+      category: recategorized?.to ?? tpl?.category ?? null, ...(recategorized ? { recategorized } : {}),
+    });
+    return res.json({ success: true, request: result, ...(recategorized ? { recategorized } : {}) });
   } catch (error) {
     if (error instanceof AlreadyDecidedError) return res.status(409).json({ success: false, error: error.message });
     if (error instanceof NotFoundError) return res.status(404).json({ success: false, error: error.message });
@@ -207,6 +222,11 @@ export function registerTemplateReviewRoutes(app: Express): void {
     const [org] = await db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(eq(organizations.id, id));
     if (!org) return res.status(404).json({ success: false, error: "Company not found" });
     const action = await addPolicyAction(id, parsed.data.action, parsed.data.reason, req.user!.id, parsed.data.reportId);
+    const { emitBusinessEvent } = await import("../webhooks/service");
+    emitBusinessEvent(id, "account.update", {
+      event: action.action === "restricted" ? "ACCOUNT_RESTRICTED" : action.action === "lifted" ? "RESTRICTION_LIFTED" : "ACCOUNT_WARNING",
+      reason: action.reason, at: action.createdAt,
+    });
     logger.info("MessagingPolicy", "Policy action on business", { businessId: id, action: action.action, by: req.user!.id });
     // Tell the business's admins right away.
     const admins = await db.select({ id: users.id }).from(users)

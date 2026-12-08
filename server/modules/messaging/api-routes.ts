@@ -47,6 +47,8 @@ const otpSchema = z.object({
   ...addressSchema,
   purpose: z.string().min(1),
   templateVersionId: z.number().int().positive().optional(),
+  // Code time-to-live in seconds, 30–900 (default 600 = 10 minutes), like WhatsApp authentication templates.
+  ttlSeconds: z.number().int().min(30, "ttlSeconds for codes must be 30–900").max(900, "ttlSeconds for codes must be 30–900").optional(),
 });
 
 const verifySchema = z.object({ code: z.string().trim().min(4).max(10) });
@@ -163,6 +165,7 @@ export function registerBusinessMessagingApiRoutes(app: Express): void {
         customerId,
         purpose: parsed.data.purpose,
         templateVersionId: parsed.data.templateVersionId,
+        ttlSeconds: parsed.data.ttlSeconds,
       });
       return res.status(201).json({
         success: true,
@@ -197,6 +200,8 @@ export function registerBusinessMessagingApiRoutes(app: Express): void {
     templateVersionId: z.number().int().positive().optional(),
     variables: z.record(z.unknown()).optional(),
     text: z.string().trim().min(1).max(4096).optional(),
+    // Time-to-live for a template (seconds): updates 30–43200, offers 43200–2592000. Not delivered by then = dropped and refunded.
+    ttlSeconds: z.number().int().positive().optional(),
     // Interactive reply (inside 24 h): up to 3 buttons under the text.
     buttons: messageButtonsSchema.optional(),
     // A list menu (up to 10 options), or a "Send location" request, under the text.
@@ -215,6 +220,7 @@ export function registerBusinessMessagingApiRoutes(app: Express): void {
       if (parsed.data.templateVersionId) {
         const sent = await sendTemplateToCustomer({
           businessId: organizationId, customerId, templateVersionId: parsed.data.templateVersionId, variables: parsed.data.variables,
+          ttlSeconds: parsed.data.ttlSeconds,
         });
         return res.status(201).json({ success: true, message: { id: sent.messageId, customerId, type: "template", chargedPaise: sent.chargedPaise } });
       }
