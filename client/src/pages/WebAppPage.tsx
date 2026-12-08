@@ -330,7 +330,9 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
   const avatar = isGroup ? detail.data?.group?.avatarUrl : detail.data?.thread?.peer?.avatarUrl;
   const members: Array<{ userId: number; role: string }> = detail.data?.group?.members ?? [];
   const myRole = members.find((m) => m.userId === user?.id)?.role;
-  const readOnly = isGroup && detail.data?.group?.onlyAdminsSend === true && myRole !== "admin";
+  // A business's group (WhatsApp business groups): run by the business; read-only while NeuraTalk has it suspended.
+  const business: { name: string; verified: boolean; suspended: boolean } | null = isGroup ? detail.data?.group?.business ?? null : null;
+  const readOnly = isGroup && ((detail.data?.group?.onlyAdminsSend === true && myRole !== "admin") || business?.suspended === true);
 
   const messages: Msg[] = useMemo(() => {
     if (!detail.data) return [];
@@ -392,7 +394,9 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
   };
 
   const status = isGroup
-    ? plural(members.length, "member")
+    ? business
+      ? `${business.name}${business.verified ? " ✓" : ""} · ${plural(members.filter((m) => m.role !== "business").length, "member")}${business.suspended ? " · suspended" : ""}`
+      : plural(members.length, "member")
     : presence.data?.isTyping ? "typing…" : presence.data?.isRecentlyActive ? "online" : presence.data?.lastActiveAt ? lastSeen(presence.data.lastActiveAt) : "";
 
   return (

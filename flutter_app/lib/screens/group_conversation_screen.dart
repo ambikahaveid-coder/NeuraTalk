@@ -525,6 +525,11 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
     final myLanguage = me?['preferredLanguage']?.toString() ?? 'en';
     final groupName = provider.activeGroup?['name']?.toString() ?? 'Group';
     final members = (provider.activeGroup?['members'] as List?) ?? const [];
+    // A business's group (WhatsApp business groups): the business's name and tick; no calls;
+    // read-only while NeuraTalk has it suspended.
+    final business = provider.activeGroup?['business'] as Map?;
+    final suspended = business?['suspended'] == true;
+    final people = business == null ? members.length : members.where((m) => (m as Map)['role'] != 'business').length;
     void openInfo() => Navigator.push(context, MaterialPageRoute(builder: (_) => GroupInfoScreen(groupId: widget.groupId)));
 
     return PopScope(
@@ -545,13 +550,21 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(groupName, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
-                Text('${members.length} member${members.length == 1 ? '' : 's'} · tap for info',
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                if (business != null)
+                  Row(children: [
+                    Flexible(child: Text('${business['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5))),
+                    if (business['verified'] == true) ...[const SizedBox(width: 3), Icon(Icons.verified, size: 14, color: AppColors.cyan)],
+                    Text(' · $people member${people == 1 ? '' : 's'}', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                  ])
+                else
+                  Text('${members.length} member${members.length == 1 ? '' : 's'} · tap for info',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
               ]),
             ),
           ]),
         ),
         actions: [
+          if (business == null) ...[
           IconButton(
             tooltip: 'Group voice call',
             onPressed: _calling ? null : () => _startGroupCall(video: false),
@@ -564,6 +577,7 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
             onPressed: _calling ? null : () => _startGroupCall(video: true),
             icon: Icon(Icons.videocam_outlined, color: AppColors.cyan),
           ),
+          ],
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert, color: AppColors.textSecondary),
             color: AppColors.surface,
@@ -673,7 +687,17 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
               ]),
             ),
           _mentionSuggestions(),
-          if (provider.activeGroup?['onlyAdminsSend'] == true && !_selfIsAdmin)
+          if (suspended)
+            SafeArea(
+              top: false,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                color: AppColors.background,
+                child: Text('This group is suspended. Nobody can send messages.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.red)),
+              ),
+            )
+          else if (provider.activeGroup?['onlyAdminsSend'] == true && !_selfIsAdmin)
             SafeArea(
               top: false,
               child: Container(

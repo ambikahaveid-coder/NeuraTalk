@@ -75,7 +75,11 @@ describe("P0-4: consent gate is wired BEFORE any provider call at all three chat
 
     const textRouteIdx = source.indexOf('router.post("/api/group-chats/:groupId/messages"');
     const voiceRouteIdx = source.indexOf('router.post("/api/group-chats/:groupId/voice-messages"');
-    const textRouteBody = source.slice(textRouteIdx, voiceRouteIdx);
+    // The text route sends through the shared sendGroupMessage (also used by the business-group API).
+    expect(source.slice(textRouteIdx, voiceRouteIdx)).toContain("sendGroupMessage(");
+    const sendFnIdx = source.indexOf("export async function sendGroupMessage(");
+    expect(sendFnIdx).toBeGreaterThan(-1);
+    const textRouteBody = source.slice(sendFnIdx, textRouteIdx);
 
     expect(textRouteBody).toContain("groupTranslationConsentDenied");
     const gateIdx = textRouteBody.indexOf("groupTranslationConsentDenied = isTranslationConsentDenied(");

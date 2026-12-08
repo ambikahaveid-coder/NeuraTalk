@@ -34,13 +34,14 @@ import { formatDuration, languageName, CallLogsSection, LanguagesSection, Featur
 import { PhoneLinesSection } from "./admin/PhoneLinesSection";
 import { BusinessAutomationSection } from "./admin/BusinessAutomationSection";
 import { AdsReviewSection } from "./admin/AdsReviewSection";
+import { BusinessGroupsAdminSection } from "./admin/BusinessGroupsAdminSection";
 import { AssistantAdminSection } from "./admin/AssistantAdminSection";
 import { MessageCreditsAdminSection } from "./admin/MessageCreditsAdminSection";
 import { PartnersAdminSection } from "./admin/PartnersAdminSection";
 import { LogoWithIcon } from "@/components/Logo";
 import { QUALITY_LABEL, NOTICE_LABEL, rupees, type AccountHealth, type PolicyNotice } from "@/lib/account-health";
 
-type Section = "overview" | "companies" | "users" | "billing" | "analytics" | "calls" | "languages" | "integrations" | "feature-flags" | "legal" | "support" | "health" | "sla" | "abuse" | "voices" | "payments" | "audit" | "settings" | "compliance" | "platform-settings" | "webhooks" | "tenants" | "diagnostics" | "communication-api" | "locations" | "phone-lines" | "bots-api" | "business-ads" | "ai-assistant" | "message-credits" | "partners";
+type Section = "overview" | "companies" | "users" | "billing" | "analytics" | "calls" | "languages" | "integrations" | "feature-flags" | "legal" | "support" | "health" | "sla" | "abuse" | "voices" | "payments" | "audit" | "settings" | "compliance" | "platform-settings" | "webhooks" | "tenants" | "diagnostics" | "communication-api" | "locations" | "phone-lines" | "bots-api" | "business-ads" | "business-groups" | "ai-assistant" | "message-credits" | "partners";
 
 const menuItems: { id: Section; label: string; icon: React.ReactNode; group?: string }[] = [
   { id: "overview", label: "Overview", icon: <LayoutDashboard className="w-4 h-4" />, group: "Dashboard" },
@@ -50,6 +51,7 @@ const menuItems: { id: Section; label: string; icon: React.ReactNode; group?: st
   { id: "calls", label: "Call Logs", icon: <PhoneCall className="w-4 h-4" />, group: "Management" },
   { id: "bots-api", label: "Bots & API", icon: <Key className="w-4 h-4" />, group: "Management" },
   { id: "business-ads", label: "Business Ads", icon: <Key className="w-4 h-4" />, group: "Management" },
+  { id: "business-groups", label: "Business Groups", icon: <Users className="w-4 h-4" />, group: "Management" },
   { id: "ai-assistant", label: "AI Assistant", icon: <Key className="w-4 h-4" />, group: "Revenue" },
   { id: "billing", label: "Billing & Plans", icon: <CreditCard className="w-4 h-4" />, group: "Revenue" },
   { id: "partners", label: "Partners", icon: <Building2 className="w-4 h-4" />, group: "Revenue" },
@@ -169,7 +171,7 @@ export default function SuperAdminDashboard() {
               <div className="min-w-0">
               <h1 className="text-2xl font-bold" data-testid="text-admin-section-title">{activeItem?.label ?? "Overview"}</h1>
               <p className="text-sm text-muted-foreground">
-                {{ overview: "Platform overview and quick actions", companies: "Manage B2B company accounts", tenants: "Per-tenant database isolation, security policy & health", users: "Manage platform users & role assignments", billing: "Revenue plans, subscriptions & invoices", payments: "Payment gateway configuration", analytics: "Platform metrics, charts & reports", calls: "View all call logs & quality metrics", languages: "Manage supported translation languages", integrations: "Enterprise API keys & third-party configs", webhooks: "Per-company webhook endpoints", "communication-api": "Communication API sessions & pricing", "phone-lines": "Exotel line, incoming calls and business numbers", "bots-api": "Company auto-reply bots and API sending: usage and pause", "business-ads": "Review click-to-chat ads before customers see them", "ai-assistant": "AI assistant plans, subscriptions and payments","message-credits": "Confirm business payments for credit and plans, packs and special rates", partners: "Resellers selling NeuraTalk Business under their own brand", locations: "Countries, states, cities & pincodes", "feature-flags": "Toggle platform features & rollout control", "platform-settings": "Generic platform key/value configuration", legal: "Legal documents, privacy policy & terms", support: "Support contacts & help resources", health: "Real-time system health & service status", sla: "Availability, latency & throughput SLAs", diagnostics: "Active translator bots & live pipeline test", compliance: "Backup jobs & data residency policies", abuse: "Review and act on user-submitted reports", voices: "Voices people recorded for translated calls", audit: "System activity and audit trail", settings: "Platform-wide configuration" }[activeSection]}
+                {{ overview: "Platform overview and quick actions", companies: "Manage B2B company accounts", tenants: "Per-tenant database isolation, security policy & health", users: "Manage platform users & role assignments", billing: "Revenue plans, subscriptions & invoices", payments: "Payment gateway configuration", analytics: "Platform metrics, charts & reports", calls: "View all call logs & quality metrics", languages: "Manage supported translation languages", integrations: "Enterprise API keys & third-party configs", webhooks: "Per-company webhook endpoints", "communication-api": "Communication API sessions & pricing", "phone-lines": "Exotel line, incoming calls and business numbers", "bots-api": "Company auto-reply bots and API sending: usage and pause", "business-ads": "Review click-to-chat ads before customers see them", "business-groups": "Groups businesses run with customers: suspend or clear", "ai-assistant": "AI assistant plans, subscriptions and payments","message-credits": "Confirm business payments for credit and plans, packs and special rates", partners: "Resellers selling NeuraTalk Business under their own brand", locations: "Countries, states, cities & pincodes", "feature-flags": "Toggle platform features & rollout control", "platform-settings": "Generic platform key/value configuration", legal: "Legal documents, privacy policy & terms", support: "Support contacts & help resources", health: "Real-time system health & service status", sla: "Availability, latency & throughput SLAs", diagnostics: "Active translator bots & live pipeline test", compliance: "Backup jobs & data residency policies", abuse: "Review and act on user-submitted reports", voices: "Voices people recorded for translated calls", audit: "System activity and audit trail", settings: "Platform-wide configuration" }[activeSection]}
               </p>
               </div>
             </div>
@@ -230,6 +232,7 @@ export default function SuperAdminDashboard() {
           {activeSection === "phone-lines" && <PhoneLinesSection />}
           {activeSection === "bots-api" && <BusinessAutomationSection />}
           {activeSection === "business-ads" && <AdsReviewSection />}
+          {activeSection === "business-groups" && <BusinessGroupsAdminSection />}
           {activeSection === "ai-assistant" && <AssistantAdminSection />}
           {activeSection === "message-credits" && <MessageCreditsAdminSection />}
           {activeSection === "partners" && <PartnersAdminSection />}

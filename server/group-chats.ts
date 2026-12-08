@@ -236,9 +236,10 @@ router.get("/api/group-chats/my-groups", requireAuth, async (req: Request, res: 
   try {
     const userId = req.user!.id;
     
+    // A business account's own groups are run from Business tools, not the personal group list.
     const memberships = await db.select({
       groupChatId: groupChatMembers.groupChatId,
-    }).from(groupChatMembers).where(eq(groupChatMembers.userId, userId));
+    }).from(groupChatMembers).where(and(eq(groupChatMembers.userId, userId), sql`coalesce(${groupChatMembers.role}, 'member') <> 'business'`));
     
     if (memberships.length === 0) {
       return res.json([]);
@@ -269,8 +270,12 @@ router.get("/api/group-chats/my-groups", requireAuth, async (req: Request, res: 
         .orderBy(desc(groupChatMessages.createdAt)).limit(1);
       const lang = req.user!.preferredLanguage || "en";
       const lastText = last ? ((last.translations as Record<string, string> | null)?.[lang] ?? last.content ?? "") : null;
+      const { businessGroupOf } = await import("./modules/messaging/business-groups");
+      const biz = await businessGroupOf(group.id);
       return {
         ...group, members,
+        // A business group: the business's name, logo and tick (like WhatsApp business groups).
+        business: biz ? { id: biz.businessId, name: biz.name, logoUrl: biz.logoUrl, verified: biz.verified, suspended: biz.suspended } : null,
         lastMessage: last ? { preview: groupMessagePreview(last.messageType || "text", lastText ?? "", undefined).slice(0, 120), createdAt: last.createdAt, isMine: last.senderId === userId } : null,
       };
     }));
@@ -319,12 +324,22 @@ router.get("/api/group-chats/:groupId", requireAuth, async (req: Request, res: R
         }).from(users).where(inArray(users.id, memberUserIds))
       : [];
     
-    const membersWithInfo = members.map(m => ({
-      ...m,
-      user: memberUsers.find(u => u.id === m.userId) || null,
-    }));
+    const { businessGroupOf } = await import("./modules/messaging/business-groups");
+    const bizGroup = await businessGroupOf(groupId);
+    const membersWithInfo = members.map(m => {
+      const user = memberUsers.find(u => u.id === m.userId) || null;
+      // The business takes part as itself: its name and logo, never the owner's personal profile.
+      if (bizGroup && m.userId === bizGroup.actorUserId) {
+        return { ...m, user: user ? { id: user.id, username: bizGroup.name, email: null, avatarUrl: bizGroup.logoUrl } : null, isBusiness: true };
+      }
+      // Strangers meet in business groups: members see each other's names, not emails.
+      return { ...m, user: bizGroup && user ? { ...user, email: null } : user };
+    });
     
-    res.json({ ...group[0], members: membersWithInfo });
+    res.json({
+      ...group[0], members: membersWithInfo,
+      business: bizGroup ? { id: bizGroup.businessId, name: bizGroup.name, logoUrl: bizGroup.logoUrl, verified: bizGroup.verified, suspended: bizGroup.suspended } : null,
+    });
   } catch (error) {
     console.error("Error fetching group chat:", error);
     res.status(500).json({ error: "Failed to fetch group chat" });
@@ -348,6 +363,10 @@ router.post("/api/group-chats/:groupId/members", requireAuth, async (req: Reques
     
     if (!userId) {
       return res.status(400).json({ error: "User ID required" });
+    }
+    const { businessGroupOf: bizOf } = await import("./modules/messaging/business-groups");
+    if (await bizOf(groupId)) {
+      return res.status(400).json({ error: "People join business groups only through the invite link." });
     }
     
     const existing = await db.select().from(groupChatMembers)
@@ -432,11 +451,17 @@ router.delete("/api/group-chats/:groupId/members/:userId", requireAuth, async (r
       }
     }
     
-    await db.delete(groupChatMembers)
+    const { businessGroupOf: bizOf, onParticipantLeft } = await import("./modules/messaging/business-groups");
+    const bizGroup = await bizOf(groupId);
+    if (bizGroup && userId === bizGroup.actorUserId) {
+      return res.status(400).json({ error: "The business can't leave its own group. Delete the group from Business tools instead." });
+    }
+    const gone = await db.delete(groupChatMembers)
       .where(and(
         eq(groupChatMembers.groupChatId, groupId),
         eq(groupChatMembers.userId, userId)
-      ));
+      )).returning({ id: groupChatMembers.id });
+    if (bizGroup && gone.length && userId === requesterId) await onParticipantLeft(bizGroup, userId);
     // Removed by an admin: the invite link can't bring them back.
     if (userId !== requesterId) {
       const { recordGroupRemoval } = await import("./group-invites");
@@ -450,45 +475,55 @@ router.delete("/api/group-chats/:groupId/members/:userId", requireAuth, async (r
   }
 });
 
-router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimiter, async (req: Request, res: Response) => {
-  try {
-    const senderId = req.user!.id;
-    const groupId = parseInt(req.params.groupId);
-    const { messageType, originalLanguage, replyToId, attachmentUrl, attachmentTitle, attachmentSize, attachmentMime } = req.body;
+/** The result of sending a group message: an HTTP status and the JSON body. */
+const groupSendResult = (status: number, body: unknown) => ({ status, body });
+
+/**
+ * Sends a message to a group as `sender` (a member). Used by the group chat route
+ * and by business groups (the business account posts; the team member is recorded).
+ */
+export async function sendGroupMessage(
+  sender: { id: number; preferredLanguage?: string | null },
+  groupId: number,
+  body: any,
+  opts: { sentByAgent?: { id: number; name: string | null }; attachmentOwnerId?: number } = {},
+): Promise<{ status: number; body: unknown }> {
+    const senderId = sender.id;
+    const { messageType, originalLanguage, replyToId, attachmentUrl, attachmentTitle, attachmentSize, attachmentMime } = body;
     const isAttachment = GROUP_ATTACHMENT_TYPES.has(messageType) && typeof attachmentUrl === "string";
     const extraMeta: Record<string, unknown> = {};
     let extraContent: string | null = null;
     if (messageType === "poll") {
-      const poll = pollInputSchema.safeParse(req.body?.poll);
-      if (!poll.success) return res.status(400).json({ error: poll.error.issues[0]?.message || "Add a question and at least two options." });
+      const poll = pollInputSchema.safeParse(body?.poll);
+      if (!poll.success) return groupSendResult(400, { error: poll.error.issues[0]?.message || "Add a question and at least two options." });
       Object.assign(extraMeta, pollMetadata(poll.data));
       extraContent = poll.data.question;
     } else if (messageType === "contact") {
-      const contact = contactInputSchema.safeParse(req.body?.contact);
-      if (!contact.success) return res.status(400).json({ error: "Pick a contact to share." });
+      const contact = contactInputSchema.safeParse(body?.contact);
+      if (!contact.success) return groupSendResult(400, { error: "Pick a contact to share." });
       Object.assign(extraMeta, await contactMetadata(contact.data));
       extraContent = contact.data.name;
     }
-    const viewOnce = req.body?.viewOnce === true;
+    const viewOnce = body?.viewOnce === true;
     if (viewOnce) {
       const mime = typeof attachmentMime === "string" ? attachmentMime : (messageType === "attachment" ? "image/" : "");
       if (!isAttachment || messageType === "voice_note" || messageType === "sticker" || !/^(image|video)\//.test(mime)) {
-        return res.status(400).json({ error: "Only photos and videos can be sent as view once." });
+        return groupSendResult(400, { error: "Only photos and videos can be sent as view once." });
       }
       extraMeta.viewOnce = true;
     }
     // A shared location is just coordinates ("geo:lat,lng"), never a stored file.
     const isLocation = messageType === "location" && typeof attachmentUrl === "string"
       && /^geo:-?\d{1,2}(\.\d{1,10})?,-?\d{1,3}(\.\d{1,10})?$/.test(attachmentUrl);
-    const content: string = extraContent ?? (typeof req.body.content === "string" && req.body.content.trim()
-      ? req.body.content
+    const content: string = extraContent ?? (typeof body.content === "string" && body.content.trim()
+      ? body.content
       : (isAttachment || isLocation ? (typeof attachmentTitle === "string" && attachmentTitle.trim() ? attachmentTitle : "Location") : ""));
     
     if (!content) {
-      return res.status(400).json({ error: "Content required" });
+      return groupSendResult(400, { error: "Content required" });
     }
     if (messageType && messageType !== "text" && messageType !== "poll" && messageType !== "contact" && !isAttachment && !isLocation) {
-      return res.status(400).json({ error: "Unsupported message type" });
+      return groupSendResult(400, { error: "Unsupported message type" });
     }
     
     const senderMember = await db.select().from(groupChatMembers)
@@ -498,22 +533,31 @@ router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimi
       ));
     
     if (senderMember.length === 0) {
-      return res.status(403).json({ error: "Not a member of this group" });
+      return groupSendResult(403, { error: "Not a member of this group" });
     }
 
     if (await isSenderBlockedInGroup(groupId, senderId)) {
-      return res.status(403).json({ error: "You can't message this group.", code: "BLOCKED" });
+      return groupSendResult(403, { error: "You can't message this group.", code: "BLOCKED" });
     }
     if (!(await mayPostInGroup(groupId, senderId))) {
-      return res.status(403).json({ error: "Only admins can send messages in this group.", code: "ADMINS_ONLY" });
+      return groupSendResult(403, { error: "Only admins can send messages in this group.", code: "ADMINS_ONLY" });
+    }
+    // A business group (WhatsApp Groups API): suspended groups are read-only; no view once;
+    // the business itself sends only text, photos, videos, documents and voice.
+    const { businessGroupOf } = await import("./modules/messaging/business-groups");
+    const bizGroup = await businessGroupOf(groupId);
+    if (bizGroup?.suspended) return groupSendResult(403, { error: "This group is suspended.", code: "GROUP_SUSPENDED" });
+    if (bizGroup && viewOnce) return groupSendResult(400, { error: "View once isn't available in business groups." });
+    if (bizGroup && senderId === bizGroup.actorUserId && messageType && !["text", "attachment", "voice_note"].includes(messageType)) {
+      return groupSendResult(400, { error: "A business can send text, photos, videos, documents and voice messages to a group." });
     }
 
     if (isAttachment) {
-      const problem = await finalizeGroupAttachment(senderId, groupId, attachmentUrl, !viewOnce);
-      if (problem) return res.status(problem.startsWith("This attachment") ? 403 : 400).json({ error: problem });
+      const problem = await finalizeGroupAttachment(opts.attachmentOwnerId ?? senderId, groupId, attachmentUrl, !viewOnce);
+      if (problem) return groupSendResult(problem.startsWith("This attachment") ? 403 : 400, { error: problem });
     }
 
-    const detectedLang = originalLanguage || await detectLanguage(content, req.user!.preferredLanguage || senderMember[0]?.preferredLanguage || undefined);
+    const detectedLang = originalLanguage || await detectLanguage(content, sender.preferredLanguage || senderMember[0]?.preferredLanguage || undefined);
     
     const members = await groupMemberLanguages(groupId);
     
@@ -542,8 +586,8 @@ router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimi
     
     // @mentions: only real members of this group (never the sender).
     const memberIds = new Set(members.map((m) => m.userId));
-    const mentions: number[] = Array.isArray(req.body.mentions)
-      ? Array.from(new Set((req.body.mentions as unknown[]).map(Number)))
+    const mentions: number[] = Array.isArray(body.mentions)
+      ? Array.from(new Set((body.mentions as unknown[]).map(Number)))
           .filter((id) => Number.isSafeInteger(id) && id !== senderId && memberIds.has(id))
           .slice(0, 50)
       : [];
@@ -569,6 +613,8 @@ router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimi
           : {}),
         ...(mentions.length > 0 ? { mentions } : {}),
         ...extraMeta,
+        // Which team member wrote it (shown to the business only).
+        ...(opts.sentByAgent ? { sentByAgent: opts.sentByAgent } : {}),
       },
     }).returning();
     
@@ -577,7 +623,8 @@ router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimi
       .where(eq(groupChats.id, groupId));
 
     // Background/terminated-app push to every other member -- best-effort.
-    const [senderRow] = await db.select({ username: sql<string>`coalesce(nullif(trim(${users.displayName}), ''), ${users.username})` }).from(users).where(eq(users.id, senderId));
+    const [senderRowRaw] = await db.select({ username: sql<string>`coalesce(nullif(trim(${users.displayName}), ''), ${users.username})` }).from(users).where(eq(users.id, senderId));
+    const senderRow = bizGroup && senderId === bizGroup.actorUserId ? { username: bizGroup.name } : senderRowRaw;
     const recipients = members.map((m) => m.userId).filter((id) => id !== senderId);
     const [groupRow] = mentions.length > 0
       ? await db.select({ name: groupChats.name }).from(groupChats).where(eq(groupChats.id, groupId))
@@ -594,13 +641,31 @@ router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimi
     }
 
     const saved = message[0];
+    // A customer's message in a business group reaches the business's webhook
+    // like any incoming message, with the group id (WhatsApp: messages webhook + group_id).
+    if (bizGroup && senderId !== bizGroup.actorUserId) {
+      void import("./modules/webhooks/service").then(({ emitBusinessEvent }) => emitBusinessEvent(bizGroup.businessId, "message.received", {
+        groupId, messageId: saved.id, type: saved.messageType,
+        from: { userId: senderId, name: senderRowRaw?.username ?? null },
+        content: saved.originalContent, language: saved.originalLanguage,
+        ...(isAttachment ? { attachment: { url: attachmentUrl, mime: attachmentMime ?? null, title: attachmentTitle ?? null } } : {}),
+      })).catch(() => undefined);
+    }
     const extras = extrasForViewer(saved.metadata, senderId, senderId);
     const meta = extras.metadata;
-    res.status(201).json({
+    return groupSendResult(201, {
       ...saved, ...meta, metadata: meta, mentions, reactions: {}, editedAt: null, displayContent: saved.originalContent,
       viewOnce: extras.viewOnce, viewOnceOpened: false, poll: extras.poll, contact: extras.contact,
       ...(extras.viewOnce ? { attachmentUrl: null } : {}),
     });
+}
+
+router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimiter, async (req: Request, res: Response) => {
+  try {
+    const groupId = parseInt(req.params.groupId);
+    if (!Number.isSafeInteger(groupId) || groupId <= 0) return res.status(400).json({ error: "Invalid group" });
+    const out = await sendGroupMessage({ id: req.user!.id, preferredLanguage: req.user!.preferredLanguage }, groupId, req.body ?? {});
+    res.status(out.status).json(out.body);
   } catch (error) {
     console.error("Error sending message:", error);
     res.status(500).json({ error: "Failed to send message" });
@@ -858,12 +923,15 @@ async function processVoiceMessage(messageId: number) {
   }
 }
 
-router.get("/api/group-chats/:groupId/messages", requireAuth, async (req: Request, res: Response) => {
-  try {
-    const userId = req.user!.id;
-    const groupId = parseInt(req.params.groupId);
-    const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 50, 1), 1000);
-    const offset = parseInt(req.query.offset as string) || 0;
+/** A group's messages as `viewer` (a member) sees them, oldest first; null when not a member. */
+export async function listGroupMessages(
+  viewer: { id: number; preferredLanguage?: string | null },
+  groupId: number,
+  limit: number,
+  offset: number,
+  opts: { markRead?: boolean; forBusiness?: boolean } = {},
+) {
+    const userId = viewer.id;
     
     const memberInfo = await db.select().from(groupChatMembers)
       .where(and(
@@ -871,11 +939,11 @@ router.get("/api/group-chats/:groupId/messages", requireAuth, async (req: Reques
         eq(groupChatMembers.userId, userId)
       ));
     
-    if (memberInfo.length === 0) {
-      return res.status(403).json({ error: "Not a member of this group" });
-    }
+    if (memberInfo.length === 0) return null;
+    const { businessGroupOf, presentSender } = await import("./modules/messaging/business-groups");
+    const bizGroup = await businessGroupOf(groupId);
     
-    const userLanguage = req.user!.preferredLanguage || memberInfo[0].preferredLanguage || "en";
+    const userLanguage = viewer.preferredLanguage || memberInfo[0].preferredLanguage || "en";
     
     const messages = await db.select().from(groupChatMessages)
       .where(and(
@@ -911,7 +979,8 @@ router.get("/api/group-chats/:groupId/messages", requireAuth, async (req: Reques
       const meta = extras.metadata;
       return {
         ...msg,
-        metadata: meta,
+        // Customers don't see which team member wrote a business message.
+        metadata: opts.forBusiness ? meta : Object.fromEntries(Object.entries(meta).filter(([key]) => key !== "sentByAgent")),
         viewOnce: extras.viewOnce,
         viewOnceOpened: extras.viewOnceOpened,
         poll: extras.poll,
@@ -926,17 +995,29 @@ router.get("/api/group-chats/:groupId/messages", requireAuth, async (req: Reques
         attachmentMime: typeof meta.attachmentMime === "string" ? meta.attachmentMime : null,
         displayContent,
         hasVoiceTranslation,
-        sender: senders.find(s => s.id === msg.senderId) || null,
+        sender: presentSender(bizGroup, senders.find(s => s.id === msg.senderId) || null),
+        // Which team member sent a business message: for the business's own view only.
+        sentByAgent: opts.forBusiness ? (meta as { sentByAgent?: unknown }).sentByAgent ?? null : undefined,
       };
     });
     
-    if (memberInfo.length > 0) {
+    if (memberInfo.length > 0 && opts.markRead !== false) {
       await db.update(groupChatMembers)
         .set({ lastReadAt: new Date() })
         .where(eq(groupChatMembers.id, memberInfo[0].id));
     }
     
-    res.json(messagesForUser.reverse());
+    return messagesForUser.reverse();
+}
+
+router.get("/api/group-chats/:groupId/messages", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const groupId = parseInt(req.params.groupId);
+    const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 50, 1), 1000);
+    const offset = parseInt(req.query.offset as string) || 0;
+    const list = await listGroupMessages({ id: req.user!.id, preferredLanguage: req.user!.preferredLanguage }, groupId, limit, offset);
+    if (!list) return res.status(403).json({ error: "Not a member of this group" });
+    res.json(list);
   } catch (error) {
     console.error("Error fetching messages:", error);
     res.status(500).json({ error: "Failed to fetch messages" });

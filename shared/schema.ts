@@ -3453,6 +3453,12 @@ export const WEBHOOK_EVENT_TYPES = [
   "message.played",
   // WhatsApp call_permission_reply: allowed (7 days / always), not allowed, or removed after 4 missed calls.
   "call_permission.reply",
+  // WhatsApp Groups API webhooks: created/deleted (with the invite link), joined/left/removed/join requests,
+  // subject/description/photo changed, suspended by NeuraTalk / cleared.
+  "group.lifecycle_update",
+  "group.participants_update",
+  "group.settings_update",
+  "group.status_update",
 ] as const;
 
 export const webhookEndpoints = pgTable("webhook_endpoints", {

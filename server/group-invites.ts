@@ -165,11 +165,20 @@ router.get("/api/group-invites/:code", requireAuth, async (req, res) => {
   if (!g) return res.status(404).json({ error: "This invite link isn't valid any more. Ask the group admin for a new one." });
   const [creator] = await db.select({ name: sql<string>`coalesce(nullif(trim(${users.displayName}), ''), ${users.username})` })
     .from(users).where(eq(users.id, g.createdById!));
+  const bg = await import("./modules/messaging/business-groups");
+  const biz = await bg.businessGroupOf(g.id);
   res.json({
     success: true,
     group: {
-      id: g.id, name: g.name, description: g.description, members: await memberCount(g.id),
-      createdBy: creator?.name ?? null, alreadyMember: !!(await myRole(g.id, req.user!.id)),
+      id: g.id, name: g.name, description: g.description,
+      members: biz ? await bg.participantCount(g.id) : await memberCount(g.id),
+      createdBy: biz ? biz.name : creator?.name ?? null, alreadyMember: !!(await myRole(g.id, req.user!.id)),
+      // A business's group: who runs it, whether the business approves joins, and my pending request.
+      ...(biz ? {
+        business: { id: biz.businessId, name: biz.name, logoUrl: biz.logoUrl, verified: biz.verified },
+        maxMembers: bg.MAX_BUSINESS_GROUP_PARTICIPANTS, approvalRequired: biz.joinApprovalMode === "approval_required",
+        requestPending: await bg.pendingJoinRequest(g.id, req.user!.id), suspended: biz.suspended,
+      } : {}),
     },
   });
 });
@@ -181,14 +190,29 @@ router.post("/api/group-invites/:code/join", requireAuth, async (req, res) => {
   const userId = req.user!.id;
   if (await myRole(g.id, userId)) return res.json({ success: true, groupId: g.id, alreadyMember: true });
   const removed = await db.execute(sql`SELECT 1 FROM group_removed_members WHERE group_id = ${g.id} AND user_id = ${userId}`);
-  if (removed.rows.length) return res.status(403).json({ error: "An admin removed you from this group. Ask an admin to add you back." });
+  if (removed.rows.length) {
+    const { businessGroupOf } = await import("./modules/messaging/business-groups");
+    const owner = await businessGroupOf(g.id);
+    return res.status(403).json({ error: owner ? `${owner.name} removed you from this group.` : "An admin removed you from this group. Ask an admin to add you back." });
+  }
   if (await isSenderBlockedInGroup(g.id, userId)) return res.status(403).json({ error: "You can't join this group." });
+  // A business group: up to 8 people, and the business may approve each request first.
+  const bg = await import("./modules/messaging/business-groups");
+  const biz = await bg.businessGroupOf(g.id);
+  if (biz) {
+    const gate = await bg.businessGroupJoinGate(biz, userId);
+    if (gate.action === "refuse") return res.status(gate.status).json({ error: gate.error });
+    if (gate.action === "pending") {
+      return res.status(202).json({ success: true, pending: true, groupId: g.id, name: g.name, message: `Request sent. ${biz.name} will let you in.` });
+    }
+  }
   if ((await memberCount(g.id)) >= MAX_GROUP_MEMBERS) return res.status(400).json({ error: `This group is full (${MAX_GROUP_MEMBERS} members).` });
   const [u] = await db.select({ l: users.preferredLanguage }).from(users).where(eq(users.id, userId));
   const inserted = await db.insert(groupChatMembers).values({ groupChatId: g.id, userId, preferredLanguage: u?.l || "en", role: "member" })
     .onConflictDoNothing().returning({ id: groupChatMembers.id });
   if (inserted.length) {
     await db.execute(sql`UPDATE group_invite_links SET join_count = join_count + 1 WHERE group_id = ${g.id}`);
+    if (biz) await bg.onParticipantJoined(biz, userId);
     // A group inside a community: joining it makes you part of the community too.
     if (g.communityId) {
       await db.execute(sql`INSERT INTO community_members (community_id, user_id) VALUES (${g.communityId}, ${userId}) ON CONFLICT DO NOTHING`);
@@ -197,6 +221,17 @@ router.post("/api/group-invites/:code/join", requireAuth, async (req, res) => {
     }
   }
   res.status(201).json({ success: true, groupId: g.id, name: g.name });
+});
+
+/** Cancel my request to join a business group. */
+router.delete("/api/group-invites/:code/join", requireAuth, async (req, res) => {
+  const code = codeFromInput(req.params.code);
+  const g = code ? await groupForCode(code) : null;
+  if (!g) return res.status(404).json({ error: "This invite link isn't valid any more." });
+  const bg = await import("./modules/messaging/business-groups");
+  const biz = await bg.businessGroupOf(g.id);
+  if (!biz || !(await bg.revokeJoinRequest(biz, req.user!.id))) return res.status(404).json({ error: "No request to cancel." });
+  res.json({ success: true });
 });
 
 export default router;

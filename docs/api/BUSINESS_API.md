@@ -221,6 +221,17 @@ Like the WhatsApp Calling API, a business can call a customer only after the cus
 - Field types: `text`, `long_text`, `number`, `date`, `phone`, `email`, `choice` (one, up to 12 options), `dropdown` (one, up to 200), `checkboxes` (several, up to 20), `opt_in` (a tick box, text up to 300, optional `https://` terms `link`), `photo` and `document` (the customer uploads; your team can open the file).
 - Answers arrive as `message.received` with `formResponse` and in `GET /forms/:id/responses` (CSV in the dashboard). Checkboxes come as `value` (joined) and `values` (list). Each form message can be answered once.
 
+## Groups (like the WhatsApp Groups API)
+
+Only **verified businesses** (blue tick) can make groups (`403 NOT_VERIFIED` otherwise).
+
+- **Create**: `POST /api/v1/me/groups` `{ subject (≤128), description? (≤2048), joinApprovalMode?: "auto_approve" | "approval_required" }`. The answer has the group and its `inviteLink.url`. Up to 10,000 groups per business.
+- **People join only with the invite link**, up to 8 besides the business. You can't add anyone yourself. With `approval_required`, people ask to join; see `GET /groups/:id/join-requests`, let them in with `POST /groups/:id/join-requests` `{ requestIds }` or decline with `DELETE` and the same body.
+- **Manage**: `GET /groups`, `GET /groups/:id` (participants with name and phone, requests, link), `PATCH /groups/:id` `{ subject?, description?, joinApprovalMode?, iconUrl? }` (photo: JPEG/PNG up to 5 MB, uploaded first), `GET` / `POST /groups/:id/invite-link` (POST makes a new link; the old one stops working), `DELETE /groups/:id/participants` `{ userIds }` (up to 8 at a time; removed people can't rejoin with the link), `DELETE /groups/:id` (everyone is removed).
+- **Messages**: `GET /groups/:id/messages`, `POST /groups/:id/messages` `{ content }` or an uploaded file (`attachmentUrl`, `attachmentMime`, `attachmentTitle`, `attachmentSize`). Text and media only: no calls, view-once, buttons, lists, templates or catalog messages in groups. Customers' messages arrive as `message.received` with `groupId`.
+- **Webhooks**: `group.lifecycle_update` (`group_create` with `inviteLink`, `group_delete`), `group.participants_update` (`group_participants_add` with `reason` `invite_link` / `join_request_approved`, `group_join_request_created`, `group_join_request_revoked`, `group_participants_remove` with `initiatedBy` `business` / `participant`), `group.settings_update`, `group.status_update` (`group_suspend` with `reason`, `group_suspend_cleared`).
+- **Privacy**: the business sees each participant's name and phone; participants see each other's names, not emails. NeuraTalk can suspend a group after reports: nobody can post or join until it's cleared.
+
 ## SDKs
 
 TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:

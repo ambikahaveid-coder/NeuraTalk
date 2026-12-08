@@ -26,6 +26,7 @@ import 'business_payments_screen.dart';
 import 'business_sms_screen.dart';
 import 'business_ads_screen.dart';
 import 'business_assistant_screen.dart';
+import 'business_groups_screen.dart';
 
 /// Business tools (WhatsApp Business → Tools): profile, catalog, automatic
 /// replies, quick replies, link & QR, statistics and the verified tick.
@@ -69,6 +70,7 @@ class BusinessToolsScreen extends StatelessWidget {
             _tool(Icons.insights_outlined, 'Statistics', 'Messages sent, delivered, read, received', () => open(const BusinessStatsScreen())),
             _tool(Icons.campaign_outlined, 'Broadcasts', 'Send offers and updates to your customers', () => open(const BusinessBroadcastsScreen())),
             _tool(Icons.assignment_outlined, 'Forms', 'Bookings, enquiries and feedback filled in inside the chat', () => open(const BusinessFormsScreen())),
+            _tool(Icons.groups_outlined, 'Groups', 'Chat with up to 8 customers together; they join with a link', () => open(const BusinessGroupsScreen())),
             _tool(Icons.group_add_outlined, 'Import customers', 'From a CSV file or your phone contacts', () => open(const BusinessImportScreen())),
             _tool(Icons.amp_stories_outlined, 'Status', 'Offers and news for 24 hours, in each customer\'s language', () => open(const BusinessStatusScreen())),
             const _Section('More'),

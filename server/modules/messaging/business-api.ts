@@ -52,6 +52,20 @@ export const ROUTES: Rule[] = [
   // Call permission (like WhatsApp's Calling API): needed before your business calls a customer
   R("GET", "/customers/:id/call-permission", "Does the customer allow your calls: none / temporary (7 days, expiresAt) / permanent, and canRequest"),
   R("POST", "/conversations/:id/call-permission", "Ask for call permission in the chat: { text? } (24-hour rule; 1 request per 24 h, 2 per 7 days). Outside 24 h: send an approved template with callPermission"),
+  // Groups (like WhatsApp's Groups API): verified businesses; up to 8 people join by invite link
+  R("GET", "/groups", "Your active groups"),
+  R("POST", "/groups", "Create a group: { subject (≤128), description? (≤2048), joinApprovalMode?: auto_approve | approval_required }; the invite link comes back (and in group.lifecycle_update)"),
+  R("GET", "/groups/:id", "Group info: subject, description, participants, join requests, invite link, suspended"),
+  R("PATCH", "/groups/:id", "Change subject, description, photo (iconUrl) or join approval"),
+  R("DELETE", "/groups/:id", "Delete the group (everyone is removed)"),
+  R("GET", "/groups/:id/invite-link", "The invite link"),
+  R("POST", "/groups/:id/invite-link", "Reset the invite link (old links stop working)"),
+  R("DELETE", "/groups/:id/participants", "Remove people: { userIds: [] } (up to 8; they can't rejoin by link)"),
+  R("GET", "/groups/:id/join-requests", "Pending join requests"),
+  R("POST", "/groups/:id/join-requests", "Approve: { requestIds: [] }"),
+  R("DELETE", "/groups/:id/join-requests", "Reject: { requestIds: [] }"),
+  R("GET", "/groups/:id/messages", "Messages in the group"),
+  R("POST", "/groups/:id/messages", "Send to the group: { content } or an uploaded attachment { attachmentUrl, attachmentMime, attachmentTitle?, content? }"),
   // Block users (like WhatsApp's Block Users API): up to 1,000 per request, only people who wrote in the last 24 hours
   R("GET", "/block-users", "Customers you blocked (?limit=, ?offset=)"),
   R("POST", "/block-users", "Block customers: { customerIds?: [], phones?: [] } (up to 1,000; only people who wrote in the last 24 hours)"),

@@ -227,6 +227,14 @@ class _GroupInviteSheetState extends State<_GroupInviteSheet> {
     try {
       final res = await ApiService.post('/api/group-invites/${widget.code}/join', {});
       if (!mounted) return;
+      // A business that approves members first: the request waits for the business.
+      if (res['pending'] == true) {
+        setState(() {
+          _joining = false;
+          _group = {...?_group, 'requestPending': true};
+        });
+        return;
+      }
       final groupId = res['groupId'] as int;
       Navigator.pop(context);
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => GroupConversationScreen(groupId: groupId)));
@@ -235,9 +243,20 @@ class _GroupInviteSheetState extends State<_GroupInviteSheet> {
     }
   }
 
+  Future<void> _cancelRequest() async {
+    setState(() => _joining = true);
+    try {
+      await ApiService.delete('/api/group-invites/${widget.code}/join');
+      if (mounted) setState(() { _joining = false; _group = {...?_group, 'requestPending': false}; });
+    } catch (e) {
+      if (mounted) setState(() { _joining = false; _error = _err(e, 'Could not cancel.'); });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = _group;
+    final biz = g?['business'] as Map?;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
@@ -256,11 +275,25 @@ class _GroupInviteSheetState extends State<_GroupInviteSheet> {
                     const SizedBox(height: 12),
                     Text(g['name']?.toString() ?? 'Group', textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
+                    if (biz != null)
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.storefront_outlined, size: 16, color: AppColors.textSecondary),
+                        const SizedBox(width: 4),
+                        Flexible(child: Text('Business group · ${biz['name']}', style: TextStyle(color: AppColors.textSecondary))),
+                        if (biz['verified'] == true) ...[const SizedBox(width: 4), Icon(Icons.verified, size: 16, color: AppColors.cyan)],
+                      ]),
                     Text(
-                      'Group · ${g['members']} member${g['members'] == 1 ? '' : 's'}${g['createdBy'] != null ? ' · created by ${g['createdBy']}' : ''}',
+                      biz != null
+                          ? '${g['members']} of ${g['maxMembers'] ?? 8} people'
+                          : 'Group · ${g['members']} member${g['members'] == 1 ? '' : 's'}${g['createdBy'] != null ? ' · created by ${g['createdBy']}' : ''}',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
+                    if (biz != null) ...[
+                      const SizedBox(height: 8),
+                      Text('${biz['name']} sees your name and phone number. Other members see your name.',
+                          textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                    ],
                     if ((g['description']?.toString() ?? '').isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Text(g['description'].toString(), textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
@@ -268,7 +301,15 @@ class _GroupInviteSheetState extends State<_GroupInviteSheet> {
                     const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
-                      child: g['alreadyMember'] == true
+                      child: g['suspended'] == true
+                          ? Text('This group is suspended.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.red))
+                          : g['requestPending'] == true
+                          ? Column(mainAxisSize: MainAxisSize.min, children: [
+                              Text('Request sent. ${biz?['name'] ?? 'The admin'} will let you in.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink)),
+                              const SizedBox(height: 8),
+                              OutlinedButton(onPressed: _joining ? null : _cancelRequest, child: const Text('Cancel request')),
+                            ])
+                          : g['alreadyMember'] == true
                           ? FilledButton(
                               onPressed: () {
                                 Navigator.pop(context);
@@ -278,7 +319,7 @@ class _GroupInviteSheetState extends State<_GroupInviteSheet> {
                             )
                           : FilledButton(
                               onPressed: _joining ? null : _join,
-                              child: Text(_joining ? 'Joining…' : 'Join group'),
+                              child: Text(_joining ? 'Joining…' : g['approvalRequired'] == true ? 'Request to join' : 'Join group'),
                             ),
                     ),
                   ]),

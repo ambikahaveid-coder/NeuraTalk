@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getAuthToken, useAuth } from "@/hooks/use-auth";
 import TemplateAnalyticsCard from "./TemplateAnalyticsCard";
 import FormsSection from "./FormsSection";
+import GroupsSection from "./GroupsSection";
 import { emptyLayout, layoutPayload, layoutProblem, TemplateLayoutFields, type LayoutState } from "./TemplateLayoutFields";
 import { QUALITY_LABEL, NOTICE_LABEL, TEMPLATE_QUALITY_LABEL, limitLabel, rupees, type AccountHealth, type TemplateQualityRow } from "@/lib/account-health";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,7 @@ import { PriceTag } from "@/components/BusinessMessageExtras";
  * Delivered/read numbers come from the real in-app delivery receipts.
  */
 
-type Section = "profile" | "credits" | "bots" | "assistant" | "catalog" | "forms" | "payments" | "sms" | "ads" | "customers" | "templates" | "approvals" | "audiences" | "campaigns" | "codes";
+type Section = "profile" | "credits" | "bots" | "assistant" | "catalog" | "forms" | "groups" | "payments" | "sms" | "ads" | "customers" | "templates" | "approvals" | "audiences" | "campaigns" | "codes";
 
 interface Customer {
   id: number; name: string | null; phone: string | null; email: string | null;
@@ -142,6 +143,7 @@ export default function MessagingStudio({ businessId }: { businessId: number }) 
     { id: "assistant", label: "AI receptionist", icon: <Bot className="w-4 h-4" /> },
     { id: "catalog", label: "Catalog", icon: <ShoppingBag className="w-4 h-4" /> },
     { id: "forms", label: "Forms", icon: <ClipboardList className="w-4 h-4" /> },
+    { id: "groups", label: "Groups", icon: <Users className="w-4 h-4" /> },
     { id: "payments", label: "Payments (UPI)", icon: <IndianRupee className="w-4 h-4" /> },
     { id: "sms", label: "SMS", icon: <MessageSquareText className="w-4 h-4" /> },
     { id: "ads", label: "Ads", icon: <Megaphone className="w-4 h-4" /> },
@@ -181,6 +183,7 @@ export default function MessagingStudio({ businessId }: { businessId: number }) 
       {section === "assistant" && <AssistantSection base={base} />}
       {section === "catalog" && <CatalogSection {...props} />}
       {section === "forms" && <FormsSection base={base} />}
+      {section === "groups" && <GroupsSection base={base} />}
       {section === "payments" && <PaymentsSection businessId={businessId} />}
       {section === "sms" && <SmsSection base={base} />}
       {section === "ads" && <AdsSection base={base} />}

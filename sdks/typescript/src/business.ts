@@ -19,7 +19,8 @@ export interface SendResult { success: boolean; message: { id: number; customerI
 export type WebhookEvent =
   | "message.received" | "message.sent" | "message.delivered" | "message.read" | "message.failed"
   | "template.status_update" | "template.quality_update" | "account.update" | "customer.preferences"
-  | "call_permission.reply";
+  | "call_permission.reply"
+  | "group.lifecycle_update" | "group.participants_update" | "group.settings_update" | "group.status_update";
 
 /** Does a customer allow your calls (WhatsApp call permission). Temporary = 7 days. */
 export interface CallPermission { status: "none" | "temporary" | "permanent"; expiresAt: string | null; source: string | null; unansweredStreak: number; canRequest?: boolean }
@@ -132,6 +133,26 @@ export class BusinessClient {
   /** Send a form in a chat; the answers arrive as message.received with formResponse. */
   sendForm(conversationId: number, formId: number) { return this.me("POST", `/conversations/${conversationId}/form`, { formId }); }
   formResponses(formId: number) { return this.me("GET", `/forms/${formId}/responses`); }
+  /** Groups (verified businesses): up to 8 customers join with the invite link; you can't add people yourself. */
+  listGroups() { return this.me("GET", "/groups"); }
+  createGroup(input: { subject: string; description?: string; joinApprovalMode?: "auto_approve" | "approval_required" }) { return this.me("POST", "/groups", input); }
+  group(groupId: number) { return this.me("GET", `/groups/${groupId}`); }
+  updateGroup(groupId: number, input: { subject?: string; description?: string; joinApprovalMode?: "auto_approve" | "approval_required"; iconUrl?: string }) { return this.me("PATCH", `/groups/${groupId}`, input); }
+  /** Removes every participant and turns the invite link off. */
+  deleteGroup(groupId: number) { return this.me("DELETE", `/groups/${groupId}`); }
+  groupInviteLink(groupId: number) { return this.me("GET", `/groups/${groupId}/invite-link`); }
+  /** New link; the old one stops working. */
+  resetGroupInviteLink(groupId: number) { return this.me("POST", `/groups/${groupId}/invite-link`); }
+  /** Up to 8 at a time; removed people can't rejoin with the link. */
+  removeGroupParticipants(groupId: number, userIds: number[]) { return this.me("DELETE", `/groups/${groupId}/participants`, { userIds }); }
+  groupJoinRequests(groupId: number) { return this.me("GET", `/groups/${groupId}/join-requests`); }
+  approveGroupJoinRequests(groupId: number, requestIds: number[]) { return this.me("POST", `/groups/${groupId}/join-requests`, { requestIds }); }
+  rejectGroupJoinRequests(groupId: number, requestIds: number[]) { return this.me("DELETE", `/groups/${groupId}/join-requests`, { requestIds }); }
+  groupMessages(groupId: number, query: { limit?: number; offset?: number } = {}) { return this.me("GET", `/groups/${groupId}/messages`, undefined, query); }
+  /** Text and media only (no calls, view-once, buttons or catalog messages in groups). */
+  sendGroupMessage(groupId: number, input: { content?: string; attachmentUrl?: string; attachmentMime?: string; attachmentTitle?: string; attachmentSize?: number }) {
+    return this.me("POST", `/groups/${groupId}/messages`, input);
+  }
   /** Products from your catalog: up to 30, optionally in up to 10 titled sections, or a carousel of 2–10. */
   sendProducts(conversationId: number, input: { itemIds?: number[]; sections?: Array<{ title: string; itemIds: number[] }>; header?: string; text?: string; layout?: "list" | "carousel" }) {
     return this.me("POST", `/conversations/${conversationId}/products`, input);

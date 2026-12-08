@@ -149,6 +149,57 @@ class BusinessClient:
     def form_responses(self, form_id: int) -> Any:
         return self.me("GET", f"/forms/{form_id}/responses")
 
+    # Groups (verified businesses): up to 8 customers join with the invite link; you can't add people yourself.
+    def list_groups(self) -> Any:
+        return self.me("GET", "/groups")
+
+    def create_group(self, subject: str, description: Optional[str] = None, join_approval_mode: str = "auto_approve") -> Any:
+        body: Dict[str, Any] = {"subject": subject, "joinApprovalMode": join_approval_mode}
+        if description:
+            body["description"] = description
+        return self.me("POST", "/groups", body)
+
+    def group(self, group_id: int) -> Any:
+        return self.me("GET", f"/groups/{group_id}")
+
+    def update_group(self, group_id: int, **fields: Any) -> Any:
+        """fields: subject, description, joinApprovalMode ("auto_approve" | "approval_required"), iconUrl."""
+        return self.me("PATCH", f"/groups/{group_id}", fields)
+
+    def delete_group(self, group_id: int) -> Any:
+        """Removes every participant and turns the invite link off."""
+        return self.me("DELETE", f"/groups/{group_id}")
+
+    def group_invite_link(self, group_id: int) -> Any:
+        return self.me("GET", f"/groups/{group_id}/invite-link")
+
+    def reset_group_invite_link(self, group_id: int) -> Any:
+        """New link; the old one stops working."""
+        return self.me("POST", f"/groups/{group_id}/invite-link", {})
+
+    def remove_group_participants(self, group_id: int, user_ids: List[int]) -> Any:
+        """Up to 8 at a time; removed people can't rejoin with the link."""
+        return self.me("DELETE", f"/groups/{group_id}/participants", {"userIds": user_ids})
+
+    def group_join_requests(self, group_id: int) -> Any:
+        return self.me("GET", f"/groups/{group_id}/join-requests")
+
+    def approve_group_join_requests(self, group_id: int, request_ids: List[int]) -> Any:
+        return self.me("POST", f"/groups/{group_id}/join-requests", {"requestIds": request_ids})
+
+    def reject_group_join_requests(self, group_id: int, request_ids: List[int]) -> Any:
+        return self.me("DELETE", f"/groups/{group_id}/join-requests", {"requestIds": request_ids})
+
+    def group_messages(self, group_id: int, **params: Any) -> Any:
+        return self.me("GET", f"/groups/{group_id}/messages", params=params)
+
+    def send_group_message(self, group_id: int, content: Optional[str] = None, **attachment: Any) -> Any:
+        """Text and media only. attachment: attachmentUrl, attachmentMime, attachmentTitle, attachmentSize."""
+        body: Dict[str, Any] = dict(attachment)
+        if content:
+            body["content"] = content
+        return self.me("POST", f"/groups/{group_id}/messages", body)
+
     def send_products(self, conversation_id: int, item_ids: Optional[List[int]] = None, sections: Optional[List[Dict[str, Any]]] = None,
                       header: Optional[str] = None, text: Optional[str] = None, layout: Optional[str] = None) -> Any:
         """Up to 30 products, optionally in up to 10 sections {title, itemIds}, or layout="carousel" (2-10)."""

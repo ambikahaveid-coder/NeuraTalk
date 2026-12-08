@@ -485,6 +485,8 @@ app.use((req, res, next) => {
     await ensureFormsTables();
     const { ensureCallPermissionTables } = await import("./modules/messaging/call-permissions");
     await ensureCallPermissionTables();
+    const { ensureBusinessGroupTables } = await import("./modules/messaging/business-groups");
+    await ensureBusinessGroupTables();
     const { ensureAutoResponderTables } = await import("./modules/messaging/auto-responders");
     await ensureAutoResponderTables();
     const { ensureAutomationAdminTables } = await import("./modules/messaging/automation-admin");

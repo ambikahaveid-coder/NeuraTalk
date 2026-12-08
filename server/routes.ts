@@ -108,6 +108,7 @@ import { registerTemplateAnalyticsRoutes } from "./modules/messaging/template-an
 import { registerBlockUserRoutes } from "./modules/messaging/block-users";
 import { registerVoicePlayedRoutes } from "./modules/messaging/voice-played";
 import { registerCallPermissionRoutes } from "./modules/messaging/call-permissions";
+import { registerBusinessGroupRoutes } from "./modules/messaging/business-groups";
 import { registerPartnerApiBridge, registerPartnerApiRoutes } from "./modules/partners/partner-api";
 import { registerBusinessApiBridge } from "./modules/messaging/business-api";
 import { registerTemplateSendRoutes } from "./modules/messaging/template-routes";
@@ -265,6 +266,7 @@ export async function registerRoutes(
   registerBlockUserRoutes(app);
   registerVoicePlayedRoutes(app);
   registerCallPermissionRoutes(app);
+  registerBusinessGroupRoutes(app);
   registerTemplateSendRoutes(app); console.log("[Routes] ✓ Business template send + 24h window routes");
   registerBusinessVerificationRoutes(app); console.log("[Routes] ✓ Business verification (blue tick) routes");
   registerMarketingRoutes(app); console.log("[Routes] ✓ Business marketing reporting routes (Phase 8B-R0)");

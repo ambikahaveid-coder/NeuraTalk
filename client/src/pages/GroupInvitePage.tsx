@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Link2, Loader2, Smartphone, Users } from "lucide-react";
+import { BadgeCheck, Clock, Link2, Loader2, Smartphone, Store, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest } from "@/lib/queryClient";
@@ -10,7 +10,11 @@ import { serverMessage } from "@/lib/server-message";
 
 const RETURN_TO_KEY = "neuratalk_return_to";
 
-type Preview ={ id: number; name: string; description: string | null; members: number; createdBy: string | null; alreadyMember: boolean };
+type Preview = {
+  id: number; name: string; description: string | null; members: number; createdBy: string | null; alreadyMember: boolean;
+  /** A business's group: who runs it, up to how many people, whether the business approves joins, my pending request. */
+  business?: { id: number; name: string; verified: boolean }; maxMembers?: number; approvalRequired?: boolean; requestPending?: boolean; suspended?: boolean;
+};
 
 /** A group invite link (neuratalk.in/g/<code>): see the group, then join it here or in the app. */
 export default function GroupInvitePage() {
@@ -38,10 +42,25 @@ export default function GroupInvitePage() {
     setJoining(true);
     setError(null);
     try {
-      await (await apiRequest("POST", `/api/group-invites/${encodeURIComponent(code)}/join`)).json();
+      const r = await (await apiRequest("POST", `/api/group-invites/${encodeURIComponent(code)}/join`)).json();
+      // A business that approves members first: the request waits for the business.
+      if (r?.pending) { await preview.refetch(); setJoining(false); return; }
       navigate("/web");
     } catch (e) {
       setError(serverMessage(e, "Could not join."));
+      setJoining(false);
+    }
+  }
+
+  async function cancelRequest() {
+    setJoining(true);
+    setError(null);
+    try {
+      await apiRequest("DELETE", `/api/group-invites/${encodeURIComponent(code)}/join`);
+      await preview.refetch();
+    } catch (e) {
+      setError(serverMessage(e, "Could not cancel."));
+    } finally {
       setJoining(false);
     }
   }
@@ -57,7 +76,7 @@ export default function GroupInvitePage() {
       <Card className="max-w-sm w-full">
         <CardContent className="py-8 px-6 text-center space-y-4">
           <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-            <Users className="w-8 h-8 text-primary" aria-hidden />
+            {preview.data?.group?.business ? <Store className="w-8 h-8 text-primary" aria-hidden /> : <Users className="w-8 h-8 text-primary" aria-hidden />}
           </div>
           {!isAuthenticated ? (
             <>
@@ -84,17 +103,30 @@ export default function GroupInvitePage() {
             <>
               <div>
                 <h1 className="text-xl font-bold" data-testid="invite-group-name">{g.name}</h1>
+                {g.business ? (
+                  <p className="text-sm text-muted-foreground mt-1 flex items-center justify-center gap-1" data-testid="invite-business">
+                    Business group · {g.business.name}{g.business.verified && <BadgeCheck className="w-4 h-4 text-primary" aria-label="Verified business" />}
+                  </p>
+                ) : null}
                 <p className="text-sm text-muted-foreground mt-1">
-                  Group · {g.members} member{g.members === 1 ? "" : "s"}{g.createdBy ? ` · created by ${g.createdBy}` : ""}
+                  {g.business ? `${g.members} of ${g.maxMembers ?? 8} people` : `Group · ${g.members} member${g.members === 1 ? "" : "s"}${g.createdBy ? ` · created by ${g.createdBy}` : ""}`}
                 </p>
                 {g.description && <p className="text-sm mt-2">{g.description}</p>}
+                {g.business && <p className="text-xs text-muted-foreground mt-2">{g.business.name} sees your name and phone number. Other members see your name.</p>}
               </div>
               {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-              {g.alreadyMember ? (
+              {g.suspended ? (
+                <p className="text-sm text-destructive">This group is suspended.</p>
+              ) : g.alreadyMember ? (
                 <Button className="w-full" onClick={() => navigate("/web")}>You're in this group — open chats</Button>
+              ) : g.requestPending ? (
+                <div className="space-y-2" data-testid="invite-pending">
+                  <p className="text-sm flex items-center justify-center gap-1.5"><Clock className="w-4 h-4" />Request sent. {g.business?.name ?? "The admin"} will let you in.</p>
+                  <Button variant="outline" className="w-full" onClick={cancelRequest} disabled={joining} data-testid="invite-cancel-request">Cancel request</Button>
+                </div>
               ) : (
                 <Button className="w-full" onClick={join} disabled={joining} data-testid="invite-join">
-                  {joining ? "Joining…" : "Join group"}
+                  {joining ? "Joining…" : g.approvalRequired ? "Request to join" : "Join group"}
                 </Button>
               )}
               <a href={appLink} className="block text-sm text-primary underline underline-offset-4">Open in the app instead</a>

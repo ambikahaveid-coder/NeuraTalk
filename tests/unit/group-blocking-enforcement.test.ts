@@ -136,9 +136,14 @@ describe("P0-3: both message-creation routes call the same block check (no bypas
     expect(textRouteIdx).toBeGreaterThan(-1);
     expect(voiceRouteIdx).toBeGreaterThan(-1);
 
+    // The text route (and the business-group API) both send through sendGroupMessage,
+    // so the block check lives there and the route must call it.
     const nextRouteIdx = source.indexOf("router.", textRouteIdx + 1);
     const textRouteBody = source.slice(textRouteIdx, nextRouteIdx === -1 ? undefined : nextRouteIdx);
-    expect(textRouteBody).toContain("isSenderBlockedInGroup(");
+    expect(textRouteBody).toContain("sendGroupMessage(");
+    const sendFnIdx = source.indexOf("export async function sendGroupMessage(");
+    expect(sendFnIdx).toBeGreaterThan(-1);
+    expect(source.slice(sendFnIdx, textRouteIdx)).toContain("isSenderBlockedInGroup(");
 
     const afterVoice = source.indexOf("router.", voiceRouteIdx + 1);
     const voiceRouteBody = source.slice(voiceRouteIdx, afterVoice === -1 ? undefined : afterVoice);

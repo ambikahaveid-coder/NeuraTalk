@@ -30,6 +30,7 @@ import 'package:neuratalk/screens/onboarding_screen.dart';
 import 'package:neuratalk/business/business_shell.dart';
 import 'package:neuratalk/business/business_account.dart';
 import 'package:neuratalk/business/business_catalog_screen.dart';
+import 'package:neuratalk/business/business_groups_screen.dart';
 import 'store_assets.dart';
 
 final _fixturesPath = Platform.environment['UI_FIXTURES'];
@@ -168,6 +169,45 @@ void main() {
     'onboarding': (const OnboardingScreen(), kiran, kiranMe),
     'business': (const BusinessShell(), biz, bizMe),
   };
+  // Business groups (Tools → Groups): list, chat, info, with real-shaped data.
+  {
+    final org = ids['orgId'] as int;
+    final base = '/api/business/$org/groups';
+    final people = [
+      {'userId': 11, 'name': 'Ravi Kumar', 'phone': '+919812300011', 'avatarUrl': null},
+      {'userId': 12, 'name': 'Sarah Thomas', 'phone': '+919812300012', 'avatarUrl': null},
+      {'userId': 13, 'name': 'Lakshmi', 'phone': '+919812300013', 'avatarUrl': null},
+    ];
+    final group = {
+      'id': 77, 'subject': 'Saree club', 'description': 'New arrivals first. Ask anything about sizes and colours.', 'iconUrl': null,
+      'joinApprovalMode': 'approval_required', 'suspended': false, 'totalParticipantCount': 3, 'maxParticipants': 8,
+      'participants': people,
+      'joinRequests': [{'id': 5, 'userId': 14, 'name': 'Anjali', 'phone': '+919812300014'}],
+      'inviteLink': {'url': 'https://neuratalk.in/g/h86ra2T4WdsyZ67V', 'code': 'h86ra2T4WdsyZ67V', 'joins': 3},
+    };
+    final now = DateTime.now().toUtc();
+    String at(int m) => now.subtract(Duration(minutes: m)).toIso8601String();
+    final groupData = {
+      ...biz,
+      base: {'success': true, 'canCreate': true, 'maxParticipants': 8, 'groups': [
+        {'id': 77, 'subject': 'Saree club', 'totalParticipantCount': 3, 'pendingJoinRequests': 1, 'suspended': false},
+        {'id': 78, 'subject': 'Wholesale buyers', 'totalParticipantCount': 8, 'pendingJoinRequests': 0, 'suspended': false},
+        {'id': 79, 'subject': 'Diwali offers', 'totalParticipantCount': 2, 'pendingJoinRequests': 0, 'suspended': true},
+      ]},
+      '$base/77': {'success': true, 'group': group},
+      '$base/77/messages': {'success': true, 'messages': [
+        {'id': 1, 'senderId': 99, 'sender': {'isBusiness': true}, 'originalContent': 'Welcome to the Saree club! New silk arrives on Friday.', 'sentByAgent': {'id': 1, 'name': 'Priya'}, 'createdAt': at(50)},
+        {'id': 2, 'senderId': 11, 'sender': {'username': 'Ravi Kumar'}, 'displayContent': 'Any new silk sarees in red?', 'originalContent': 'x', 'createdAt': at(30)},
+        {'id': 3, 'senderId': 12, 'sender': {'username': 'Sarah Thomas'}, 'displayContent': 'Do you have size 42 blouses?', 'originalContent': 'x', 'createdAt': at(20)},
+        {'id': 4, 'senderId': 99, 'sender': {'isBusiness': true}, 'originalContent': 'Yes! Red Kanchipuram silk and size 42 both in stock.', 'sentByAgent': {'id': 2, 'name': 'Kiran'}, 'createdAt': at(5)},
+      ]},
+    };
+    final account = BusinessAccount(org);
+    Widget withAccount(Widget w) => ChangeNotifierProvider<BusinessAccount>.value(value: account, child: w);
+    screens['bgroups'] = (withAccount(const BusinessGroupsScreen()), groupData, bizMe);
+    screens['bgroup_chat'] = (withAccount(const BusinessGroupChatScreen(groupId: 77)), groupData, bizMe);
+    screens['bgroup_info'] = (withAccount(const BusinessGroupInfoScreen(groupId: 77)), groupData, bizMe);
+  }
   if (Platform.environment['STORE'] == '1') {
     final account = BusinessAccount(ids['orgId'] as int);
     Widget withAccount(Widget w) => ChangeNotifierProvider<BusinessAccount>.value(value: account, child: w);
