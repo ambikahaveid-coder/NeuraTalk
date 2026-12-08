@@ -50,7 +50,7 @@ import { findOrCreateCustomerConversation } from "../messaging/service";
 import { chargeCampaignMessage, PLACEHOLDER_COST_PER_MESSAGE_PAISE } from "./billing";
 import { createDailyMessagingGate } from "../messaging/account-health";
 import { campaignPricePaise, partnerShareOf, recordMessageCharge, safeQuote } from "../messaging/pricing";
-import { templateMessageExtras } from "../messaging/template-send";
+import { customerGreetingName, templateMessageExtras } from "../messaging/template-send";
 import { logger } from "../../observability";
 import { reserveCustomerFrequencySlot, reserveBusinessThroughputSlot, findCustomersAtFrequencyCap, peekBusinessThroughputStatus, DEFAULT_CUSTOMER_MARKETING_CAP_PER_DAY, DEFAULT_BUSINESS_MARKETING_THROUGHPUT_PER_HOUR } from "./frequency";
 import { createAuditLog, AUDIT_ACTION_CAMPAIGN } from "./audit";
@@ -552,7 +552,8 @@ async function processOneRecipient(
 
     let rendered: string;
     try {
-      const values: Record<string, unknown> = customer.name ? { name: customer.name } : {};
+      // Same {{name}} rule as a single send: never a phone number.
+      const values: Record<string, unknown> = { name: await customerGreetingName(customer) };
       rendered = renderTemplateContent(version.content, (version.variables as TemplateVariableDeclaration[]) ?? [], values).rendered;
     } catch (err) {
       if (err instanceof TemplateRenderError) return skip(CAMPAIGN_SKIP_REASON.RENDER_FAILED);

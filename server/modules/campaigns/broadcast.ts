@@ -25,7 +25,10 @@ import { createTemplate, createOrEditDraftVersion } from "../templates/service";
 import { createAudience, addMember } from "../audiences/service";
 import { cancelCampaign, createCampaign, updateCampaign, executeCampaign, getCampaignReport, scheduleCampaign } from "./service";
 import { createApprovalRequest, approveRequest } from "../approvals/service";
-import { templateButtonsSchema, prepareTemplateMedia, TemplateSendError, templateButtons, templateFooterSchema, templateHeaderSchema } from "../messaging/template-send";
+import {
+  templateButtonsSchema, prepareTemplateMedia, TemplateSendError, templateButtons, templateFooterSchema, templateHeaderSchema,
+  templateLayoutSchema, templateLayoutError, prepareCarouselMedia, layoutMetadata,
+} from "../messaging/template-send";
 
 const CATEGORIES = ["marketing", "utility"] as const;
 
@@ -101,6 +104,7 @@ export function registerBroadcastRoutes(expressApp: Express): void {
         buttons: latest ? templateButtons(latest) : [],
         header: ((latest?.metadata ?? {}) as { header?: string }).header ?? null,
         footer: ((latest?.metadata ?? {}) as { footer?: string }).footer ?? null,
+        ...layoutMetadata((latest?.metadata ?? {}) as Parameters<typeof layoutMetadata>[0]),
         rejectionReason: review?.status === "rejected" ? review.reason : null,
       };
     });
@@ -120,10 +124,15 @@ export function registerBroadcastRoutes(expressApp: Express): void {
       buttons: templateButtonsSchema.optional(),
       header: templateHeaderSchema,
       footer: templateFooterSchema,
+      // Carousel of 2–10 cards / limited-time offer / location header (WhatsApp template types).
+      ...templateLayoutSchema,
     }).safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.issues[0]?.message ?? "Check the template" });
+    const layoutError = templateLayoutError(parsed.data);
+    if (layoutError) return res.status(400).json({ success: false, error: layoutError });
     try {
       const media = parsed.data.mediaUrl ? await prepareTemplateMedia(req.user!.id, parsed.data.mediaUrl) : null;
+      const carousel = parsed.data.carousel ? await prepareCarouselMedia(req.user!.id, parsed.data.carousel) : undefined;
       const slug = parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "template";
       const template = await createTemplate(businessId, req.user!.id, { name: `${slug}_${Date.now().toString(36)}`, category: parsed.data.category });
       const version = await createOrEditDraftVersion(businessId, req.user!.id, template.id, {
@@ -134,7 +143,7 @@ export function registerBroadcastRoutes(expressApp: Express): void {
         mediaType: media?.mediaType,
         mediaUrl: media?.mediaUrl,
       });
-      const extras: Record<string, unknown> = {};
+      const extras: Record<string, unknown> = layoutMetadata({ ...parsed.data, carousel });
       if (parsed.data.buttons?.length) extras.buttons = parsed.data.buttons;
       if (parsed.data.header) extras.header = parsed.data.header;
       if (parsed.data.footer) extras.footer = parsed.data.footer;

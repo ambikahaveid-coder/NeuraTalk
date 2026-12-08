@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Clock, Copy, ExternalLink, FileText, Home, IndianRupee, Loader2, MapPin, MessagesSquare, Paperclip, Phone, Reply, Send, ShoppingBag, UserRound, X } from "lucide-react";
-import { CarouselCards, ContactCard, ContactCards, MessageListMenu, PaymentCard, PriceTag, type ExtrasMeta } from "@/components/BusinessMessageExtras";
+import { CarouselCards, ContactCard, ContactCards, MessageListMenu, OfferBanner, PaymentCard, PriceTag, type ExtrasMeta } from "@/components/BusinessMessageExtras";
 import { RequestPaymentDialog } from "@/components/RequestPaymentDialog";
 import { serverMessage } from "@/lib/server-message";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -116,7 +116,7 @@ interface MessageRow {
     locationRequest?: boolean;
     buttonReply?: { messageId: number; buttonId: string; title?: string };
     products?: Array<{ id: number; name: string; pricePaise: number | null; salePricePaise?: number | null; imageUrl: string | null; description?: string | null }>;
-  } & Pick<ExtrasMeta, "list" | "contact" | "payment" | "contacts" | "carousel" | "addressRequest" | "address"> | null;
+  } & Pick<ExtrasMeta, "list" | "contact" | "payment" | "contacts" | "carousel" | "addressRequest" | "address" | "offer"> | null;
 }
 
 interface SendableTemplate {
@@ -136,12 +136,13 @@ function templateBlanks(t: SendableTemplate): string[] {
 function MessageExtras({ message, alignEnd, onSettlePayment }: { message: MessageRow; alignEnd: boolean; onSettlePayment?: (requestId: number, status: "paid" | "cancelled") => void }) {
   const meta = message.metadata ?? null;
   if (!meta) return null;
-  const { header, footer, buttons, location, products, list, contact, payment, locationRequest, contacts, carousel, addressRequest, address } = meta;
+  const { header, footer, buttons, location, products, list, contact, payment, locationRequest, contacts, carousel, addressRequest, address, offer } = meta;
   if (!header && !footer && !buttons?.length && !location && !products?.length && !list && !contact && !payment && !locationRequest
-    && !contacts?.length && !carousel && !addressRequest && !address) return null;
+    && !contacts?.length && !carousel && !addressRequest && !address && !offer) return null;
   const mapUrl = location ? `https://www.google.com/maps?q=${location.latitude},${location.longitude}` : null;
   return (
     <div className={cn("flex flex-col gap-1 max-w-[80%] text-xs", alignEnd ? "items-end self-end" : "items-start self-start")} data-testid={`message-extras-${message.id}`}>
+      {offer ? <div className="w-56"><OfferBanner offer={offer} /></div> : null}
       {header ? <p className="font-semibold text-foreground">{header}</p> : null}
       {mapUrl ? (
         <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline">

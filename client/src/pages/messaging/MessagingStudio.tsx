@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import { getAuthToken, useAuth } from "@/hooks/use-auth";
 import TemplateAnalyticsCard from "./TemplateAnalyticsCard";
+import { emptyLayout, layoutPayload, layoutProblem, TemplateLayoutFields, type LayoutState } from "./TemplateLayoutFields";
 import { QUALITY_LABEL, NOTICE_LABEL, TEMPLATE_QUALITY_LABEL, limitLabel, rupees, type AccountHealth, type TemplateQualityRow } from "@/lib/account-health";
 import { cn } from "@/lib/utils";
 import { PriceTag } from "@/components/BusinessMessageExtras";
@@ -395,6 +396,7 @@ function TemplatesSection(props: SectionProps) {
   const [footer, setFooter] = useState("");
   const [buttons, setButtons] = useState<TemplateButton[]>([]);
   const [media, setMedia] = useState<{ url: string; name: string } | null>(null);
+  const [layout, setLayout] = useState<LayoutState>(emptyLayout);
   const [openId, setOpenId] = useState<number | null>(null);
   const { uploadFile, isUploading } = useUpload();
   const mediaInput = useRef<HTMLInputElement>(null);
@@ -403,7 +405,10 @@ function TemplatesSection(props: SectionProps) {
     queryFn: () => call("GET", `${props.base}/template-library`),
     retry: false,
   });
-  const reset = () => { setName(""); setContent(""); setHeader(""); setFooter(""); setButtons([]); setMedia(null); };
+  const reset = () => { setName(""); setContent(""); setHeader(""); setFooter(""); setButtons([]); setMedia(null); setLayout(emptyLayout); };
+  // Fields a layout has no place for (WhatsApp rules; the server checks them too).
+  const isCarousel = layout.kind === "carousel", isOffer = layout.kind === "offer", isLocation = layout.kind === "location";
+  const showTitle = !isCarousel && !isOffer && !isLocation, showFooter = !isCarousel && !isOffer, showMedia = !isCarousel && !isLocation, showButtons = !isCarousel;
   const buttonProblem = buttons.map((b) => !b.title.trim() ? "Each button needs a label"
     : b.type === "url" && !/^https:\/\/\S+\.\S+/.test(b.url ?? "") ? "Website buttons need a link starting with https://"
     : b.type === "call" && (b.phone ?? "").replace(/\D/g, "").length < 10 ? "Call buttons need a phone number"
@@ -413,16 +418,18 @@ function TemplatesSection(props: SectionProps) {
       : buttons.filter((b) => b.type === "call").length > 1 ? "Only 1 call button"
       : buttons.filter((b) => b.type === "copy_code").length > 1 ? "Only 1 copy-code button"
       : buttons.filter((b, i) => i > 0 && (b.type === "quick_reply") !== (buttons[i - 1].type === "quick_reply")).length > 1 ? "Keep the quick-reply buttons together"
-      : null);
+      : null)
+    ?? (category !== "authentication" ? layoutProblem(layout, buttons, content) : null);
 
   const create = useAction(props, async () => {
     const created = await call<any>("POST", `${props.base}/templates`, { name: name.trim(), category });
     const draft = await call<any>("PUT", `${props.base}/templates/${created.template?.id ?? created.id}/draft`, {
       language: "en", content, variables: variablesFrom(content),
-      ...(header.trim() ? { header: header.trim() } : {}),
-      ...(footer.trim() ? { footer: footer.trim() } : {}),
-      ...(media ? { mediaUrl: media.url } : {}),
-      ...(buttons.length ? {
+      ...(showTitle && header.trim() ? { header: header.trim() } : {}),
+      ...(showFooter && footer.trim() ? { footer: footer.trim() } : {}),
+      ...(showMedia && media ? { mediaUrl: media.url } : {}),
+      ...(category !== "authentication" ? layoutPayload(layout) : {}),
+      ...(showButtons && buttons.length ? {
         buttons: buttons.map((b, i) => b.type === "quick_reply"
           ? { type: "quick_reply", id: (b.id || b.title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || `btn${i + 1}`).slice(0, 40), title: b.title.trim() }
           : b.type === "url" ? { type: "url", title: b.title.trim(), url: (b.url ?? "").trim() }
@@ -464,7 +471,7 @@ function TemplatesSection(props: SectionProps) {
           <div><Label htmlFor="tpl-name">Name</Label><Input id="tpl-name" placeholder="order_shipped" value={name} onChange={(e) => setName(e.target.value.replace(/\s+/g, "_").toLowerCase())} /></div>
           <div>
             <Label>Type</Label>
-            <Select value={category} onValueChange={setCategory}>
+            <Select value={category} onValueChange={(c) => { setCategory(c); if (c !== "marketing" && layout.kind === "offer") setLayout(emptyLayout); }}>
               <SelectTrigger aria-label="Template type"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(CATEGORY_LABEL).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
@@ -478,11 +485,12 @@ function TemplatesSection(props: SectionProps) {
           </div>
           {category !== "authentication" && (
             <>
+              <TemplateLayoutFields value={layout} onChange={setLayout} category={category} onProblem={(title, description) => props.toast({ title, description, variant: "destructive" })} />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div><Label htmlFor="tpl-header">Title (optional)</Label><Input id="tpl-header" maxLength={60} value={header} onChange={(e) => setHeader(e.target.value)} placeholder="Order shipped 🚚" data-testid="input-template-header" /></div>
-                <div><Label htmlFor="tpl-footer">Footer (optional)</Label><Input id="tpl-footer" maxLength={60} value={footer} onChange={(e) => setFooter(e.target.value)} placeholder="Reply STOP to stop offers" data-testid="input-template-footer" /></div>
+                {showTitle && <div><Label htmlFor="tpl-header">Title (optional)</Label><Input id="tpl-header" maxLength={60} value={header} onChange={(e) => setHeader(e.target.value)} placeholder="Order shipped 🚚" data-testid="input-template-header" /></div>}
+                {showFooter && <div><Label htmlFor="tpl-footer">Footer (optional)</Label><Input id="tpl-footer" maxLength={60} value={footer} onChange={(e) => setFooter(e.target.value)} placeholder="Reply STOP to stop offers" data-testid="input-template-footer" /></div>}
               </div>
-              <div>
+              {showMedia && <div>
                 <Label>Photo, video or PDF (optional)</Label>
                 <input
                   ref={mediaInput}
@@ -511,8 +519,8 @@ function TemplatesSection(props: SectionProps) {
                     </>
                   )}
                 </div>
-              </div>
-              <div className="space-y-2">
+              </div>}
+              {showButtons && <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>Buttons (up to 10 — customers see 2, then "See all options")</Label>
                   {buttons.length < 10 && (
@@ -541,8 +549,8 @@ function TemplatesSection(props: SectionProps) {
                     {b.type === "call" && <Input aria-label="Phone number" inputMode="tel" placeholder="+91 98765 43210" value={b.phone ?? ""} onChange={(e) => setButtons((all) => all.map((x, j) => j === i ? { ...x, phone: e.target.value } : x))} />}
                   </div>
                 ))}
-                {buttonProblem && <p className="text-xs text-destructive">{buttonProblem}</p>}
-              </div>
+              </div>}
+              {buttonProblem && <p className="text-xs text-destructive" data-testid="template-problem">{buttonProblem}</p>}
             </>
           )}
           <Button className="w-full" disabled={create.isPending || isUploading || !name.trim() || !content.trim() || !!buttonProblem} onClick={() => create.mutate(undefined as never, { onSuccess: reset })} data-testid="button-create-template">

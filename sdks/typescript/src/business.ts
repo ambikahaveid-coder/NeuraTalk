@@ -20,6 +20,13 @@ export type WebhookEvent =
   | "message.received" | "message.sent" | "message.delivered" | "message.read" | "message.failed"
   | "template.status_update" | "template.quality_update" | "account.update" | "customer.preferences";
 
+/** A map pin (location-header templates). */
+export interface MapPin { latitude: number; longitude: number; name?: string; address?: string }
+/** One card of a carousel: an uploaded /objects/ photo or video, text up to 160, one URL button or up to 2 quick replies. */
+export interface CarouselCard { media: { url: string; mimeType: string }; body?: string; buttons: MessageButton[] }
+/** Template send options: time-to-live, a limited-time offer's end (ISO time), a location-header pin. */
+export interface TemplateSendOptions { ttlSeconds?: number; offerExpiresAt?: string; location?: MapPin }
+
 /** Who to block/unblock: customer ids and/or phone numbers (up to 1,000 in all). */
 export interface BlockTargets { customerIds?: number[]; phones?: string[] }
 
@@ -41,7 +48,7 @@ export class BusinessClient {
   // ---- Messages (/api/v1/messaging) ----
 
   /** Send an approved template, any time. Charged at your price for its category; free inside an ad's free window. */
-  sendTemplate(to: Recipient, templateVersionId: number, variables?: Record<string, unknown>, options: { ttlSeconds?: number } = {}): Promise<SendResult> {
+  sendTemplate(to: Recipient, templateVersionId: number, variables?: Record<string, unknown>, options: TemplateSendOptions = {}): Promise<SendResult> {
     return this.http.request("POST", "/api/v1/messaging/messages", { ...to, templateVersionId, variables, ...options });
   }
 
@@ -92,7 +99,7 @@ export class BusinessClient {
   conversationMessages(conversationId: number, markRead = true) { return this.me("GET", `/conversations/${conversationId}/messages`, undefined, { markRead }); }
   reply(conversationId: number, content: string, extras: Record<string, unknown> = {}) { return this.me("POST", `/conversations/${conversationId}/messages`, { content, ...extras }); }
   /** Media carousel: 2–10 cards (uploaded /objects/ photo or video, text up to 160, one URL button or up to 2 quick replies, same on every card). */
-  sendCarousel(conversationId: number, text: string, cards: Array<{ media: { url: string; mimeType: string }; body?: string; buttons: MessageButton[] }>) {
+  sendCarousel(conversationId: number, text: string, cards: CarouselCard[]) {
     return this.me("POST", `/conversations/${conversationId}/messages`, { content: text, carousel: { cards } });
   }
   /** Up to 257 contact cards in one message. */
@@ -112,8 +119,15 @@ export class BusinessClient {
   addCustomer(input: { name?: string; phone: string; email?: string }) { return this.me("POST", "/customers", input); }
   /** Record what the customer agreed to receive: channel "marketing" | "utility" | "authentication". */
   setConsent(customerId: number, channel: "marketing" | "utility" | "authentication", granted: boolean, source = "api") { return this.me("POST", `/customers/${customerId}/consent`, { channel, granted, source }); }
-  /** Create a template; NeuraTalk reviews it before it can be sent. */
-  createTemplate(input: { name: string; category: "marketing" | "utility"; content: string; header?: string; footer?: string; buttons?: MessageButton[]; mediaUrl?: string }) { return this.me("POST", "/broadcast-templates", input); }
+  /**
+   * Create a template; NeuraTalk reviews it before it can be sent. Layouts (one at most):
+   * carousel (2–10 cards, no header/footer/media/buttons), offer (marketing, text up to 16, needs a URL button,
+   * no footer; validHours = how long after sending), headerLocation (map pin header).
+   */
+  createTemplate(input: {
+    name: string; category: "marketing" | "utility"; content: string; header?: string; footer?: string; buttons?: MessageButton[]; mediaUrl?: string;
+    carousel?: { cards: CarouselCard[] }; offer?: { text: string; validHours?: number }; headerLocation?: MapPin;
+  }) { return this.me("POST", "/broadcast-templates", input); }
   templates() { return this.me("GET", "/broadcast-templates"); }
   credits() { return this.me("GET", "/credits"); }
   /** Per template, by day: sent, delivered, read, failed, quick-reply taps, link clicks (days 1–90, up to 10 template ids). */

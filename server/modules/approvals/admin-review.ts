@@ -75,6 +75,10 @@ async function listReviews(req: Request, res: Response) {
             buttons: ((v.metadata as { buttons?: unknown[] } | null)?.buttons ?? []),
             header: ((v.metadata as { header?: string } | null)?.header ?? null),
             footer: ((v.metadata as { footer?: string } | null)?.footer ?? null),
+            // Carousel cards (each photo/video to check) / limited-time offer / location header.
+            carousel: ((v.metadata as { carousel?: unknown } | null)?.carousel ?? null),
+            offer: ((v.metadata as { offer?: unknown } | null)?.offer ?? null),
+            headerLocation: ((v.metadata as { headerLocation?: unknown } | null)?.headerLocation ?? null),
           } : null,
         };
       }),

@@ -24,7 +24,7 @@ import { logger } from "../../observability";
 import { createCustomer, DuplicateCustomerError } from "../customers/service";
 import * as utility from "../utility/service";
 import * as otp from "../otp/service";
-import { approvedTemplates, messageButtonsSchema, messageListSchema, sendTemplateToCustomer, serviceWindow, ServiceWindowClosedError, TemplateSendError, templateButtons } from "./template-send";
+import { approvedTemplates, messageButtonsSchema, messageListSchema, sendTemplateToCustomer, serviceWindow, ServiceWindowClosedError, TemplateSendError, templateButtons, templateSendValuesSchema } from "./template-send";
 import { sendBusinessAgentMessage, findOrCreateCustomerConversation } from "./service";
 import { apiNotPaused, recordApiUse } from "./automation-admin";
 import { businessConversations, messagingDeliveries, messagingMessages } from "@shared/schema";
@@ -202,6 +202,8 @@ export function registerBusinessMessagingApiRoutes(app: Express): void {
     text: z.string().trim().min(1).max(4096).optional(),
     // Time-to-live for a template (seconds): updates 30–43200, offers 43200–2592000. Not delivered by then = dropped and refunded.
     ttlSeconds: z.number().int().positive().optional(),
+    // Limited-time offer end (ISO time) / location-header pin, for those templates.
+    ...templateSendValuesSchema,
     // Interactive reply (inside 24 h): up to 3 buttons under the text.
     buttons: messageButtonsSchema.optional(),
     // A list menu (up to 10 options), or a "Send location" request, under the text.
@@ -220,7 +222,7 @@ export function registerBusinessMessagingApiRoutes(app: Express): void {
       if (parsed.data.templateVersionId) {
         const sent = await sendTemplateToCustomer({
           businessId: organizationId, customerId, templateVersionId: parsed.data.templateVersionId, variables: parsed.data.variables,
-          ttlSeconds: parsed.data.ttlSeconds,
+          ttlSeconds: parsed.data.ttlSeconds, offerExpiresAt: parsed.data.offerExpiresAt, location: parsed.data.location,
         });
         return res.status(201).json({ success: true, message: { id: sent.messageId, customerId, type: "template", chargedPaise: sent.chargedPaise } });
       }

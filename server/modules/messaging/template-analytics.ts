@@ -55,16 +55,33 @@ type Button = { type?: string; url?: string; targetUrl?: string; [k: string]: un
  * caller's transaction, right after the message row is inserted).
  */
 export async function trackTemplateButtons(tx: unknown, messageId: number, metadata: Record<string, unknown> | null | undefined): Promise<void> {
+  const isUrl = (b: Button | undefined) => b?.type === "url" && typeof b.url === "string";
+  const track = (b: Button, i: number) => ({ ...b, targetUrl: b.targetUrl ?? b.url, url: `${baseUrl()}/r/${messageId}.${i}.${sign(messageId, i)}` });
   const buttons = Array.isArray(metadata?.buttons) ? (metadata!.buttons as Button[]) : [];
-  if (!buttons.some((b) => b?.type === "url" && typeof b.url === "string")) return;
-  const tracked = buttons.map((b, i) => (b?.type === "url" && typeof b.url === "string"
-    ? { ...b, targetUrl: b.targetUrl ?? b.url, url: `${baseUrl()}/r/${messageId}.${i}.${sign(messageId, i)}` }
-    : b));
+  // Carousel cards: one website button each, tracked as link 10 + card number.
+  const cards = Array.isArray((metadata?.carousel as { cards?: unknown } | undefined)?.cards)
+    ? ((metadata!.carousel as { cards: Array<{ buttons?: Button[] }> }).cards) : [];
+  const cardLinks = cards.some((c) => isUrl(c.buttons?.[0]));
+  if (!buttons.some(isUrl) && !cardLinks) return;
   const execute = (tx as { execute?: typeof db.execute })?.execute;
   if (typeof execute !== "function") return;
-  await execute.call(tx, sql`
-    UPDATE messaging_messages SET metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{buttons}', ${JSON.stringify(tracked)}::jsonb)
-    WHERE id = ${messageId}`);
+  if (buttons.some(isUrl)) {
+    const tracked = buttons.map((b, i) => (isUrl(b) ? track(b, i) : b));
+    await execute.call(tx, sql`
+      UPDATE messaging_messages SET metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{buttons}', ${JSON.stringify(tracked)}::jsonb)
+      WHERE id = ${messageId}`);
+  }
+  if (cardLinks) {
+    const trackedCards = cards.map((c, i) => (isUrl(c.buttons?.[0]) ? { ...c, buttons: [track(c.buttons![0], 10 + i)] } : c));
+    await execute.call(tx, sql`
+      UPDATE messaging_messages SET metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{carousel,cards}', ${JSON.stringify(trackedCards)}::jsonb)
+      WHERE id = ${messageId}`);
+  }
+}
+
+/** The stored address behind tracked link `index` (0–9 message buttons, 10–19 carousel cards). */
+function linkTarget(metadata: { buttons?: Button[]; carousel?: { cards?: Array<{ buttons?: Button[] }> } } | null | undefined, index: number): unknown {
+  return index < 10 ? metadata?.buttons?.[index]?.targetUrl : metadata?.carousel?.cards?.[index - 10]?.buttons?.[0]?.targetUrl;
 }
 
 /** Daily per-template numbers for one business. */
@@ -128,10 +145,10 @@ export function registerTemplateAnalyticsRoutes(app: Express): void {
     const expected = Buffer.from(sign(messageId, index)), given = Buffer.from(m[3]);
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) return res.status(404).send("This link isn't valid.");
     try {
-      const [row] = rows<{ metadata: { buttons?: Button[] } | null; template_id: number | null; business_id: number | null }>(await db.execute(sql`
+      const [row] = rows<{ metadata: Parameters<typeof linkTarget>[0]; template_id: number | null; business_id: number | null }>(await db.execute(sql`
         SELECT m.metadata, m.template_id, bc.business_id FROM messaging_messages m
         LEFT JOIN business_conversations bc ON bc.conversation_id = m.conversation_id WHERE m.id = ${messageId}`));
-      const target = row?.metadata?.buttons?.[index]?.targetUrl;
+      const target = linkTarget(row?.metadata, index);
       if (!row || typeof target !== "string" || !/^https:\/\/\S+$/.test(target)) return res.status(404).send("This link isn't valid.");
       await db.execute(sql`
         INSERT INTO template_button_clicks (message_id, template_id, business_id, button_index) VALUES (${messageId}, ${row.template_id}, ${row.business_id}, ${index})`)

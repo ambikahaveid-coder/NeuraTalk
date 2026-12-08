@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Check, Copy, ExternalLink, IndianRupee, List, MapPin, Phone, Reply, User } from "lucide-react";
+import { Check, Copy, ExternalLink, IndianRupee, List, MapPin, Phone, Reply, Tag, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -28,10 +28,48 @@ export type DeliveryAddress = {
 export type ExtrasMeta = {
   buttons?: MessageButton[]; list?: MessageList; contact?: MessageContact; payment?: MessagePayment; locationRequest?: boolean;
   contacts?: MessageContact[]; carousel?: { cards: CarouselCard[] }; addressRequest?: { country: string }; address?: DeliveryAddress;
-  productSections?: Array<{ title: string; itemIds: number[] }>; header?: string; layout?: "list" | "carousel";
+  productSections?: Array<{ title: string; itemIds: number[] }>; header?: string; footer?: string; layout?: "list" | "carousel";
   location?: { latitude: number; longitude: number; name?: string; address?: string };
   buttonReply?: { messageId: number; buttonId: string; title?: string };
+  offer?: MessageOffer;
 };
+export type MessageOffer = { text: string; expiresAt?: string };
+
+/** Has a limited-time offer ended? */
+export function offerEnded(offer?: MessageOffer | null, now = Date.now()): boolean {
+  return !!offer?.expiresAt && new Date(offer.expiresAt).getTime() <= now;
+}
+
+/** "Ends in 2 days 5 hours" for a limited-time offer. */
+export function offerCountdown(expiresAt: string, now = Date.now()): string {
+  const ms = new Date(expiresAt).getTime() - now;
+  if (ms <= 0) return "Offer ended";
+  const mins = Math.floor(ms / 60_000), hours = Math.floor(mins / 60), days = Math.floor(hours / 24);
+  const part = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (days > 0) return `Ends in ${part(days, "day")}${hours % 24 ? ` ${part(hours % 24, "hour")}` : ""}`;
+  if (hours > 0) return `Ends in ${part(hours, "hour")}${mins % 60 ? ` ${part(mins % 60, "minute")}` : ""}`;
+  return `Ends in ${part(Math.max(1, mins), "minute")}`;
+}
+
+/** The offer line and countdown above a limited-time offer (WhatsApp limited_time_offer). */
+export function OfferBanner({ offer }: { offer: MessageOffer }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!offer.expiresAt) return;
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [offer.expiresAt]);
+  const ended = offerEnded(offer, now);
+  return (
+    <div className={cn("flex items-center gap-2 rounded-md px-2.5 py-1.5 mb-1.5 border", ended ? "border-border bg-muted text-muted-foreground" : "border-primary/30 bg-primary/10")} data-testid="message-offer">
+      <Tag className="w-4 h-4 shrink-0" />
+      <div className="min-w-0">
+        <p className="text-sm font-semibold truncate" data-testid="message-offer-text">{offer.text}</p>
+        {offer.expiresAt && <p className="text-xs" data-testid="message-offer-countdown">{offerCountdown(offer.expiresAt, now)}</p>}
+      </div>
+    </div>
+  );
+}
 
 /** The price a customer pays: the sale price when there is one. */
 export const effectivePrice = (i: { pricePaise: number | null; salePricePaise?: number | null }) => i.salePricePaise ?? i.pricePaise;
@@ -50,7 +88,7 @@ export function PriceTag({ item, className }: { item: { pricePaise: number | nul
 
 export const rupeesText = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: paise % 100 ? 2 : 0 })}`;
 
-export function MessageButtons({ buttons, tappedId, onReply }: { buttons: MessageButton[]; tappedId?: string | null; onReply?: (id: string) => void }) {
+export function MessageButtons({ buttons, tappedId, onReply, offerEnded }: { buttons: MessageButton[]; tappedId?: string | null; onReply?: (id: string) => void; offerEnded?: boolean }) {
   const [showAll, setShowAll] = useState(false);
   const [copied, setCopied] = useState(false);
   // Like WhatsApp: with more than 3 buttons, show 2 and "See all options".
@@ -59,6 +97,10 @@ export function MessageButtons({ buttons, tappedId, onReply }: { buttons: Messag
     <div className="flex flex-col gap-1.5 mt-1.5" data-testid="message-buttons">
       {shown.map((b, i) => {
         const icon = b.type === "url" ? <ExternalLink className="w-3.5 h-3.5" /> : b.type === "call" ? <Phone className="w-3.5 h-3.5" /> : b.type === "copy_code" ? <Copy className="w-3.5 h-3.5" /> : <Reply className="w-3.5 h-3.5" />;
+        if (b.type === "copy_code" && b.code && offerEnded) {
+          // Like WhatsApp: an ended offer's code can't be copied any more.
+          return <Button key={i} variant="outline" size="sm" disabled data-testid="message-copy-code-ended">{icon}<span className="ml-1.5">Offer ended</span></Button>;
+        }
         if (b.type === "copy_code" && b.code) {
           return (
             <Button

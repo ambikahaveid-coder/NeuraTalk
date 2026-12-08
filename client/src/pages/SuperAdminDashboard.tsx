@@ -4549,17 +4549,43 @@ function TemplateReviewsCard() {
                 )}
               </div>
             )}
+            {r.template?.offer && (
+              <p className="text-sm" data-testid="review-offer">🏷️ Limited-time offer: <span className="font-semibold">{r.template.offer.text}</span>
+                {r.template.offer.validHours ? <span className="text-muted-foreground"> · runs {r.template.offer.validHours} h after sending</span> : null}</p>
+            )}
+            {r.template?.headerLocation && (
+              <a className="text-sm text-primary underline" target="_blank" rel="noreferrer" data-testid="review-location"
+                href={`https://www.google.com/maps?q=${r.template.headerLocation.latitude},${r.template.headerLocation.longitude}`}>
+                📍 Location header{r.template.headerLocation.name ? `: ${r.template.headerLocation.name}` : ""} — check it on the map
+              </a>
+            )}
             <div className="rounded bg-muted p-2 text-sm">
               {r.template?.header && <p className="font-semibold">{r.template.header}</p>}
               <p className="whitespace-pre-wrap">{r.template?.content}</p>
               {r.template?.footer && <p className="mt-1 text-xs text-muted-foreground">{r.template.footer}</p>}
             </div>
+            {Array.isArray(r.template?.carousel?.cards) && (
+              <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Carousel cards — check each photo or video" data-testid="review-carousel">
+                {r.template.carousel.cards.map((c: any, i: number) => (
+                  <div key={i} className="w-44 shrink-0 rounded border p-1.5 text-xs space-y-1">
+                    {String(c.media?.mimeType ?? "").startsWith("video/")
+                      ? <video src={c.media.url} controls className="h-28 w-full rounded object-cover" />
+                      : <img src={c.media?.url} alt={`Card ${i + 1}`} className="h-28 w-full rounded object-cover" />}
+                    {c.body && <p className="whitespace-pre-wrap">{c.body}</p>}
+                    {(c.buttons ?? []).map((b: any, j: number) => (
+                      <p key={j} className="rounded-full border px-2 py-0.5">{b.type === "url" ? "🔗 " : "↩ "}{b.title}{b.type === "url" && <span className="ml-1 text-muted-foreground break-all">({b.url})</span>}</p>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
             {Array.isArray(r.template?.buttons) && r.template.buttons.length > 0 && (
               <div className="flex flex-wrap gap-2" aria-label="Template buttons">
                 {r.template.buttons.map((b: any, i: number) => (
                   <span key={i} className="rounded-full border px-3 py-1 text-xs">
-                    {b.type === "url" ? "🔗 " : b.type === "call" ? "📞 " : "↩ "}{b.title}
+                    {b.type === "url" ? "🔗 " : b.type === "call" ? "📞 " : b.type === "copy_code" ? "📋 " : "↩ "}{b.title}
                     {b.type === "url" && <span className="ml-1 text-muted-foreground break-all">({b.url})</span>}
+                    {b.type === "copy_code" && <span className="ml-1 font-mono text-muted-foreground">({b.code})</span>}
                     {b.type === "call" && <span className="ml-1 text-muted-foreground">({b.phone})</span>}
                   </span>
                 ))}

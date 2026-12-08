@@ -13,7 +13,10 @@ import { TemplateContentError, TemplateRenderError } from "./render";
 import { MESSAGE_CATEGORY, templateVersions } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { db } from "../../db";
-import { prepareTemplateMedia, TemplateSendError, templateButtonsSchema } from "../messaging/template-send";
+import {
+  prepareTemplateMedia, TemplateSendError, templateButtonsSchema,
+  templateLayoutSchema, templateLayoutError, prepareCarouselMedia, layoutMetadata,
+} from "../messaging/template-send";
 
 function badRequest(res: Response, msg: string) {
   return res.status(400).json({ success: false, error: msg });
@@ -87,6 +90,8 @@ const draftVersionSchema = z.object({
   buttons: z.array(z.record(z.unknown())).max(10).optional(),
   header: z.string().trim().max(60).optional(),
   footer: z.string().trim().max(60).optional(),
+  // Carousel of 2–10 cards / limited-time offer / location header (WhatsApp template types).
+  ...templateLayoutSchema,
 }).strict();
 
 export async function putDraftVersion(req: Request, res: Response) {
@@ -109,19 +114,35 @@ export async function putDraftVersion(req: Request, res: Response) {
     } else {
       input.mediaType = undefined;
     }
-    const { buttons, header, footer, ...draft } = input;
-    let checkedButtons: unknown[] | undefined;
+    const { buttons, header, footer, carousel, offer, headerLocation, ...draft } = input;
+    let checkedButtons: z.infer<typeof templateButtonsSchema> | undefined;
     if (buttons !== undefined) {
       const parsedButtons = templateButtonsSchema.safeParse(buttons);
       if (!parsedButtons.success) return badRequest(res, parsedButtons.error.issues[0]?.message ?? "Check the buttons");
       checkedButtons = parsedButtons.data;
     }
+    const template = await getTemplate(businessId, templateId) as { category: string };
+    const layoutError = templateLayoutError({ ...draft, category: template.category, header, footer, buttons: checkedButtons, carousel, offer, headerLocation });
+    if (layoutError) return badRequest(res, layoutError);
+    let preparedCarousel;
+    try {
+      preparedCarousel = carousel ? await prepareCarouselMedia(req.user!.id, carousel) : undefined;
+    } catch (error) {
+      if ((error as Error)?.name === TemplateSendError.name) return res.status((error as InstanceType<typeof TemplateSendError>).status).json({ success: false, error: (error as Error).message });
+      throw error;
+    }
     let version = await createOrEditDraftVersion(businessId, req.user!.id, templateId, draft);
-    if (checkedButtons !== undefined || header !== undefined || footer !== undefined) {
+    const layoutGiven = carousel !== undefined || offer !== undefined || headerLocation !== undefined;
+    if (checkedButtons !== undefined || header !== undefined || footer !== undefined || layoutGiven) {
       const meta: Record<string, unknown> = { ...((version as { metadata?: Record<string, unknown> }).metadata ?? {}) };
       if (checkedButtons !== undefined) meta.buttons = checkedButtons;
       if (header !== undefined) meta.header = header || undefined;
       if (footer !== undefined) meta.footer = footer || undefined;
+      if (layoutGiven) {
+        // One layout per template: saving one replaces any other.
+        delete meta.carousel; delete meta.offer; delete meta.headerLocation;
+        Object.assign(meta, layoutMetadata({ carousel: preparedCarousel, offer, headerLocation }));
+      }
       const [updated] = await db.update(templateVersions)
         .set({ metadata: meta })
         .where(eq(templateVersions.id, (version as { id: number }).id)).returning();

@@ -9,7 +9,7 @@ import { db } from "../../db";
 import { businessConversations, PERMISSIONS } from "@shared/schema";
 import { requireAuth, requireCompanyAccess, requirePermission } from "../../role-middleware";
 import { logger } from "../../observability";
-import { approvedTemplates, sendTemplateToCustomer, serviceWindowForBusinessConversation, TemplateSendError } from "./template-send";
+import { approvedTemplates, sendTemplateToCustomer, serviceWindowForBusinessConversation, TemplateSendError, templateSendValuesSchema } from "./template-send";
 import { listTemplateQuality } from "./template-quality";
 
 function ids(req: Request): { businessId: number; conversationId: number } | null {
@@ -124,15 +124,16 @@ export function registerTemplateSendRoutes(app: Express): void {
       templateVersionId: z.number().int().positive(),
       variables: z.record(z.unknown()).optional(),
       ttlSeconds: z.number().int().positive().optional(),
+      ...templateSendValuesSchema,
     }).safeParse(req.body ?? {});
-    if (!parsed.success) return res.status(400).json({ success: false, error: "Pick a template." });
+    if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.issues[0]?.message ?? "Pick a template." });
     try {
       const [conv] = await db.select({ customerId: businessConversations.customerId }).from(businessConversations)
         .where(and(eq(businessConversations.id, p.conversationId), eq(businessConversations.businessId, p.businessId)));
       if (!conv?.customerId) return res.status(404).json({ success: false, error: "Conversation not found" });
       const sent = await sendTemplateToCustomer({
         businessId: p.businessId, customerId: conv.customerId, templateVersionId: parsed.data.templateVersionId, variables: parsed.data.variables,
-        ttlSeconds: parsed.data.ttlSeconds,
+        ttlSeconds: parsed.data.ttlSeconds, offerExpiresAt: parsed.data.offerExpiresAt, location: parsed.data.location,
       });
       return res.status(201).json({ success: true, messageId: sent.messageId, chargedPaise: sent.chargedPaise });
     } catch (error) {

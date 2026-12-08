@@ -1223,6 +1223,8 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
     // Business side = messages delivered to the customer (agents, campaigns, codes).
     final ours = m['deliveryToCustomer'] != null;
     final location = m['messageType'] == 'location' ? ((m['metadata'] as Map?)?['location'] as Map?) : null;
+    // A template whose header is a location: the pin above the text (the text still shows).
+    final headerLocation = location == null ? ((m['metadata'] as Map?)?['location'] as Map?) : null;
     final quoted = m['replyTo'] is Map ? m['replyTo'] as Map : null;
     // Was the quoted message ours? (Its sender is the business or one of the team.)
     final quotedOurs = quoted != null && _messages.any((x) => x['id'] == quoted['id'] && x['deliveryToCustomer'] != null);
@@ -1273,6 +1275,15 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
                           mime: a['mimeType'] as String?,
                         ),
             ),
+          if ((m['metadata'] as Map?)?['offer'] is Map) OfferBannerView(offer: (m['metadata'] as Map)['offer'] as Map),
+          if (headerLocation != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: ChatLocationAttachment(
+                geo: 'geo:${headerLocation['latitude']},${headerLocation['longitude']}',
+                title: (headerLocation['name'] ?? headerLocation['address'])?.toString(),
+              ),
+            ),
           if ((m['metadata'] as Map?)?['header'] is String)
             Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800)),
           if (location == null && (attachments.isEmpty || !RegExp(r'^(📷|🎬|🎤|📄) ').hasMatch(original)))
@@ -1288,7 +1299,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
             ),
           // Our buttons as the customer sees them (not tappable here).
           if ((m['metadata'] as Map?)?['buttons'] is List)
-            MessageButtonsView(buttons: (m['metadata'] as Map)['buttons'] as List),
+            MessageButtonsView(buttons: (m['metadata'] as Map)['buttons'] as List, offerEnded: offerHasEnded((m['metadata'] as Map)['offer'] as Map?)),
           if ((m['metadata'] as Map?)?['list'] is Map) MessageListView(list: (m['metadata'] as Map)['list'] as Map),
           if ((m['metadata'] as Map?)?['locationRequest'] == true) const LocationRequestView(),
           if ((m['metadata'] as Map?)?['contact'] is Map) ContactCardView(contact: (m['metadata'] as Map)['contact'] as Map),

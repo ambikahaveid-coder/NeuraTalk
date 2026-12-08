@@ -1167,6 +1167,17 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
               title: (location['name'] ?? location['address'])?.toString(),
             )
           else ...[
+            // Limited-time offer: offer line + countdown.
+            if (!mine && (m['metadata'] as Map?)?['offer'] is Map) OfferBannerView(offer: (m['metadata'] as Map)['offer'] as Map),
+            // A template whose header is a location (map pin above the text).
+            if ((m['metadata'] as Map?)?['location'] is Map)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: ChatLocationAttachment(
+                  geo: 'geo:${((m['metadata'] as Map)['location'] as Map)['latitude']},${((m['metadata'] as Map)['location'] as Map)['longitude']}',
+                  title: ((((m['metadata'] as Map)['location'] as Map)['name']) ?? (((m['metadata'] as Map)['location'] as Map)['address']))?.toString(),
+                ),
+              ),
             if ((m['metadata'] as Map?)?['header'] is String)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -1187,6 +1198,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
             MessageButtonsView(
               buttons: (m['metadata'] as Map)['buttons'] as List,
               tappedId: _tappedButton(id),
+              offerEnded: offerHasEnded((m['metadata'] as Map)['offer'] as Map?),
               onQuickReply: _blocked ? null : (b) => _send(buttonReply: {'messageId': id, 'buttonId': b['id']}),
             ),
           if (!mine && (m['metadata'] as Map?)?['list'] is Map)

@@ -35,13 +35,20 @@ class BusinessClient:
 
     def send_template(self, template_version_id: int, *, customer_id: Optional[int] = None, phone: Optional[str] = None,
                       name: Optional[str] = None, variables: Optional[Dict[str, Any]] = None,
-                      ttl_seconds: Optional[int] = None) -> Dict[str, Any]:
-        """Send an approved template, any time. ttl_seconds: updates 30-43200, offers 43200-2592000."""
+                      ttl_seconds: Optional[int] = None, offer_expires_at: Optional[str] = None,
+                      location: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Send an approved template, any time. ttl_seconds: updates 30-43200, offers 43200-2592000.
+        offer_expires_at: ISO time a limited-time offer ends; location: {latitude, longitude, name?, address?}
+        for a location-header template (else the template's saved pin)."""
         body = {**_to(customer_id, phone, name), "templateVersionId": template_version_id}
         if variables:
             body["variables"] = variables
         if ttl_seconds:
             body["ttlSeconds"] = ttl_seconds
+        if offer_expires_at:
+            body["offerExpiresAt"] = offer_expires_at
+        if location:
+            body["location"] = location
         return self._http.request("POST", "/api/v1/messaging/messages", body)
 
     def send_text(self, text: str, *, customer_id: Optional[int] = None, phone: Optional[str] = None,
@@ -133,7 +140,9 @@ class BusinessClient:
         return self.me("POST", f"/customers/{customer_id}/consent", {"channel": channel, "granted": granted, "source": source})
 
     def create_template(self, name: str, category: str, content: str, **extras: Any) -> Any:
-        """category "marketing" | "utility"; extras: header, footer, buttons, mediaUrl. NeuraTalk reviews it first."""
+        """category "marketing" | "utility"; extras: header, footer, buttons, mediaUrl, and one layout:
+        carousel={"cards": [...]}, offer={"text", "validHours"} (marketing), headerLocation={latitude, longitude, ...}.
+        NeuraTalk reviews it first."""
         return self.me("POST", "/broadcast-templates", {"name": name, "category": category, "content": content, **extras})
 
     def credits(self) -> Any:

@@ -16,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getAuthToken } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { serverMessage } from "@/lib/server-message";
-import { AddressRequestButton, CarouselCards, ContactCard, ContactCards, effectivePrice, LocationRequestButton, PriceTag, MessageButtons, MessageListMenu, PaymentCard, type DeliveryAddress, type ExtrasMeta } from "@/components/BusinessMessageExtras";
+import { AddressRequestButton, CarouselCards, ContactCard, ContactCards, effectivePrice, LocationRequestButton, OfferBanner, offerEnded, PriceTag, MessageButtons, MessageListMenu, PaymentCard, type DeliveryAddress, type ExtrasMeta } from "@/components/BusinessMessageExtras";
 
 /**
  * P1-3 / P1-3A / P1-4: smallest production-quality consumer UI for
@@ -590,8 +590,11 @@ export default function BusinessChatPage() {
           </div>
         ) : (
           <>
-            <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
-              <div className="max-w-2xl mx-auto space-y-4">
+            {/* The scroll area's inner box is display:table by default, which lets a wide row of
+                cards stretch the whole chat past a phone screen (cut off on the right). Block keeps
+                it to the screen width; card rows scroll sideways on their own. */}
+            <ScrollArea className="flex-1 p-4 [&_[data-radix-scroll-area-viewport]>div]:!block" ref={scrollAreaRef}>
+              <div className="max-w-2xl mx-auto space-y-4 min-w-0">
                 {messagesQuery.isLoading ? (
                   <div className="flex justify-center py-8" data-testid="loading-business-chat-messages">
                     <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -614,8 +617,8 @@ export default function BusinessChatPage() {
                     const products = message.metadata?.products ?? [];
                     return (
                       <div key={message.id} className="space-y-1.5">
-                      {products.length > 0 && !isMine && message.metadata?.header && (
-                        <p className="text-sm font-semibold">{message.metadata.header}</p>
+                      {!isMine && message.metadata?.header && (
+                        <p className="text-sm font-semibold" data-testid={`message-header-${message.id}`}>{message.metadata.header}</p>
                       )}
                       {products.length > 0 && !isMine && (message.metadata?.productSections?.length
                         ? message.metadata.productSections.map((sec) => ({ title: sec.title as string | null, items: products.filter((p) => sec.itemIds.includes(p.id)) }))
@@ -638,6 +641,22 @@ export default function BusinessChatPage() {
                         </div>
                         </div>
                       ))}
+                      {!isMine && message.metadata?.location && (
+                        <div className={cn("flex", isMine && "justify-end")}>
+                        <a
+                          href={`https://www.google.com/maps?q=${message.metadata.location.latitude},${message.metadata.location.longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-primary underline"
+                          data-testid={`open-location-${message.id}`}
+                        >
+                          <MapPin className="w-3.5 h-3.5" aria-hidden />{!isMine && message.metadata.location.name ? `${message.metadata.location.name} · Open in Maps` : "Open in Maps"}
+                        </a>
+                        </div>
+                      )}
+                      {!isMine && message.metadata?.offer && (
+                        <div className="max-w-[85%] sm:max-w-[70%]"><OfferBanner offer={message.metadata.offer} /></div>
+                      )}
                       {/* The original text goes in secondaryContent when a translation is shown.
                           A contact or payment card from the business is shown on its own, like WhatsApp. */}
                       {!(!isMine && (message.metadata?.contact || message.metadata?.payment)) && <ChatMessage
@@ -665,7 +684,10 @@ export default function BusinessChatPage() {
                         senderName={isMine ? undefined : businessName}
                         status={isMine && message.deliveryToBusiness ? TICK_LABEL[message.deliveryToBusiness] ?? null : null}
                       />}
-                      {message.metadata?.location && (
+                      {!isMine && message.metadata?.footer && (
+                        <p className="text-xs text-muted-foreground" data-testid={`message-footer-${message.id}`}>{message.metadata.footer}</p>
+                      )}
+                      {isMine && message.metadata?.location && (
                         <div className={cn("flex", isMine && "justify-end")}>
                         <a
                           href={`https://www.google.com/maps?q=${message.metadata.location.latitude},${message.metadata.location.longitude}`}
@@ -674,14 +696,14 @@ export default function BusinessChatPage() {
                           className="inline-flex items-center gap-1 text-xs text-primary underline"
                           data-testid={`open-location-${message.id}`}
                         >
-                          <MapPin className="w-3.5 h-3.5" aria-hidden />Open in Maps
+                          <MapPin className="w-3.5 h-3.5" aria-hidden />{!isMine && message.metadata.location.name ? `${message.metadata.location.name} · Open in Maps` : "Open in Maps"}
                         </a>
                         </div>
                       )}
                       {!isMine && (message.metadata?.buttons?.length || message.metadata?.list || message.metadata?.contact || message.metadata?.contacts?.length || message.metadata?.carousel || message.metadata?.addressRequest || message.metadata?.payment || message.metadata?.locationRequest) && (
                         <div className="max-w-[85%] sm:max-w-[70%]" data-testid={`business-extras-${message.id}`}>
                           {message.metadata?.buttons?.length ? (
-                            <MessageButtons buttons={message.metadata.buttons} tappedId={tappedReply(message.id)} onReply={(id) => replyWithButton(message.id, id)} />
+                            <MessageButtons buttons={message.metadata.buttons} tappedId={tappedReply(message.id)} onReply={(id) => replyWithButton(message.id, id)} offerEnded={offerEnded(message.metadata.offer)} />
                           ) : null}
                           {message.metadata?.list && (
                             <MessageListMenu list={message.metadata.list} pickedId={tappedReply(message.id)} onPick={(id) => replyWithButton(message.id, id)} />

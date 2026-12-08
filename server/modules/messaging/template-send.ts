@@ -160,15 +160,115 @@ export type MessageCarousel = z.infer<typeof messageCarouselSchema>;
 export const templateHeaderSchema = z.string().trim().max(60).optional();
 export const templateFooterSchema = z.string().trim().max(60).optional();
 
-/** Header/footer/buttons a template version carries, as message metadata. */
-export function templateMessageExtras(version: { metadata: unknown }): Record<string, unknown> {
-  const meta = (version.metadata ?? {}) as { header?: unknown; footer?: unknown };
+/**
+ * Limited-time offer template (WhatsApp "limited_time_offer", marketing only):
+ * an offer line up to 16 characters and, optionally, an end time shown as a
+ * countdown; once it passes the chat shows "Offer ended" and hides the code.
+ * The end time is given when sending (offerExpiresAt), or else is
+ * `validHours` after the message is sent (so broadcasts work too).
+ */
+export const templateOfferSchema = z.object({
+  text: z.string().trim().min(1).max(16, "The offer line is up to 16 characters"),
+  validHours: z.number().int().min(1).max(720).optional(),
+});
+/** Location header: a map pin above the text. Stored on the template as the default; a send may give another. */
+export const templateLocationSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  name: z.string().trim().max(100).optional(),
+  address: z.string().trim().max(300).optional(),
+});
+/** The template layouts beyond plain text (carousel / limited-time offer / location header). */
+export const templateLayoutSchema = {
+  carousel: messageCarouselSchema.optional(),
+  offer: templateOfferSchema.optional(),
+  headerLocation: templateLocationSchema.optional(),
+};
+/** Values given at send time for those layouts. */
+export const templateSendValuesSchema = {
+  offerExpiresAt: z.string().datetime({ offset: true }).optional(),
+  location: templateLocationSchema.optional(),
+};
+
+/** WhatsApp's rules for how the layouts combine; null when fine. */
+export function templateLayoutError(t: {
+  category: string; content: string; header?: string; footer?: string; mediaUrl?: string;
+  buttons?: Array<{ type: string; code?: string }>;
+  carousel?: MessageCarousel; offer?: z.infer<typeof templateOfferSchema>; headerLocation?: z.infer<typeof templateLocationSchema>;
+}): string | null {
+  const layouts = [t.carousel, t.offer, t.headerLocation].filter(Boolean).length;
+  if (layouts > 1) return "Use one of: carousel, limited-time offer or location header.";
+  if (t.carousel) {
+    if (t.header || t.footer || t.mediaUrl || t.buttons?.length) return "A carousel template has text above the cards only: buttons and photos go on the cards.";
+    const kinds = new Set(t.carousel.cards.map((c) => c.media.mimeType.split("/")[0]));
+    if (kinds.size > 1) return "Every card uses a photo, or every card uses a video.";
+  }
+  if (t.offer) {
+    if (t.category !== MESSAGE_CATEGORY.MARKETING) return "A limited-time offer is a marketing template.";
+    if (t.content.length > 600) return "A limited-time offer's text is up to 600 characters.";
+    if (t.footer) return "A limited-time offer has no footer.";
+    if (t.header) return "A limited-time offer's header is a photo or video, not text.";
+    if (!t.buttons?.some((b) => b.type === "url")) return "A limited-time offer needs a website button.";
+    if (t.buttons.some((b) => b.type === "copy_code" && String(b.code ?? "").length > 15)) return "An offer code is up to 15 characters.";
+  }
+  if (t.headerLocation && (t.header || t.mediaUrl)) return "The header is the location: remove the header text or photo.";
+  return null;
+}
+
+/** Makes each carousel card's photo/video readable by customers (it was reviewed with the text). */
+export async function prepareCarouselMedia(ownerUserId: number, carousel: MessageCarousel): Promise<MessageCarousel> {
+  const cards = [];
+  for (const card of carousel.cards) {
+    const media = await prepareTemplateMedia(ownerUserId, card.media.url);
+    if (media.mediaType === "document") throw new TemplateSendError("Cards use a photo or a video.", "MEDIA_TYPE");
+    cards.push({ ...card, media: { url: media.mediaUrl, mimeType: media.mimeType } });
+  }
+  return { cards };
+}
+
+/** Saves the layout fields into a version's metadata (only the given ones). */
+export function layoutMetadata(t: { carousel?: MessageCarousel; offer?: unknown; headerLocation?: unknown }): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (t.carousel) out.carousel = t.carousel;
+  if (t.offer) out.offer = t.offer;
+  if (t.headerLocation) out.headerLocation = t.headerLocation;
+  return out;
+}
+
+export interface TemplateSendValues { offerExpiresAt?: string; location?: z.infer<typeof templateLocationSchema> }
+
+/** Header/footer/buttons (and carousel / offer / location) a template version carries, as message metadata. */
+export function templateMessageExtras(version: { metadata: unknown }, send: TemplateSendValues = {}, now = new Date()): Record<string, unknown> {
+  const meta = (version.metadata ?? {}) as { header?: unknown; footer?: unknown; carousel?: unknown; offer?: unknown; headerLocation?: unknown };
   const out: Record<string, unknown> = {};
   const buttons = templateButtons(version);
   if (buttons.length) out.buttons = buttons;
   if (typeof meta.header === "string" && meta.header.trim()) out.header = meta.header.trim().slice(0, 60);
   if (typeof meta.footer === "string" && meta.footer.trim()) out.footer = meta.footer.trim().slice(0, 60);
+  const carousel = messageCarouselSchema.safeParse(meta.carousel);
+  if (meta.carousel && carousel.success) out.carousel = carousel.data;
+  const offer = templateOfferSchema.safeParse(meta.offer);
+  if (meta.offer && offer.success) {
+    const ends = send.offerExpiresAt ? new Date(send.offerExpiresAt)
+      : offer.data.validHours ? new Date(now.getTime() + offer.data.validHours * 3600_000) : null;
+    out.offer = { text: offer.data.text, ...(ends ? { expiresAt: ends.toISOString() } : {}) };
+  }
+  const pin = templateLocationSchema.safeParse(meta.headerLocation);
+  if (meta.headerLocation && pin.success) out.location = send.location ?? pin.data;
   return out;
+}
+
+/** Send-time values that don't fit the template; null when fine. */
+export function templateSendValuesError(version: { metadata: unknown }, send: TemplateSendValues, now = new Date()): string | null {
+  const meta = (version.metadata ?? {}) as { offer?: unknown; headerLocation?: unknown };
+  if (send.offerExpiresAt) {
+    if (!meta.offer) return "offerExpiresAt is only for a limited-time offer template.";
+    const at = new Date(send.offerExpiresAt).getTime();
+    if (!(at > now.getTime() + 60_000)) return "The offer must end in the future.";
+    if (at > now.getTime() + 30 * 24 * 3600_000) return "An offer can run up to 30 days.";
+  }
+  if (send.location && !meta.headerLocation) return "location is only for a template with a location header.";
+  return null;
 }
 
 /** Buttons stored on a template version (metadata.buttons), if any. */
@@ -289,6 +389,21 @@ export async function prepareTemplateMedia(ownerUserId: number, path: string): P
   return { mediaType: kind, mediaUrl: path, mimeType: mime };
 }
 
+/**
+ * The {{name}} in a template: the saved name, else the customer's own
+ * NeuraTalk profile name, else "there" -- never "Hi ," or a phone number.
+ * Used by single sends and broadcasts alike.
+ */
+export async function customerGreetingName(customer: { name: string | null; linkedUserId: number | null }): Promise<string> {
+  const looksLikeName = (s: string | null | undefined) => /[^\d\s+()-]/.test(s ?? "");
+  if (looksLikeName(customer.name)) return customer.name!.trim();
+  if (customer.linkedUserId) {
+    const [u] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, customer.linkedUserId));
+    if (looksLikeName(u?.displayName)) return u!.displayName!.trim();
+  }
+  return "there";
+}
+
 export interface SendTemplateInput {
   businessId: number;
   customerId: number;
@@ -296,6 +411,10 @@ export interface SendTemplateInput {
   variables?: Record<string, unknown>;
   /** Time-to-live in seconds (WhatsApp ranges per category; see pricing.ts TTL_RULES). Default: 30 days. */
   ttlSeconds?: number;
+  /** Limited-time offer: when it ends (else the template's validHours after sending). */
+  offerExpiresAt?: string;
+  /** Location-header template: the pin to show (else the template's saved one). */
+  location?: TemplateSendValues["location"];
 }
 
 export interface SendTemplateResult {
@@ -330,6 +449,9 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
   const { ttlError, setMessageExpiry } = await import("./pricing");
   const badTtl = ttlError(template.category, input.ttlSeconds);
   if (badTtl) throw new TemplateSendError(badTtl, "BAD_TTL");
+  const sendValues: TemplateSendValues = { offerExpiresAt: input.offerExpiresAt, location: input.location };
+  const badValues = templateSendValuesError(version, sendValues);
+  if (badValues) throw new TemplateSendError(badValues, "BAD_TEMPLATE_VALUES");
 
   // A template customers reacted badly to is paused (3 h, 6 h) or turned off, like WhatsApp.
   const { checkTemplate, blockedMessage } = await import("./template-quality");
@@ -346,13 +468,7 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
     const values: Record<string, unknown> = { ...(input.variables ?? {}) };
     const declared = ((version.variables as TemplateVariableDeclaration[]) ?? []);
     if (declared.some((d) => d.name === "name") && (values.name === undefined || values.name === "")) {
-      // Saved name, else the customer's own NeuraTalk profile name, else "there" -- never "Hi ," or a phone number.
-      let name = /[^\d\s+()-]/.test(customer.name ?? "") ? customer.name!.trim() : "";
-      if (!name && customer.linkedUserId) {
-        const [u] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, customer.linkedUserId));
-        if (/[^\d\s+()-]/.test(u?.displayName ?? "")) name = u!.displayName!.trim();
-      }
-      values.name = name || "there";
+      values.name = await customerGreetingName(customer);
     }
     rendered = renderTemplateContent(version.content, declared, values).rendered;
   } catch (err) {
@@ -391,7 +507,7 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
       category: template.category,
       content: rendered,
       templateId: template.id,
-      metadata: templateMessageExtras(version),
+      metadata: templateMessageExtras(version, sendValues),
     }).returning();
     await recordMessageCharge(tx, message.id, quote);
     if (input.ttlSeconds) await setMessageExpiry(tx, message.id, input.ttlSeconds);

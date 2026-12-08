@@ -93,8 +93,10 @@ class TypingPinger {
 /// [onQuickReply] is null when the viewer can't tap them (the business itself).
 /// Like WhatsApp: with more than 3 buttons, 2 show and "See all options" opens the rest.
 class MessageButtonsView extends StatefulWidget {
-  const MessageButtonsView({super.key, required this.buttons, this.onQuickReply, this.tappedId});
+  const MessageButtonsView({super.key, required this.buttons, this.onQuickReply, this.tappedId, this.offerEnded = false});
   final List buttons;
+  /// A limited-time offer that has ended: its code can't be copied any more (like WhatsApp).
+  final bool offerEnded;
   final void Function(Map button)? onQuickReply;
   /// The quick reply this customer already chose, if any.
   final String? tappedId;
@@ -149,10 +151,10 @@ class _MessageButtonsViewState extends State<MessageButtonsView> {
                 size: 16,
               ),
               label: Text(
-                b['type'] == 'copy_code' ? '${b['title']}  ${b['code']}' : '${b['title']}',
+                b['type'] == 'copy_code' ? (widget.offerEnded ? 'Offer ended' : '${b['title']}  ${b['code']}') : '${b['title']}',
                 overflow: TextOverflow.ellipsis,
               ),
-              onPressed: b['type'] == 'quick_reply'
+              onPressed: b['type'] == 'copy_code' && widget.offerEnded ? null : b['type'] == 'quick_reply'
                   ? (onQuickReply == null || tappedId != null ? null : () => onQuickReply(b))
                   : () => _open(context, b),
             ),
@@ -588,6 +590,73 @@ class AddressCardView extends StatelessWidget {
         if (line1.isNotEmpty) Text(line1, style: TextStyle(color: AppColors.textSecondary)),
         Text([v('address'), v('landmark_area')].where((x) => x.isNotEmpty).join(', '), style: TextStyle(color: AppColors.textSecondary)),
         Text('${v('city')}, ${v('state')} ${v('in_pin_code')}', style: TextStyle(color: AppColors.textSecondary)),
+      ]),
+    );
+  }
+}
+
+
+/// Has a limited-time offer ended?
+bool offerHasEnded(Map? offer) {
+  final at = DateTime.tryParse('${offer?['expiresAt'] ?? ''}');
+  return at != null && !at.isAfter(DateTime.now());
+}
+
+/// "Ends in 2 days 5 hours" for a limited-time offer.
+String offerCountdown(DateTime ends, DateTime now) {
+  final d = ends.difference(now);
+  if (d.inSeconds <= 0) return 'Offer ended';
+  String part(int n, String w) => '$n $w${n == 1 ? '' : 's'}';
+  if (d.inDays > 0) return 'Ends in ${part(d.inDays, 'day')}${d.inHours % 24 > 0 ? ' ${part(d.inHours % 24, 'hour')}' : ''}';
+  if (d.inHours > 0) return 'Ends in ${part(d.inHours, 'hour')}${d.inMinutes % 60 > 0 ? ' ${part(d.inMinutes % 60, 'minute')}' : ''}';
+  return 'Ends in ${part(d.inMinutes < 1 ? 1 : d.inMinutes, 'minute')}';
+}
+
+/// The offer line and countdown above a limited-time offer (WhatsApp limited_time_offer).
+class OfferBannerView extends StatefulWidget {
+  const OfferBannerView({super.key, required this.offer});
+  final Map offer;
+
+  @override
+  State<OfferBannerView> createState() => _OfferBannerViewState();
+}
+
+class _OfferBannerViewState extends State<OfferBannerView> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.offer['expiresAt'] != null) _tick = Timer.periodic(const Duration(seconds: 30), (_) { if (mounted) setState(() {}); });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ends = DateTime.tryParse('${widget.offer['expiresAt'] ?? ''}');
+    final ended = offerHasEnded(widget.offer);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: ended ? AppColors.border.withValues(alpha: 0.3) : AppColors.cyan.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: ended ? AppColors.border : AppColors.cyan.withValues(alpha: 0.4)),
+      ),
+      child: Row(children: [
+        Icon(Icons.local_offer_outlined, size: 18, color: ended ? AppColors.textMuted : AppColors.cyan),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${widget.offer['text'] ?? ''}', style: TextStyle(color: ended ? AppColors.textMuted : AppColors.ink, fontSize: 14, fontWeight: FontWeight.w700)),
+            if (ends != null) Text(offerCountdown(ends, DateTime.now()), style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+          ]),
+        ),
       ]),
     );
   }

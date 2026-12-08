@@ -184,6 +184,23 @@ All sent to `POST /api/v1/me/conversations/:id/messages`, inside the 24-hour win
 - `customer.preferences`: offers stopped or resumed.
 - `message.played`
 
+## Template layouts
+
+Create with `POST /api/v1/me/broadcast-templates` (or the dashboard → Messaging → Templates → Layout). A template has at most one of these. NeuraTalk reviews the layout together with the text.
+
+| Layout | Field | Rules |
+|---|---|---|
+| Carousel | `carousel: { cards: [...] }` | 2–10 cards. Each card is an uploaded photo or video (all cards the same kind), text up to 160 characters, and one website button or 1–2 quick replies, the same on every card. No header, footer, top photo or buttons on the template itself. |
+| Limited-time offer | `offer: { text, validHours? }` | Marketing only. `text` up to 16 characters. The message is up to 600 characters. There is no footer and no text header. It needs a website button; a copy code is up to 15 characters. |
+| Location header | `headerLocation: { latitude, longitude, name?, address? }` | A map pin above the text. No text header or photo. |
+
+When you send (`POST /api/v1/messaging/messages`, or from the inbox):
+
+- `offerExpiresAt` is an ISO time from 1 minute to 30 days ahead. Without it, the offer ends `validHours` after sending, which is also how broadcasts work. Customers see a countdown. Once the offer ends, the chat shows "Offer ended" and the code can't be copied.
+- `location` replaces the template's saved pin for this one send.
+
+Website buttons on carousel cards are tracked links (link clicks in template analytics), like other template buttons. Quick-reply taps on a card come back as `message.received` with `buttonReply`.
+
 ## SDKs
 
 TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:
