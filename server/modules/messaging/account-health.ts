@@ -21,7 +21,7 @@
 import { db } from "../../db";
 import { organizations, customers, customerConsents, campaigns, campaignRecipients, abuseReports, CAMPAIGN_RECIPIENT_STATUS, CUSTOMER_CONSENT_STATUS } from "@shared/schema";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
-import { listPolicyActions, isRestricted, type PolicyAction } from "./policy";
+import { listPolicyActions, enforcementOf, strikesOf, type PolicyAction, type EnforcementLevel } from "./policy";
 import { getMessagePricesFor } from "./pricing";
 
 /** "Unlimited" is stored as this number so every comparison keeps working. */
@@ -59,8 +59,10 @@ export interface AccountHealth {
   nextTier: number | null;
   /** Plain-language next step for the business. */
   advice: string;
-  /** NeuraTalk restricted campaigns (latest restriction, until lifted). */
-  restriction: { reason: string; since: string } | null;
+  /** NeuraTalk restricted / locked / disabled the account (null when nothing is in force). */
+  restriction: { reason: string; since: string; level: Exclude<EnforcementLevel, "none">; until: string | null; actionId: number } | null;
+  /** Active strikes in the last year (overturned ones don't count). */
+  strikes: number;
   /** Warnings / restrictions / lifts from NeuraTalk, newest first. */
   notices: PolicyAction[];
   /** What each message costs now (paise). */
@@ -174,8 +176,12 @@ async function saveLimit(businessId: number, limit: StoredLimit): Promise<void> 
 }
 
 function adviceFor(h: Omit<AccountHealth, "advice">): string {
+  if (h.restriction?.level === "locked" || h.restriction?.level === "disabled") {
+    return `NeuraTalk ${h.restriction.level} your account: ${h.restriction.reason} No messages can be sent. If you think this is wrong, ask for a review below.`;
+  }
   if (h.restriction) {
-    return `NeuraTalk has paused your campaigns: ${h.restriction.reason} Replies to customers still work. Contact support after fixing this.`;
+    const until = h.restriction.until ? ` until ${new Date(h.restriction.until).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}` : "";
+    return `NeuraTalk paused your campaigns${until}: ${h.restriction.reason} Replies to customers still work. If you think this is wrong, ask for a review below.`;
   }
   if (h.quality === "low") {
     return "Many customers blocked you, turned off your offers or reported you this week. Send fewer promotions, only to people who asked for them. Your limit can't go up until this improves, and templates customers dislike get paused.";
@@ -238,13 +244,18 @@ export async function getAccountHealth(businessId: number): Promise<AccountHealt
     await saveLimit(businessId, stored);
   }
 
-  const [notices, prices] = await Promise.all([listPolicyActions(businessId, 10), getMessagePricesFor(businessId)]);
-  const restricted = isRestricted(notices);
+  const [history, prices] = await Promise.all([listPolicyActions(businessId, 50), getMessagePricesFor(businessId)]);
+  const notices = history.slice(0, 10);
+  const enforcement = enforcementOf(history);
+  const restricted = enforcement.action;
 
   const base: Omit<AccountHealth, "advice"> = {
     quality,
     tier,
-    restriction: restricted ? { reason: restricted.reason, since: restricted.createdAt } : null,
+    restriction: restricted && enforcement.level !== "none"
+      ? { reason: restricted.reason, since: restricted.createdAt, level: enforcement.level, until: enforcement.until, actionId: restricted.id }
+      : null,
+    strikes: strikesOf(history),
     notices,
     prices: { marketingPaise: prices.marketingPaise, utilityPaise: prices.utilityPaise, otpPaise: prices.otpPaise },
     // Like WhatsApp since Oct 2025: low quality doesn't lower the limit (templates get paused instead).

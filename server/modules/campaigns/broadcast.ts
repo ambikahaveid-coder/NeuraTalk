@@ -105,7 +105,8 @@ export function registerBroadcastRoutes(expressApp: Express): void {
         header: ((latest?.metadata ?? {}) as { header?: string }).header ?? null,
         footer: ((latest?.metadata ?? {}) as { footer?: string }).footer ?? null,
         ...layoutMetadata((latest?.metadata ?? {}) as Parameters<typeof layoutMetadata>[0]),
-        rejectionReason: review?.status === "rejected" ? review.reason : null,
+        // Only while still rejected: an approved appeal clears it.
+        rejectionReason: latest?.status === "rejected" ? (latest.rejectionReason ?? (review?.status === "rejected" ? review.reason : null)) : null,
       };
     });
     return res.json({ success: true, templates: items });

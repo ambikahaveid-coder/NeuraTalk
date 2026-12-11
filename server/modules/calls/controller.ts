@@ -462,6 +462,11 @@ export async function initiate(req: Request, res: Response) {
     if (parsed.data.asBusiness && user.organizationId) {
       const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, user.organizationId));
       if (org?.name) callerName = org.name;
+      const { getEnforcement } = await import("../messaging/policy");
+      const enforcement = await getEnforcement(user.organizationId);
+      if (enforcement.level === "locked" || enforcement.level === "disabled") {
+        return res.status(403).json({ code: enforcement.level === "locked" ? "ACCOUNT_LOCKED" : "ACCOUNT_DISABLED", message: `NeuraTalk ${enforcement.level} this business account: ${enforcement.action!.reason}` });
+      }
       const perms = await import("../messaging/call-permissions");
       const customerId = await perms.customerForCallee(user.organizationId, calleeUser?.id ?? null, normalizedPhone || null);
       if (!customerId) {

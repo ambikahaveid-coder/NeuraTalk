@@ -237,6 +237,7 @@ export function registerCatalogRoutes(app: Express): void {
         res.status(201).json({ success: true, message: sent.message });
       } catch (error) {
         const name = (error as Error)?.name;
+        { const { enforcementErrorBody } = await import("./policy"); const locked = enforcementErrorBody(error); if (locked) return res.status(403).json({ success: false, ...locked }); }
         if (name === "ServiceWindowClosedError") return res.status(409).json({ success: false, code: "SERVICE_WINDOW_CLOSED", error: "The customer hasn't written in the last 24 hours. Send an approved template instead." });
         if (name === "NotFoundError") return res.status(404).json({ success: false, error: "Conversation not found" });
         if (name === "NotYourAssignmentError") return res.status(403).json({ success: false, error: "This conversation is assigned to someone else" });

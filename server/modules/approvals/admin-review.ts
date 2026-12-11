@@ -18,7 +18,7 @@ import { approveRequest, rejectRequest, AlreadyDecidedError, NotFoundError, Vali
 import { getAccountHealth, setMessagingLimit, MESSAGING_TIERS, type AccountHealth } from "../messaging/account-health";
 import { getMessagePrices, setMessagePrices, WHATSAPP_INDIA_REFERENCE } from "../messaging/pricing";
 import { listTemplateQuality, reenableTemplate } from "../messaging/template-quality";
-import { addPolicyAction, listPolicyActions } from "../messaging/policy";
+import { addPolicyAction, listPolicyActions, enforcementOf, strikesOf, nextLadderStep, RESTRICTION_DAYS } from "../messaging/policy";
 import { sendPushNotification } from "../../firebase-admin";
 
 const TEMPLATE_RESOURCE = "template_version";
@@ -212,32 +212,45 @@ export function registerTemplateReviewRoutes(app: Express): void {
   app.get("/api/admin/companies/:id/policy-actions", requireAuth, requireSuperAdmin, async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ success: false, error: "Invalid company" });
-    return res.json({ success: true, actions: await listPolicyActions(id, 50) });
+    const actions = await listPolicyActions(id, 50);
+    const strikes = strikesOf(actions);
+    // The ladder (WhatsApp policy enforcement): what the next violation should get.
+    return res.json({ success: true, actions, strikes, enforcement: enforcementOf(actions), suggested: nextLadderStep(strikes), restrictionDays: RESTRICTION_DAYS });
   });
   app.post("/api/admin/companies/:id/policy-actions", requireAuth, requireSuperAdmin, async (req, res) => {
     const id = Number(req.params.id);
     const parsed = z.object({
-      action: z.enum(["warning", "restricted", "lifted"]),
+      action: z.enum(["warning", "restricted", "locked", "disabled", "lifted"]),
       reason: z.string().trim().min(5, "Write the reason the business will see.").max(1000),
       reportId: z.number().int().positive().optional(),
+      // A restriction lasts 1, 3, 7 or 30 days and then ends by itself; leave out for "until lifted".
+      days: z.number().int().refine((d) => (RESTRICTION_DAYS as readonly number[]).includes(d), "Pick 1, 3, 7 or 30 days").optional(),
     }).safeParse(req.body ?? {});
     if (!Number.isSafeInteger(id) || id <= 0 || !parsed.success) {
       return res.status(400).json({ success: false, error: parsed.success ? "Invalid company" : parsed.error.issues[0]?.message });
     }
     const [org] = await db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(eq(organizations.id, id));
     if (!org) return res.status(404).json({ success: false, error: "Company not found" });
-    const action = await addPolicyAction(id, parsed.data.action, parsed.data.reason, req.user!.id, parsed.data.reportId);
+    if (parsed.data.action === "lifted" && enforcementOf(await listPolicyActions(id, 50)).level === "none") {
+      return res.status(409).json({ success: false, error: "Nothing is in force for this business." });
+    }
+    const action = await addPolicyAction(id, parsed.data.action, parsed.data.reason, req.user!.id, parsed.data.reportId, parsed.data.days);
     const { emitBusinessEvent } = await import("../webhooks/service");
     emitBusinessEvent(id, "account.update", {
-      event: action.action === "restricted" ? "ACCOUNT_RESTRICTED" : action.action === "lifted" ? "RESTRICTION_LIFTED" : "ACCOUNT_WARNING",
-      reason: action.reason, at: action.createdAt,
+      event: ({ restricted: "ACCOUNT_RESTRICTED", locked: "ACCOUNT_LOCKED", disabled: "ACCOUNT_DISABLED", lifted: "RESTRICTION_LIFTED", warning: "ACCOUNT_WARNING" } as const)[action.action],
+      reason: action.reason, at: action.createdAt, ...(action.expiresAt ? { until: action.expiresAt } : {}),
     });
     logger.info("MessagingPolicy", "Policy action on business", { businessId: id, action: action.action, by: req.user!.id });
     // Tell the business's admins right away.
     const admins = await db.select({ id: users.id }).from(users)
       .where(and(eq(users.organizationId, id), eq(users.role, "company_admin")));
-    const title = action.action === "warning" ? "Warning from NeuraTalk"
-      : action.action === "restricted" ? "NeuraTalk paused your campaigns" : "Your campaigns can run again";
+    const title = ({
+      warning: "Warning from NeuraTalk",
+      restricted: parsed.data.days ? `NeuraTalk paused your campaigns for ${parsed.data.days} day${parsed.data.days === 1 ? "" : "s"}` : "NeuraTalk paused your campaigns",
+      locked: "NeuraTalk locked your business account",
+      disabled: "NeuraTalk disabled your business account",
+      lifted: "Your business account is back to normal",
+    } as const)[action.action];
     for (const admin of admins) {
       sendPushNotification(admin.id, { title, body: action.reason, data: { type: "business_notice", businessId: String(id) } }).catch(() => {});
     }

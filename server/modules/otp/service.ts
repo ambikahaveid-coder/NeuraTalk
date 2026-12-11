@@ -298,6 +298,8 @@ export interface CreateChallengeInput {
 export async function createChallenge(businessId: number, actorUserId: number, input: CreateChallengeInput) {
   const { purpose } = input;
   assertValidPurpose(purpose);
+  const { assertBusinessMaySend } = await import("../messaging/policy");
+  await assertBusinessMaySend(businessId);
 
   return db.transaction(async (tx) => {
     const [business] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, businessId));
@@ -437,6 +439,8 @@ export async function verifyChallenge(businessId: number, actorUserId: number | 
  * the caller must wait for expiry or start a fresh POST .../challenges.
  */
 export async function resendChallenge(businessId: number, actorUserId: number, challengeId: number) {
+  const { assertBusinessMaySend } = await import("../messaging/policy");
+  await assertBusinessMaySend(businessId);
   return db.transaction(async (tx) => {
     const challenge = await getOwnedChallenge(tx, businessId, challengeId);
     if (challenge.status !== OTP_CHALLENGE_STATUS.PENDING) {

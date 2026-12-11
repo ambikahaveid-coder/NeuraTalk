@@ -863,6 +863,9 @@ export async function sendUserInitiatedMessage(
  * own id.
  */
 export async function sendBusinessAgentMessage(input: CreateMessageInput): Promise<CreateMessageResult> {
+  // A locked or disabled business sends nothing (policy.ts), not even replies.
+  const { assertBusinessMaySend } = await import("./policy");
+  await assertBusinessMaySend(input.businessId);
   // 24-hour rule: a business types freely only to a customer who wrote in
   // the last 24 hours; otherwise it sends an approved template.
   if (!input.systemUpdate) {

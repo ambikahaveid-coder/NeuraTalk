@@ -194,6 +194,7 @@ export function registerChatPaymentRoutes(app: Express): void {
     } catch (error) {
       await db.execute(sql`DELETE FROM business_payment_requests WHERE id = ${created.id}`);
       const name = (error as Error)?.name;
+      { const { enforcementErrorBody } = await import("./policy"); const locked = enforcementErrorBody(error); if (locked) return res.status(403).json({ success: false, ...locked }); }
       if (name === "ServiceWindowClosedError") return res.status(409).json({ success: false, code: "SERVICE_WINDOW_CLOSED", error: "The customer hasn't written in the last 24 hours. Send an approved template instead." });
       if (name === "NotYourAssignmentError") return res.status(403).json({ success: false, error: "This conversation is assigned to someone else" });
       logger.error("Payments", "Payment request not sent", error as Error);

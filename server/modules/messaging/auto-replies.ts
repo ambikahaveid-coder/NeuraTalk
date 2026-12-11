@@ -30,6 +30,10 @@ async function sendAsBusiness(
   businessId: number, businessConversationId: number, conversationId: number, content: string, kind: string,
   extra: { messageType?: string; metadata?: Record<string, unknown> } = {},
 ): Promise<number | null> {
+  // No automatic messages from a locked or disabled business.
+  const { getEnforcement } = await import("./policy");
+  const enforcement = await getEnforcement(businessId).catch(() => null);
+  if (enforcement && (enforcement.level === "locked" || enforcement.level === "disabled")) return null;
   const messageId = await db.transaction(async (tx) => {
     const [business] = await tx.select().from(messagingParticipants).where(and(
       eq(messagingParticipants.conversationId, conversationId),

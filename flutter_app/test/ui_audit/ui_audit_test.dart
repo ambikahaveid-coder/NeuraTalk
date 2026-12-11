@@ -31,6 +31,7 @@ import 'package:neuratalk/business/business_shell.dart';
 import 'package:neuratalk/business/business_account.dart';
 import 'package:neuratalk/business/business_catalog_screen.dart';
 import 'package:neuratalk/business/business_groups_screen.dart';
+import 'package:neuratalk/business/business_tools_screen.dart';
 import 'store_assets.dart';
 
 final _fixturesPath = Platform.environment['UI_FIXTURES'];
@@ -207,6 +208,33 @@ void main() {
     screens['bgroups'] = (withAccount(const BusinessGroupsScreen()), groupData, bizMe);
     screens['bgroup_chat'] = (withAccount(const BusinessGroupChatScreen(groupId: 77)), groupData, bizMe);
     screens['bgroup_info'] = (withAccount(const BusinessGroupInfoScreen(groupId: 77)), groupData, bizMe);
+  }
+  // Business tools with a locked account, an overturned notice and a pending review request.
+  {
+    final org = ids['orgId'] as int;
+    final base = '/api/business/$org';
+    final now = DateTime.now().toUtc();
+    final lockedData = {
+      ...biz,
+      '$base/messaging/health': {'success': true, 'health': {
+        'quality': 'medium', 'tier': 2000, 'effectiveLimit': 0, 'pinned': false, 'usedLast24h': 0, 'reachedLast7d': 41,
+        'negative': {'blocks': 3, 'optOuts': 2, 'reports': 4}, 'negativeRatePercent': 9.7, 'nextTier': 10000, 'strikes': 3,
+        'advice': 'NeuraTalk locked your account.',
+        'restriction': {'reason': 'Offers kept going to customers who said stop.', 'since': now.toIso8601String(), 'level': 'locked', 'until': null, 'actionId': 31},
+        'notices': [
+          {'id': 31, 'action': 'locked', 'reason': 'Offers kept going to customers who said stop.', 'createdAt': now.toIso8601String()},
+          {'id': 30, 'action': 'restricted', 'reason': 'Too many reports on the Diwali offer.', 'createdAt': now.subtract(const Duration(days: 9)).toIso8601String(), 'expiresAt': now.subtract(const Duration(days: 6)).toIso8601String(), 'overturnedAt': now.subtract(const Duration(days: 5)).toIso8601String()},
+          {'id': 29, 'action': 'warning', 'reason': 'Customers report too many offers.', 'createdAt': now.subtract(const Duration(days: 20)).toIso8601String()},
+        ],
+        'prices': {'marketingPaise': 10, 'utilityPaise': 10, 'otpPaise': 15},
+      }},
+      '$base/appeals': {'success': true, 'appeals': [
+        {'id': 7, 'kind': 'policy', 'targetId': 31, 'message': 'Opt-ins are real.', 'status': 'pending', 'decisionNote': null},
+        {'id': 6, 'kind': 'policy', 'targetId': 30, 'message': 'Offer was asked for.', 'status': 'approved', 'decisionNote': 'Checked, removed.'},
+      ], 'appealable': {'policy': [29], 'templates': []}, 'rejectedTemplates': []},
+    };
+    final account = BusinessAccount(org)..business = {'id': org, 'name': 'Sri Lakshmi Sarees', 'verified': true};
+    screens['btools_locked'] = (ChangeNotifierProvider<BusinessAccount>.value(value: account, child: const Scaffold(body: BusinessToolsScreen())), lockedData, bizMe);
   }
   if (Platform.environment['STORE'] == '1') {
     final account = BusinessAccount(ids['orgId'] as int);

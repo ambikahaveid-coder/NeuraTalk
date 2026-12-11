@@ -26,7 +26,8 @@ import TemplateAnalyticsCard from "./TemplateAnalyticsCard";
 import FormsSection from "./FormsSection";
 import GroupsSection from "./GroupsSection";
 import { emptyLayout, layoutPayload, layoutProblem, TemplateLayoutFields, type LayoutState } from "./TemplateLayoutFields";
-import { QUALITY_LABEL, NOTICE_LABEL, TEMPLATE_QUALITY_LABEL, limitLabel, rupees, type AccountHealth, type TemplateQualityRow } from "@/lib/account-health";
+import { QUALITY_LABEL, TEMPLATE_QUALITY_LABEL, limitLabel, noticeTitle, rupees, type AccountHealth, type TemplateQualityRow } from "@/lib/account-health";
+import { AppealControl, useAppeals } from "./AppealsPanel";
 import { cn } from "@/lib/utils";
 import { PriceTag } from "@/components/BusinessMessageExtras";
 
@@ -44,7 +45,7 @@ interface Customer {
   linkedUserId: number | null; status: string; createdAt: string;
 }
 interface Template { id: number; name: string; category: string; versionCount?: number; createdAt: string }
-interface TemplateVersion { id: number; templateId: number; versionNumber: number; status: string; content: string; language: string }
+interface TemplateVersion { id: number; templateId: number; versionNumber: number; status: string; content: string; language: string; rejectionReason?: string | null }
 interface ApprovalRequest { id: number; resourceType: string; resourceId: number; requestedBy: number; status: string; createdAt: string; reason: string | null }
 interface Audience { id: number; name: string; memberCount?: number; status: string }
 interface Campaign {
@@ -206,6 +207,7 @@ function AccountHealthCard({ base }: { base: string }) {
   const tq = useQuery<{ templates: TemplateQualityRow[] }>({ queryKey: [base, "template-quality"], queryFn: () => call("GET", `${base}/template-quality`), retry: false });
   const rated = (tq.data?.templates ?? []).filter((t) => t.quality !== "unknown" || t.status !== "active");
   const h = q.data?.health;
+  const appeals = useAppeals(base, !!h);
   if (q.isLoading) return null;
   if (!h) return null;
   const quality = QUALITY_LABEL[h.quality];
@@ -243,19 +245,38 @@ function AccountHealthCard({ base }: { base: string }) {
           This week: {h.reachedLast7d.toLocaleString("en-IN")} customers reached · {h.negative.blocks} blocked you · {h.negative.optOuts} turned off offers · {h.negative.reports} reported you
         </p>
         {h.restriction && (
-          <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" role="alert">
-            <strong>Campaigns paused by NeuraTalk.</strong> {h.restriction.reason}
+          <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200 space-y-2" role="alert" data-testid="health-enforcement">
+            <p>
+              <strong>
+                {h.restriction.level === "locked" ? "Account locked by NeuraTalk. No messages can be sent."
+                  : h.restriction.level === "disabled" ? "Account disabled by NeuraTalk. No messages can be sent."
+                  : `Campaigns paused by NeuraTalk${h.restriction.until ? ` until ${new Date(h.restriction.until).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}.`}
+              </strong>{" "}
+              {h.restriction.reason}
+            </p>
+            {h.restriction.level === "restricted" && <p className="text-xs">Replies to customers who write first, order updates and codes still go.</p>}
+            <AppealControl base={base} kind="policy" targetId={h.restriction.actionId} what="NeuraTalk's decision on your account" overview={appeals.data} />
           </div>
         )}
-        <p className="text-sm" data-testid="text-health-advice">{h.advice}</p>
+        {/* The red box already says what's in force; the advice line would repeat it. */}
+        {!h.restriction && <p className="text-sm" data-testid="text-health-advice">{h.advice}</p>}
         {(h.notices?.length ?? 0) > 0 && (
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">Messages from NeuraTalk</p>
             {h.notices!.slice(0, 5).map((n) => (
-              <p key={n.id} className="text-xs">
-                <span className="font-semibold">{NOTICE_LABEL[n.action]}</span> · {new Date(n.createdAt).toLocaleDateString()} — {n.reason}
-              </p>
+              <div key={n.id} className="text-xs flex flex-wrap items-center gap-x-2 gap-y-1" data-testid={`health-notice-${n.id}`}>
+                <span>
+                  <span className={cn("font-semibold", n.overturnedAt && "line-through")}>{noticeTitle(n)}</span> · {new Date(n.createdAt).toLocaleDateString()} — {n.reason}
+                  {n.overturnedAt && <span className="ml-1 text-emerald-700 dark:text-emerald-300">Overturned after review</span>}
+                </span>
+                {n.action !== "lifted" && h.restriction?.actionId !== n.id && (
+                  <AppealControl base={base} kind="policy" targetId={n.id} what={`"${noticeTitle(n)}" from ${new Date(n.createdAt).toLocaleDateString()}`} overview={appeals.data} />
+                )}
+              </div>
             ))}
+            {typeof h.strikes === "number" && h.strikes > 0 && (
+              <p className="text-xs text-muted-foreground">{h.strikes} active {h.strikes === 1 ? "strike" : "strikes"} in the last year. More violations lead to longer pauses, then a lock.</p>
+            )}
           </div>
         )}
         {h.prices && (
@@ -587,6 +608,7 @@ function TemplatesSection(props: SectionProps) {
 }
 
 function TemplateVersions(props: SectionProps & { templateId: number }) {
+  const appeals = useAppeals(props.base);
   const versions = useQuery<{ versions: TemplateVersion[] }>({
     queryKey: [props.base, "templates", props.templateId, "versions"],
     queryFn: () => call("GET", `${props.base}/templates/${props.templateId}/versions`),
@@ -597,6 +619,12 @@ function TemplateVersions(props: SectionProps & { templateId: number }) {
         <div key={v.id} className="rounded-md bg-muted/40 p-2 text-sm">
           <div className="flex items-center justify-between mb-1"><span className="text-xs text-muted-foreground">Version {v.versionNumber} · ID {v.id}</span>{statusBadge(v.status)}</div>
           <p className="whitespace-pre-wrap">{v.content}</p>
+          {v.status === "rejected" && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid={`template-rejected-${v.id}`}>
+              {v.rejectionReason && <span className="text-red-700 dark:text-red-300">Rejected: {v.rejectionReason}</span>}
+              <AppealControl base={props.base} kind="template" targetId={v.id} what="NeuraTalk rejected this template" overview={appeals.data} />
+            </div>
+          )}
         </div>
       ))}
     </div>

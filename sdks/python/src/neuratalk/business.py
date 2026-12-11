@@ -149,6 +149,21 @@ class BusinessClient:
     def form_responses(self, form_id: int) -> Any:
         return self.me("GET", f"/forms/{form_id}/responses")
 
+    def account_health(self) -> Any:
+        """Quality, daily limit, what NeuraTalk has in force (restricted / locked / disabled, until), strikes and notices."""
+        return self.me("GET", "/messaging/health")
+
+    def appeals(self) -> Any:
+        """Your review requests, and which rejected templates / notices you can still ask NeuraTalk to review."""
+        return self.me("GET", "/appeals")
+
+    def request_review(self, kind: str, target_id: int, message: str) -> Any:
+        """kind "template" (template version id) or "policy" (notice id). Once per decision; message 20-2000 characters."""
+        return self.me("POST", "/appeals", {"kind": kind, "targetId": target_id, "message": message})
+
+    def withdraw_review(self, appeal_id: int) -> Any:
+        return self.me("DELETE", f"/appeals/{appeal_id}")
+
     # Groups (verified businesses): up to 8 customers join with the invite link; you can't add people yourself.
     def list_groups(self) -> Any:
         return self.me("GET", "/groups")

@@ -147,6 +147,8 @@ export async function triggerUtilityMessage(businessId: number, input: TriggerUt
   const { eventType, eventReference, customerId, templateVersionId } = input;
   assertValidEventType(eventType);
   if (!eventReference || !eventReference.trim()) throw new ValidationError("eventReference is required");
+  const { assertBusinessMaySend } = await import("../messaging/policy");
+  await assertBusinessMaySend(businessId);
 
   return db.transaction(async (tx) => {
     const [business] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, businessId));

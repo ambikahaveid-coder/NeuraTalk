@@ -113,6 +113,11 @@ export const ROUTES: Rule[] = [
   R("GET", "/account", "Business account summary"),
   R("GET", "/messaging-stats", "Sent, delivered, read and received in the last 30 days"),
   R("GET", "/credits", "Wallet balance, plan, prices and spending (read-only)"),
+  // Account health and policy enforcement (like WhatsApp's account_update + Business Support Home)
+  R("GET", "/messaging/health", "Quality rating, daily limit, restriction / lock / disable in force (with until), strikes and notices"),
+  R("GET", "/appeals", "Your review requests, and which rejected templates / NeuraTalk decisions you can still ask to review"),
+  R("POST", "/appeals", "Ask NeuraTalk to review a decision: { kind: template | policy, targetId (template version id or notice id), message (20-2000 chars) }. Once per decision"),
+  R("DELETE", "/appeals/:id", "Withdraw a pending review request"),
   // Webhooks: get customer messages, deliveries and reads pushed to your server (signed X-NeuraTalk-Signature)
   R("GET", "/webhooks", "Your webhooks", ORG),
   R("POST", "/webhooks", "Add a webhook: { url, subscribedEvents: [message.received, message.sent, message.delivered, message.read, message.failed] }. Returns the signing secret once", ORG),

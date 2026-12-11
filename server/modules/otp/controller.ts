@@ -25,6 +25,10 @@ function parseId(value: unknown): number | null {
 // single place that maps every OTP-domain error to an HTTP response, so a
 // future new error type can't accidentally leak something by omission).
 function handleServiceError(res: Response, error: unknown, fallbackMessage: string): Response {
+  const enforced = error as { name?: string; code?: string; status?: number; message?: string };
+  if (enforced?.code === "ACCOUNT_LOCKED" || enforced?.code === "ACCOUNT_DISABLED") {
+    return res.status(403).json({ success: false, code: enforced.code, error: enforced.message });
+  }
   if (error instanceof NotFoundError) return res.status(404).json({ success: false, error: error.message });
   if (error instanceof DuplicateChallengeError) return res.status(409).json({ success: false, error: error.message, existingChallengeId: error.existingChallengeId });
   if (error instanceof ValidationError) return badRequest(res, error.message);

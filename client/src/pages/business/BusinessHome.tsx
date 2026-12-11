@@ -77,7 +77,7 @@ export function BusinessHome({ businessId, businessName, verified, canManage, wa
     queryFn: () => get(`/api/business/${businessId}/messaging-stats`),
     enabled: businessId > 0,
   });
-  const health = useQuery<{ health: { quality: string; tier: number; restriction: { reason?: string } | null } }>({
+  const health = useQuery<{ health: { quality: string; tier: number; restriction: { reason?: string; level?: "restricted" | "locked" | "disabled"; until?: string | null } | null } }>({
     queryKey: ["biz-home", businessId, "health"],
     queryFn: () => get(`/api/business/${businessId}/messaging/health`),
     enabled: businessId > 0 && canManage,
@@ -89,7 +89,7 @@ export function BusinessHome({ businessId, businessName, verified, canManage, wa
   const h = health.data?.health;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const quality = h?.restriction ? "Paused" : h?.quality === "high" ? "Good" : h?.quality === "low" ? "Needs care" : h?.quality === "medium" ? "OK" : "New";
+  const quality = h?.restriction?.level === "locked" ? "Locked" : h?.restriction?.level === "disabled" ? "Disabled" : h?.restriction ? "Paused" : h?.quality === "high" ? "Good" : h?.quality === "low" ? "Needs care" : h?.quality === "medium" ? "OK" : "New";
 
   const actions: Array<{ icon: ReactNode; title: string; desc: string; onClick?: () => void; href?: string; show?: boolean }> = [
     { icon: <Inbox className="h-5 w-5" />, title: "Reply to customers", desc: "Open the team inbox", onClick: () => onOpen("inbox") },
@@ -131,9 +131,21 @@ export function BusinessHome({ businessId, businessName, verified, canManage, wa
       </div>
 
       {h?.restriction && (
-        <div className="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100" role="alert">
-          <p className="font-semibold">Broadcasts are paused for your business</p>
-          <p className="mt-1 text-sm">{h.restriction.reason || "NeuraTalk is reviewing your account."} Chats with customers still work.</p>
+        <div className={`rounded-3xl border p-5 ${h.restriction.level === "locked" || h.restriction.level === "disabled" ? "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"}`} role="alert" data-testid="home-enforcement">
+          <p className="font-semibold">
+            {h.restriction.level === "locked" ? "NeuraTalk locked your business account"
+              : h.restriction.level === "disabled" ? "NeuraTalk disabled your business account"
+              : `Broadcasts are paused for your business${h.restriction.until ? ` until ${new Date(h.restriction.until).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}`}
+          </p>
+          <p className="mt-1 text-sm">
+            {h.restriction.reason || "NeuraTalk is reviewing your account."}{" "}
+            {h.restriction.level === "locked" || h.restriction.level === "disabled" ? "No messages can be sent." : "Chats with customers still work."}
+          </p>
+          {canManage && (
+            <button type="button" onClick={() => onOpen("messaging")} className="mt-2 text-sm font-medium underline" data-testid="home-request-review">
+              See details or request a review →
+            </button>
+          )}
         </div>
       )}
 

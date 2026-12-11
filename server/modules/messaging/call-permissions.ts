@@ -234,6 +234,9 @@ export async function sendPermissionRequest(businessId: number, businessConversa
     await recordPermissionRequest(businessId, conv.customerId, sent.message.id);
     return { status: 201, messageId: sent.message.id } as const;
   } catch (error) {
+    const { enforcementErrorBody } = await import("./policy");
+    const locked = enforcementErrorBody(error);
+    if (locked) return { status: 403, ...locked } as const;
     if ((error as Error)?.name === "ServiceWindowClosedError") {
       return { status: 409, code: "SERVICE_WINDOW_CLOSED", error: "The customer hasn't written in 24 hours. Send an approved template with a call permission request instead." } as const;
     }

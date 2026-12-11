@@ -471,6 +471,8 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
   const blocked = blockedMessage(quality);
   if (blocked) throw new TemplateSendError(blocked, quality.status === "disabled" ? "TEMPLATE_DISABLED" : "TEMPLATE_PAUSED", 409);
 
+  const { assertBusinessMaySend } = await import("./policy");
+  await assertBusinessMaySend(input.businessId);
   const gate = await createDailyMessagingGate(input.businessId);
   if (gate.restricted) throw new TemplateSendError("NeuraTalk has paused your business messages. See Tools → account health.", "BUSINESS_RESTRICTED", 403);
   if (!gate.allow(customer.id)) throw new TemplateSendError("You reached today's limit of new customer conversations.", "DAILY_LIMIT_REACHED", 429);

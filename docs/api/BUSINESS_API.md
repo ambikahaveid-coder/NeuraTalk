@@ -232,6 +232,15 @@ Only **verified businesses** (blue tick) can make groups (`403 NOT_VERIFIED` oth
 - **Webhooks**: `group.lifecycle_update` (`group_create` with `inviteLink`, `group_delete`), `group.participants_update` (`group_participants_add` with `reason` `invite_link` / `join_request_approved`, `group_join_request_created`, `group_join_request_revoked`, `group_participants_remove` with `initiatedBy` `business` / `participant`), `group.settings_update`, `group.status_update` (`group_suspend` with `reason`, `group_suspend_cleared`).
 - **Privacy**: the business sees each participant's name and phone; participants see each other's names, not emails. NeuraTalk can suspend a group after reports: nobody can post or join until it's cleared.
 
+## Account health, enforcement and review requests
+
+Like WhatsApp's policy enforcement, NeuraTalk acts on a business that breaks the messaging rules, step by step:
+
+- **Warning**, then **campaigns paused** for 1, 3, 7 or 30 days (no templates, campaigns or broadcasts; replies to customers who wrote first, order updates and codes still go; a timed pause ends by itself), then **locked** (nothing can be sent: replies, templates, codes, groups or calls fail with `403 ACCOUNT_LOCKED`), then **disabled** (`403 ACCOUNT_DISABLED`, permanent unless a review is approved).
+- Each step counts as a **strike** for a year. `GET /api/v1/me/messaging/health` gives `restriction` (`level`, `reason`, `until`, `actionId`), `strikes` and `notices`. Changes arrive as the `account.update` webhook (`ACCOUNT_WARNING`, `ACCOUNT_RESTRICTED` with `until`, `ACCOUNT_LOCKED`, `ACCOUNT_DISABLED`, `RESTRICTION_LIFTED`, `APPEAL_APPROVED`, `APPEAL_REJECTED`).
+- **Request a review** (within 90 days, once per decision): `POST /api/v1/me/appeals` `{ kind: "policy", targetId: <notice id>, message }` or `{ kind: "template", targetId: <template version id>, message }` for a rejected template. `GET /appeals` lists your requests and what you can still appeal; `DELETE /appeals/:id` withdraws a pending one.
+- An **approved** review overturns the notice (no longer in force, no longer a strike) or approves the template (`template.status_update` with `appeal`). A **rejected** review keeps the decision, with NeuraTalk's note.
+
 ## SDKs
 
 TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:

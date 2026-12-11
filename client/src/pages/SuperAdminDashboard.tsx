@@ -35,13 +35,14 @@ import { PhoneLinesSection } from "./admin/PhoneLinesSection";
 import { BusinessAutomationSection } from "./admin/BusinessAutomationSection";
 import { AdsReviewSection } from "./admin/AdsReviewSection";
 import { BusinessGroupsAdminSection } from "./admin/BusinessGroupsAdminSection";
+import { AppealsAdminSection } from "./admin/AppealsAdminSection";
 import { AssistantAdminSection } from "./admin/AssistantAdminSection";
 import { MessageCreditsAdminSection } from "./admin/MessageCreditsAdminSection";
 import { PartnersAdminSection } from "./admin/PartnersAdminSection";
 import { LogoWithIcon } from "@/components/Logo";
 import { QUALITY_LABEL, NOTICE_LABEL, rupees, type AccountHealth, type PolicyNotice } from "@/lib/account-health";
 
-type Section = "overview" | "companies" | "users" | "billing" | "analytics" | "calls" | "languages" | "integrations" | "feature-flags" | "legal" | "support" | "health" | "sla" | "abuse" | "voices" | "payments" | "audit" | "settings" | "compliance" | "platform-settings" | "webhooks" | "tenants" | "diagnostics" | "communication-api" | "locations" | "phone-lines" | "bots-api" | "business-ads" | "business-groups" | "ai-assistant" | "message-credits" | "partners";
+type Section = "overview" | "companies" | "users" | "billing" | "analytics" | "calls" | "languages" | "integrations" | "feature-flags" | "legal" | "support" | "health" | "sla" | "abuse" | "voices" | "payments" | "audit" | "settings" | "compliance" | "platform-settings" | "webhooks" | "tenants" | "diagnostics" | "communication-api" | "locations" | "phone-lines" | "bots-api" | "business-ads" | "business-groups" | "appeals" | "ai-assistant" | "message-credits" | "partners";
 
 const menuItems: { id: Section; label: string; icon: React.ReactNode; group?: string }[] = [
   { id: "overview", label: "Overview", icon: <LayoutDashboard className="w-4 h-4" />, group: "Dashboard" },
@@ -52,6 +53,7 @@ const menuItems: { id: Section; label: string; icon: React.ReactNode; group?: st
   { id: "bots-api", label: "Bots & API", icon: <Key className="w-4 h-4" />, group: "Management" },
   { id: "business-ads", label: "Business Ads", icon: <Key className="w-4 h-4" />, group: "Management" },
   { id: "business-groups", label: "Business Groups", icon: <Users className="w-4 h-4" />, group: "Management" },
+  { id: "appeals", label: "Review requests", icon: <Scale className="w-4 h-4" />, group: "Management" },
   { id: "ai-assistant", label: "AI Assistant", icon: <Key className="w-4 h-4" />, group: "Revenue" },
   { id: "billing", label: "Billing & Plans", icon: <CreditCard className="w-4 h-4" />, group: "Revenue" },
   { id: "partners", label: "Partners", icon: <Building2 className="w-4 h-4" />, group: "Revenue" },
@@ -171,7 +173,7 @@ export default function SuperAdminDashboard() {
               <div className="min-w-0">
               <h1 className="text-2xl font-bold" data-testid="text-admin-section-title">{activeItem?.label ?? "Overview"}</h1>
               <p className="text-sm text-muted-foreground">
-                {{ overview: "Platform overview and quick actions", companies: "Manage B2B company accounts", tenants: "Per-tenant database isolation, security policy & health", users: "Manage platform users & role assignments", billing: "Revenue plans, subscriptions & invoices", payments: "Payment gateway configuration", analytics: "Platform metrics, charts & reports", calls: "View all call logs & quality metrics", languages: "Manage supported translation languages", integrations: "Enterprise API keys & third-party configs", webhooks: "Per-company webhook endpoints", "communication-api": "Communication API sessions & pricing", "phone-lines": "Exotel line, incoming calls and business numbers", "bots-api": "Company auto-reply bots and API sending: usage and pause", "business-ads": "Review click-to-chat ads before customers see them", "business-groups": "Groups businesses run with customers: suspend or clear", "ai-assistant": "AI assistant plans, subscriptions and payments","message-credits": "Confirm business payments for credit and plans, packs and special rates", partners: "Resellers selling NeuraTalk Business under their own brand", locations: "Countries, states, cities & pincodes", "feature-flags": "Toggle platform features & rollout control", "platform-settings": "Generic platform key/value configuration", legal: "Legal documents, privacy policy & terms", support: "Support contacts & help resources", health: "Real-time system health & service status", sla: "Availability, latency & throughput SLAs", diagnostics: "Active translator bots & live pipeline test", compliance: "Backup jobs & data residency policies", abuse: "Review and act on user-submitted reports", voices: "Voices people recorded for translated calls", audit: "System activity and audit trail", settings: "Platform-wide configuration" }[activeSection]}
+                {{ overview: "Platform overview and quick actions", companies: "Manage B2B company accounts", tenants: "Per-tenant database isolation, security policy & health", users: "Manage platform users & role assignments", billing: "Revenue plans, subscriptions & invoices", payments: "Payment gateway configuration", analytics: "Platform metrics, charts & reports", calls: "View all call logs & quality metrics", languages: "Manage supported translation languages", integrations: "Enterprise API keys & third-party configs", webhooks: "Per-company webhook endpoints", "communication-api": "Communication API sessions & pricing", "phone-lines": "Exotel line, incoming calls and business numbers", "bots-api": "Company auto-reply bots and API sending: usage and pause", "business-ads": "Review click-to-chat ads before customers see them", "business-groups": "Groups businesses run with customers: suspend or clear", appeals: "Businesses asking you to review a rejected template or an account decision", "ai-assistant": "AI assistant plans, subscriptions and payments","message-credits": "Confirm business payments for credit and plans, packs and special rates", partners: "Resellers selling NeuraTalk Business under their own brand", locations: "Countries, states, cities & pincodes", "feature-flags": "Toggle platform features & rollout control", "platform-settings": "Generic platform key/value configuration", legal: "Legal documents, privacy policy & terms", support: "Support contacts & help resources", health: "Real-time system health & service status", sla: "Availability, latency & throughput SLAs", diagnostics: "Active translator bots & live pipeline test", compliance: "Backup jobs & data residency policies", abuse: "Review and act on user-submitted reports", voices: "Voices people recorded for translated calls", audit: "System activity and audit trail", settings: "Platform-wide configuration" }[activeSection]}
               </p>
               </div>
             </div>
@@ -233,6 +235,7 @@ export default function SuperAdminDashboard() {
           {activeSection === "bots-api" && <BusinessAutomationSection />}
           {activeSection === "business-ads" && <AdsReviewSection />}
           {activeSection === "business-groups" && <BusinessGroupsAdminSection />}
+          {activeSection === "appeals" && <AppealsAdminSection />}
           {activeSection === "ai-assistant" && <AssistantAdminSection />}
           {activeSection === "message-credits" && <MessageCreditsAdminSection />}
           {activeSection === "partners" && <PartnersAdminSection />}
@@ -1424,14 +1427,42 @@ function CompanyMessagingHealth({ companyId, health, tiers }: { companyId: numbe
   );
 }
 
-/** Warn a business, pause its campaigns, or let them run again -- with the reason it will see. */
+type LadderAction = "warning" | "restricted" | "locked" | "disabled" | "lifted";
+const LADDER_TITLE: Record<LadderAction, string> = {
+  warning: "Warn the business",
+  restricted: "Pause campaigns",
+  locked: "Lock the account",
+  disabled: "Disable the account",
+  lifted: "Back to normal",
+};
+const LADDER_HELP: Record<LadderAction, string> = {
+  warning: "The business sees this warning in Account health and gets a notification. It counts as a strike for a year.",
+  restricted: "No campaigns, broadcasts or templates. Replies to customers who write first, order updates and codes still go. A timed pause ends by itself.",
+  locked: "Nothing can be sent: no replies, templates, groups, calls or codes, until you lift it.",
+  disabled: "Like a lock, but permanent unless the business's review request is approved.",
+  lifted: "Ends the pause, lock or disable now. Strikes stay on record (approve a review request to remove one).",
+};
+
+/**
+ * WhatsApp-style enforcement ladder: warning → pause 1 / 3 / 7 / 30 days → lock → disable,
+ * with the suggested next step from the business's active strikes.
+ */
 function CompanyPolicyActions({ companyId, restricted, notices }: { companyId: number; restricted: boolean; notices: PolicyNotice[] }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState<null | PolicyNotice["action"]>(null);
+  const [open, setOpen] = useState<null | LadderAction>(null);
   const [reason, setReason] = useState("");
+  const [days, setDays] = useState<string>("1");
+  const ladder = useQuery<{ strikes: number; suggested: { action: LadderAction; days: number | null; label: string }; enforcement: { level: string } }>({
+    queryKey: ["/api/admin/companies", companyId, "policy-actions"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/companies/${companyId}/policy-actions`, { headers: { Authorization: `Bearer ${getAuthToken()}` } });
+      if (!res.ok) throw new Error("Could not load");
+      return res.json();
+    },
+  });
   const act = useMutation({
-    mutationFn: async (input: { action: PolicyNotice["action"]; reason: string }) => {
+    mutationFn: async (input: { action: LadderAction; reason: string; days?: number }) => {
       const res = await fetch(`/api/admin/companies/${companyId}/policy-actions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken()}` },
@@ -1446,40 +1477,62 @@ function CompanyPolicyActions({ companyId, restricted, notices }: { companyId: n
       setOpen(null);
       setReason("");
       queryClient.invalidateQueries({ queryKey: ["/api/admin/messaging-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/companies", companyId, "policy-actions"] });
     },
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
+  const openStep = (action: LadderAction, d?: number | null) => { setOpen(action); if (d) setDays(String(d)); };
+  const suggested = ladder.data?.suggested;
+  const level = ladder.data?.enforcement?.level ?? (restricted ? "restricted" : "none");
   return (
     <>
-      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen("warning")} data-testid={`button-warn-${companyId}`}>Warn</Button>
-      {restricted ? (
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen("lifted")} data-testid={`button-lift-${companyId}`}>Resume campaigns</Button>
-      ) : (
-        <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => setOpen("restricted")} data-testid={`button-restrict-${companyId}`}>Pause campaigns</Button>
+      {suggested && (
+        <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => openStep(suggested.action, suggested.days)} data-testid={`button-ladder-next-${companyId}`}
+          title={`${ladder.data!.strikes} active strike(s) in the last year`}>
+          Next step: {suggested.label}
+        </Button>
+      )}
+      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openStep("warning")} data-testid={`button-warn-${companyId}`}>Warn</Button>
+      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => openStep("restricted")} data-testid={`button-restrict-${companyId}`}>Pause campaigns</Button>
+      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => openStep("locked")} data-testid={`button-lock-${companyId}`}>Lock</Button>
+      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => openStep("disabled")} data-testid={`button-disable-${companyId}`}>Disable</Button>
+      {level !== "none" && (
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openStep("lifted")} data-testid={`button-lift-${companyId}`}>Back to normal</Button>
       )}
       {notices.length > 0 && (
-        <span className="text-muted-foreground" title={notices.map((n) => `${new Date(n.createdAt).toLocaleDateString()} ${NOTICE_LABEL[n.action]}: ${n.reason}`).join("\n")}>
+        <span className="text-muted-foreground" title={notices.map((n) => `${new Date(n.createdAt).toLocaleDateString()} ${NOTICE_LABEL[n.action]}${n.overturnedAt ? " (overturned)" : ""}: ${n.reason}`).join("\n")}>
           Last action: {NOTICE_LABEL[notices[0].action]} · {new Date(notices[0].createdAt).toLocaleDateString()}
+          {typeof ladder.data?.strikes === "number" && ` · ${ladder.data.strikes} strike${ladder.data.strikes === 1 ? "" : "s"}`}
         </span>
       )}
       <Dialog open={open !== null} onOpenChange={(o) => { if (!o) setOpen(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{open ? NOTICE_LABEL[open] : ""}</DialogTitle>
-            <DialogDescription>
-              {open === "restricted"
-                ? "The business can still reply to customers, send order updates and codes, but no campaigns run until you resume them."
-                : open === "lifted" ? "Campaigns can run again within the business's daily limit."
-                : "The business sees this warning in its Account health card and gets a notification."}
-            </DialogDescription>
+            <DialogTitle>{open ? LADDER_TITLE[open] : ""}</DialogTitle>
+            <DialogDescription>{open ? LADDER_HELP[open] : ""}</DialogDescription>
           </DialogHeader>
+          {open === "restricted" && (
+            <div className="space-y-1">
+              <Label>How long</Label>
+              <Select value={days} onValueChange={setDays}>
+                <SelectTrigger aria-label="How long" data-testid={`select-restrict-days-${companyId}`}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {["1", "3", "7", "30"].map((d) => <SelectItem key={d} value={d}>{d} day{d === "1" ? "" : "s"} (ends by itself)</SelectItem>)}
+                  <SelectItem value="0">Until I lift it</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <Label htmlFor={`policy-reason-${companyId}`}>Reason the business will see</Label>
           <Textarea id={`policy-reason-${companyId}`} value={reason} onChange={(e) => setReason(e.target.value)} rows={3}
-            placeholder="e.g. Several customers reported unwanted promotional messages." />
+            placeholder="e.g. Several customers reported unwanted promotional messages." data-testid={`input-policy-reason-${companyId}`} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(null)}>Cancel</Button>
-            <Button onClick={() => open && act.mutate({ action: open, reason })} disabled={act.isPending || reason.trim().length < 5}
-              variant={open === "restricted" ? "destructive" : "default"}>
+            <Button
+              onClick={() => open && act.mutate({ action: open, reason, ...(open === "restricted" && days !== "0" ? { days: Number(days) } : {}) })}
+              disabled={act.isPending || reason.trim().length < 5}
+              variant={open === "warning" || open === "lifted" ? "default" : "destructive"}
+              data-testid={`button-policy-confirm-${companyId}`}>
               {act.isPending ? "Saving…" : "Confirm"}
             </Button>
           </DialogFooter>

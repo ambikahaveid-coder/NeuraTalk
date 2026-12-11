@@ -27,6 +27,7 @@ import 'business_sms_screen.dart';
 import 'business_ads_screen.dart';
 import 'business_assistant_screen.dart';
 import 'business_groups_screen.dart';
+import 'business_appeals.dart';
 
 /// Business tools (WhatsApp Business → Tools): profile, catalog, automatic
 /// replies, quick replies, link & QR, statistics and the verified tick.
@@ -150,6 +151,7 @@ class _AccountHealthCard extends StatefulWidget {
 
 class _AccountHealthCardState extends State<_AccountHealthCard> {
   Map<String, dynamic>? _health;
+  Appeals? _appeals;
 
   @override
   void initState() {
@@ -163,6 +165,8 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
     try {
       final res = await ApiService.get('${account.base}/messaging/health');
       if (mounted && res is Map && res['health'] is Map) setState(() => _health = Map<String, dynamic>.from(res['health'] as Map));
+      final appeals = await Appeals.load(account.base);
+      if (mounted) setState(() => _appeals = appeals);
     } catch (_) {
       // Not available for this account: show nothing.
     }
@@ -218,7 +222,9 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
           ),
         ]),
         const SizedBox(height: 10),
-        Text('You can message ${limit >= 1000000000 ? 'unlimited' : _n(limit)} customers a day${h['pinned'] == true ? ' (set by NeuraTalk)' : ''}',
+        Text(h['restriction'] is Map
+                ? 'New conversations are off for now'
+                : 'You can message ${limit >= 1000000000 ? 'unlimited' : _n(limit)} customers a day${h['pinned'] == true ? ' (set by NeuraTalk)' : ''}',
             style: TextStyle(color: AppColors.textPrimary)),
         const SizedBox(height: 6),
         ClipRRect(
@@ -234,23 +240,61 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
         Text('${_n(used)} reached in the last 24 hours', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
         if (h['restriction'] is Map) ...[
           const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: AppColors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
-            child: Text('Campaigns paused by NeuraTalk. ${(h['restriction'] as Map)['reason'] ?? ''}',
-                style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600)),
-          ),
+          Builder(builder: (context) {
+            final r = h['restriction'] as Map;
+            final level = r['level']?.toString() ?? 'restricted';
+            final until = r['until'] == null ? null : DateTime.tryParse(r['until'].toString())?.toLocal();
+            final title = switch (level) {
+              'locked' => 'Account locked by NeuraTalk. No messages can be sent.',
+              'disabled' => 'Account disabled by NeuraTalk. No messages can be sent.',
+              _ => 'Campaigns paused by NeuraTalk${until != null ? ' until ${until.day}/${until.month} ${until.hour.toString().padLeft(2, '0')}:${until.minute.toString().padLeft(2, '0')}' : ''}.',
+            };
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppColors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text('${r['reason'] ?? ''}', style: TextStyle(color: AppColors.red)),
+                if (level == 'restricted')
+                  Text('Replies to customers who write first, order updates and codes still go.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                AppealControl(
+                  base: context.read<BusinessAccount>().base, appeals: _appeals, kind: 'policy',
+                  targetId: (r['actionId'] as num?)?.toInt() ?? 0, what: "NeuraTalk's decision on your account", onChanged: _load,
+                ),
+              ]),
+            );
+          }),
         ],
         const SizedBox(height: 8),
-        Text(h['advice']?.toString() ?? '', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+        // The red box already says what's in force; the advice would repeat it.
+        if (h['restriction'] is! Map) Text(h['advice']?.toString() ?? '', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
         for (final n in ((h['notices'] as List?) ?? const []).take(3).whereType<Map>())
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              '${const {'warning': 'Warning', 'restricted': 'Campaigns paused', 'lifted': 'Campaigns resumed'}[n['action']] ?? 'Notice'}: ${n['reason'] ?? ''}',
-              style: TextStyle(color: n['action'] == 'lifted' ? AppColors.green : AppColors.orange, fontSize: 12.5),
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                '${const {'warning': 'Warning', 'restricted': 'Campaigns paused', 'locked': 'Account locked', 'disabled': 'Account disabled', 'lifted': 'Back to normal'}[n['action']] ?? 'Notice'}: ${n['reason'] ?? ''}'
+                '${n['overturnedAt'] != null ? ' (overturned after review)' : ''}',
+                style: TextStyle(
+                  color: n['action'] == 'lifted' || n['overturnedAt'] != null ? AppColors.green : AppColors.orange,
+                  fontSize: 12.5,
+                  decoration: n['overturnedAt'] != null ? TextDecoration.lineThrough : null,
+                ),
+              ),
+              if (n['action'] != 'lifted' && (h['restriction'] as Map?)?['actionId'] != n['id'])
+                AppealControl(
+                  base: context.read<BusinessAccount>().base, appeals: _appeals, kind: 'policy',
+                  targetId: (n['id'] as num).toInt(), what: 'This notice from NeuraTalk', onChanged: _load,
+                ),
+            ]),
+          ),
+        if ((h['strikes'] as num? ?? 0) > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('${h['strikes']} active ${h['strikes'] == 1 ? 'strike' : 'strikes'} in the last year. More violations lead to longer pauses, then a lock.',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           ),
         if (h['prices'] is Map)
           Padding(

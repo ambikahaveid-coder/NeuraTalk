@@ -547,6 +547,13 @@ export async function sendGroupMessage(
     const { businessGroupOf } = await import("./modules/messaging/business-groups");
     const bizGroup = await businessGroupOf(groupId);
     if (bizGroup?.suspended) return groupSendResult(403, { error: "This group is suspended.", code: "GROUP_SUSPENDED" });
+    if (bizGroup && senderId === bizGroup.actorUserId) {
+      const { getEnforcement } = await import("./modules/messaging/policy");
+      const enforcement = await getEnforcement(bizGroup.businessId);
+      if (enforcement.level === "locked" || enforcement.level === "disabled") {
+        return groupSendResult(403, { error: `NeuraTalk ${enforcement.level} this business account: ${enforcement.action!.reason}`, code: enforcement.level === "locked" ? "ACCOUNT_LOCKED" : "ACCOUNT_DISABLED" });
+      }
+    }
     if (bizGroup && viewOnce) return groupSendResult(400, { error: "View once isn't available in business groups." });
     if (bizGroup && senderId === bizGroup.actorUserId && messageType && !["text", "attachment", "voice_note"].includes(messageType)) {
       return groupSendResult(400, { error: "A business can send text, photos, videos, documents and voice messages to a group." });

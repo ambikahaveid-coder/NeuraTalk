@@ -133,6 +133,13 @@ export class BusinessClient {
   /** Send a form in a chat; the answers arrive as message.received with formResponse. */
   sendForm(conversationId: number, formId: number) { return this.me("POST", `/conversations/${conversationId}/form`, { formId }); }
   formResponses(formId: number) { return this.me("GET", `/forms/${formId}/responses`); }
+  /** Quality, daily limit, what NeuraTalk has in force (restricted / locked / disabled, until), strikes and notices. */
+  accountHealth() { return this.me("GET", "/messaging/health"); }
+  /** Your review requests, and which rejected templates / notices you can still ask NeuraTalk to review. */
+  appeals() { return this.me("GET", "/appeals"); }
+  /** Ask NeuraTalk to review a rejected template (kind "template", template version id) or a notice (kind "policy"). Once per decision; message 20-2000 characters. */
+  requestReview(kind: "template" | "policy", targetId: number, message: string) { return this.me("POST", "/appeals", { kind, targetId, message }); }
+  withdrawReview(appealId: number) { return this.me("DELETE", `/appeals/${appealId}`); }
   /** Groups (verified businesses): up to 8 customers join with the invite link; you can't add people yourself. */
   listGroups() { return this.me("GET", "/groups"); }
   createGroup(input: { subject: string; description?: string; joinApprovalMode?: "auto_approve" | "approval_required" }) { return this.me("POST", "/groups", input); }

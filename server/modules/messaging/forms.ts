@@ -211,6 +211,7 @@ export function registerFormRoutes(app: Express): void {
       });
       res.status(201).json({ success: true, messageId: result.message.id });
     } catch (error) {
+      { const { enforcementErrorBody } = await import("./policy"); const locked = enforcementErrorBody(error); if (locked) return res.status(403).json({ success: false, ...locked }); }
       if ((error as Error)?.name === "ServiceWindowClosedError") {
         return res.status(409).json({ success: false, code: "SERVICE_WINDOW_CLOSED", error: (error as Error).message });
       }

@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/nt_ui.dart';
 import 'business_account.dart';
+import 'business_appeals.dart';
 
 /// Broadcasts from the phone: write a message template (NeuraTalk reviews
 /// it), then send an approved one to all your customers. Consent, blocks,
@@ -22,6 +23,7 @@ class BusinessBroadcastsScreen extends StatefulWidget {
 class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
   List<Map<String, dynamic>> _broadcasts = [];
   List<Map<String, dynamic>> _templates = [];
+  Appeals? _appeals;
   bool _loading = true;
   String? _error;
   bool _sending = false;
@@ -39,6 +41,7 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
     try {
       final b = await ApiService.get('$_base/broadcasts');
       final t = await ApiService.get('$_base/broadcast-templates');
+      _appeals = await Appeals.load(_base);
       if (!mounted) return;
       setState(() {
         _broadcasts = ((b['broadcasts'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
@@ -299,12 +302,17 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                         for (final t in _templates)
                           Builder(builder: (_) {
                             final (label, color) = _templateStatus(t);
+                            final versionId = (t['versionId'] as num?)?.toInt();
                             return ListTile(
                               title: Text(t['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink)),
-                              subtitle: Text(
-                                [_category(t['category']), label, if (t['rejectionReason'] != null) t['rejectionReason']].join(' · '),
-                                style: TextStyle(color: color),
-                              ),
+                              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(
+                                  [_category(t['category']), label, if (t['rejectionReason'] != null) t['rejectionReason']].join(' · '),
+                                  style: TextStyle(color: color),
+                                ),
+                                if (versionId != null)
+                                  AppealControl(base: _base, appeals: _appeals, kind: 'template', targetId: versionId, what: 'NeuraTalk rejected this template', onChanged: _load),
+                              ]),
                             );
                           }),
                       ]),

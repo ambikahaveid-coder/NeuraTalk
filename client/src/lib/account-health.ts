@@ -10,23 +10,66 @@ export interface AccountHealth {
   negativeRatePercent: number;
   nextTier: number | null;
   advice: string;
-  restriction?: { reason: string; since: string } | null;
+  /** In force now: restricted (no campaigns; ends by itself at `until` when timed), locked or disabled (nothing can be sent). */
+  restriction?: { reason: string; since: string; level: "restricted" | "locked" | "disabled"; until: string | null; actionId: number } | null;
+  /** Strikes in the last year (overturned ones don't count). */
+  strikes?: number;
   notices?: PolicyNotice[];
   prices?: { marketingPaise: number; utilityPaise: number; otpPaise: number };
 }
 
 export interface PolicyNotice {
   id: number;
-  action: "warning" | "restricted" | "lifted";
+  action: "warning" | "restricted" | "locked" | "disabled" | "lifted";
   reason: string;
   reportId: number | null;
   createdAt: string;
+  /** A timed restriction ends by itself then. */
+  expiresAt?: string | null;
+  /** Overturned by NeuraTalk after a review. */
+  overturnedAt?: string | null;
 }
 
 export const NOTICE_LABEL: Record<PolicyNotice["action"], string> = {
   warning: "Warning",
   restricted: "Campaigns paused",
-  lifted: "Campaigns resumed",
+  locked: "Account locked",
+  disabled: "Account disabled",
+  lifted: "Back to normal",
+};
+
+/** "Campaigns paused for 3 days" etc. */
+export function noticeTitle(n: PolicyNotice): string {
+  if (n.action === "restricted" && n.expiresAt) {
+    const days = Math.round((Date.parse(n.expiresAt) - Date.parse(n.createdAt)) / 86_400_000);
+    return `Campaigns paused for ${days} day${days === 1 ? "" : "s"}`;
+  }
+  return NOTICE_LABEL[n.action];
+}
+
+/** Review requests (server/modules/messaging/appeals.ts). */
+export interface Appeal {
+  id: number;
+  kind: "template" | "policy";
+  targetId: number;
+  message: string;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  decisionNote: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface AppealsOverview {
+  appeals: Appeal[];
+  appealable: { policy: number[]; templates: number[] };
+  rejectedTemplates: Array<{ versionId: number; templateId: number; name: string; category: string; language: string; content: string; reason: string | null; decidedAt: string | null }>;
+}
+
+export const APPEAL_STATUS_LABEL: Record<Appeal["status"], string> = {
+  pending: "Review requested · waiting for NeuraTalk",
+  approved: "Review approved",
+  rejected: "Reviewed · decision stays",
+  withdrawn: "Review request withdrawn",
 };
 
 /** "Unlimited" is stored as 1,000,000,000 (server/modules/messaging/account-health.ts UNLIMITED_TIER). */

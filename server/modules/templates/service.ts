@@ -236,6 +236,25 @@ export async function rejectVersion(businessId: number, actorUserId: number, tem
   return updated;
 }
 
+/**
+ * NeuraTalk approved the business's appeal of a rejection (WhatsApp: "Request review"
+ * in WhatsApp Manager). The only way REJECTED goes straight to APPROVED; the normal
+ * lifecycle (lifecycle.ts) still needs a new submission.
+ */
+export async function approveRejectedVersionOnAppeal(businessId: number, actorUserId: number, versionId: number, tx: DbLike = db) {
+  const owner = await getVersionBusinessId(versionId, tx);
+  if (!owner || owner.businessId !== businessId) throw new NotFoundError("Template not found");
+  const [updated] = await tx.update(templateVersions).set({
+    status: TEMPLATE_VERSION_STATUS.APPROVED,
+    decidedBy: actorUserId,
+    decidedAt: new Date(),
+    rejectionReason: null,
+  }).where(and(eq(templateVersions.id, versionId), eq(templateVersions.status, TEMPLATE_VERSION_STATUS.REJECTED))).returning();
+  if (!updated) throw new ValidationError("This template is no longer rejected.");
+  await createAuditLog(actorUserId, businessId, AUDIT_ACTION_TEMPLATE.APPROVED, owner.templateId, versionId, { language: updated.language, versionNumber: updated.versionNumber, onAppeal: true });
+  return updated;
+}
+
 /** Resolves the owning businessId for a template version, given only its id -- used by the Approval Center's policy to verify resource/business ownership without needing the templateId the caller may not have. */
 export async function getVersionBusinessId(versionId: number, dbClient: DbLike = db): Promise<{ businessId: number; templateId: number } | null> {
   const [v] = await dbClient.select().from(templateVersions).where(eq(templateVersions.id, versionId));
