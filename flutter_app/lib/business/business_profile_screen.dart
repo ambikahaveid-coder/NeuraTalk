@@ -86,7 +86,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
     }
     final website = url(_website.text);
     try {
-      await ApiService.patch('${account.base}/profile', {
+      final res = await ApiService.patch('${account.base}/profile', {
         'name': _name.text.trim(),
         'industry': _category ?? '',
         'description': _about.text.trim(),
@@ -99,7 +99,13 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
       });
       await account.load();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Business profile saved')));
+        final pending = (res['profile'] as Map?)?['pendingName']?.toString();
+        final sentName = pending != null && pending == _name.text.trim();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(sentName
+              ? 'Saved. NeuraTalk will review "$pending". Customers see your old name until then.'
+              : 'Business profile saved'),
+        ));
         Navigator.pop(context);
       }
     } catch (e) {
@@ -149,8 +155,9 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
               maxLength: 80,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Business name'),
-              validator: (v) => (v ?? '').trim().length < 2 ? 'Enter your business name' : null,
+              validator: (v) => (v ?? '').trim().length < 3 ? 'Enter your business name (3 letters or more)' : null,
             ),
+            _NameReviewNote(review: account.business?['nameReview'] as Map?, currentName: account.name),
             DropdownButtonFormField<String>(
               initialValue: _category,
               isExpanded: true,
@@ -206,6 +213,74 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// A new name waits for NeuraTalk's review, like WhatsApp; customers keep
+/// seeing the old one. Shows the waiting name (with Withdraw) or why the last
+/// one wasn't approved.
+class _NameReviewNote extends StatefulWidget {
+  const _NameReviewNote({required this.review, required this.currentName});
+  final Map? review;
+  final String currentName;
+
+  @override
+  State<_NameReviewNote> createState() => _NameReviewNoteState();
+}
+
+class _NameReviewNoteState extends State<_NameReviewNote> {
+  bool _busy = false;
+
+  Future<void> _withdraw() async {
+    final account = context.read<BusinessAccount>();
+    setState(() => _busy = true);
+    try {
+      await ApiService.delete('${account.base}/name-review');
+      await account.load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Name change withdrawn')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : "Couldn't withdraw.")));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.review;
+    final status = r?['status']?.toString();
+    if (r == null || (status != 'pending' && status != 'rejected')) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text('A new name is checked by NeuraTalk before customers see it.', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+      );
+    }
+    final pending = status == 'pending';
+    final color = pending ? AppColors.orange : AppColors.red;
+    return Container(
+      key: ValueKey('name-review-$status'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(pending ? Icons.schedule : Icons.error_outline, size: 20, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            pending
+                ? '"${r['newName']}" is waiting for NeuraTalk\'s review. Customers see "${widget.currentName}" until it\'s approved.'
+                : '"${r['newName']}" wasn\'t approved${(r['reason']?.toString() ?? '').isNotEmpty ? ': ${r['reason']}' : '.'}',
+            style: TextStyle(color: AppColors.ink, fontSize: 13.5),
+          ),
+        ),
+        if (pending)
+          TextButton(
+            onPressed: _busy ? null : _withdraw,
+            child: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Withdraw'),
+          ),
+      ]),
     );
   }
 }

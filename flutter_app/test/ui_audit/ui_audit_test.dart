@@ -32,6 +32,9 @@ import 'package:neuratalk/business/business_account.dart';
 import 'package:neuratalk/business/business_catalog_screen.dart';
 import 'package:neuratalk/business/business_groups_screen.dart';
 import 'package:neuratalk/business/business_tools_screen.dart';
+import 'package:neuratalk/business/business_profile_screen.dart';
+import 'package:neuratalk/business/business_verification_screen.dart';
+import 'package:neuratalk/business/business_broadcasts_screen.dart';
 import 'store_assets.dart';
 
 final _fixturesPath = Platform.environment['UI_FIXTURES'];
@@ -235,6 +238,35 @@ void main() {
     };
     final account = BusinessAccount(org)..business = {'id': org, 'name': 'Sri Lakshmi Sarees', 'verified': true};
     screens['btools_locked'] = (ChangeNotifierProvider<BusinessAccount>.value(value: account, child: const Scaffold(body: BusinessToolsScreen())), lockedData, bizMe);
+  }
+  // Name waiting for review, blue tick checklist, templates at the limit.
+  {
+    final org = ids['orgId'] as int;
+    final base = '/api/business/$org';
+    final now = DateTime.now().toUtc().toIso8601String();
+    final data = {
+      ...biz,
+      '$base/verification': {'success': true, 'status': 'not_requested', 'name': 'Sri Lakshmi Sarees', 'legalName': null, 'request': null,
+        'eligibility': {'eligible': false, 'daysOnNeuraTalk': 12, 'items': [
+          {'id': 'profile', 'label': 'Profile has a logo and a description', 'ok': true, 'help': 'Add them in Business profile.'},
+          {'id': 'name', 'label': 'No name change waiting for review', 'ok': false, 'help': 'Wait for NeuraTalk to review your new name, or withdraw it.'},
+          {'id': 'standing', 'label': 'Account in good standing', 'ok': true, 'help': ''},
+          {'id': 'two_step', 'label': 'Two-step verification is on for your login', 'ok': false, 'help': 'Turn it on in NeuraTalk: Settings → Account → Two-step verification.'},
+        ]},
+        'requirements': {'businessDocTypes': [{'id': 'gst', 'label': 'GST registration certificate'}], 'fileKinds': [], 'formats': 'PDF, JPG or PNG', 'maxFileMb': 5, 'maxFiles': 6}},
+      '$base/broadcasts': {'success': true, 'broadcasts': []},
+      '$base/broadcast-templates': {'success': true, 'limit': {'used': 250, 'max': 250, 'verified': false, 'custom': false, 'standard': 250}, 'templates': [
+        {'templateId': 1, 'versionId': 1, 'name': 'Diwali offer', 'category': 'marketing', 'status': 'approved', 'content': 'Hi {{name}}, 20% off all silk sarees till Sunday!', 'buttons': []},
+        {'templateId': 2, 'versionId': 2, 'name': 'Order ready', 'category': 'utility', 'status': 'pending', 'content': 'Hi {{name}}, your order {{order}} is packed.', 'buttons': []},
+      ]},
+      '$base/appeals': {'success': true, 'appeals': [], 'appealable': {'policy': [], 'templates': []}, 'rejectedTemplates': []},
+    };
+    final account = BusinessAccount(org)..business = {'id': org, 'name': 'Sri Lakshmi Sarees', 'category': 'Clothing & fashion', 'description': 'Silk sarees since 1990',
+      'nameReview': {'id': 3, 'oldName': 'Sri Lakshmi Sarees', 'newName': 'Lakshmi Silks Guntur', 'status': 'pending', 'submittedAt': now, 'decidedAt': null, 'reason': null}};
+    Widget withAccount(Widget w) => ChangeNotifierProvider<BusinessAccount>.value(value: account, child: w);
+    screens['bprofile_pending'] = (withAccount(const BusinessProfileScreen()), data, bizMe);
+    screens['bverify_checklist'] = (withAccount(const BusinessVerificationScreen()), data, bizMe);
+    screens['btemplates_full'] = (withAccount(const BusinessBroadcastsScreen(initialTab: 1)), data, bizMe);
   }
   if (Platform.environment['STORE'] == '1') {
     final account = BusinessAccount(ids['orgId'] as int);

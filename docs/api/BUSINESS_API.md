@@ -241,6 +241,34 @@ Like WhatsApp's policy enforcement, NeuraTalk acts on a business that breaks the
 - **Request a review** (within 90 days, once per decision): `POST /api/v1/me/appeals` `{ kind: "policy", targetId: <notice id>, message }` or `{ kind: "template", targetId: <template version id>, message }` for a rejected template. `GET /appeals` lists your requests and what you can still appeal; `DELETE /appeals/:id` withdraws a pending one.
 - An **approved** review overturns the notice (no longer in force, no longer a strike) or approves the template (`template.status_update` with `appeal`). A **rejected** review keeps the decision, with NeuraTalk's note.
 
+## Template limits
+
+As on WhatsApp Business: a business keeps up to **250** templates, or **6,000** with the blue tick. NeuraTalk can set a different number for one business.
+
+- `GET /api/v1/me/broadcast-templates` returns `limit` `{ used, max, verified, custom, standard }`.
+- Creating a template when every slot is used fails with `403 TEMPLATE_LIMIT` (with `used` and `max`).
+- `DELETE /api/v1/me/broadcast-templates/:id` deletes a template. It can't be sent any more, a review it was waiting for is cancelled, and messages already sent stay as they are. Its name can't be used again for 30 days (`400 NAME_RECENTLY_DELETED`).
+
+## Business name review
+
+Like WhatsApp's display name review, a new business name is checked before customers see it.
+
+- `PATCH /api/v1/me/profile { name }` checks the name against the rules at once. A name that breaks one is refused with `400 NAME_NOT_ALLOWED` and the reason. The rules: 3–80 characters, no emoji, no website address, no "NeuraTalk"/"WhatsApp" or other app names, not only a kind of business ("Shop"), no ALL CAPITALS except short forms, simple marks only.
+- A name that passes waits for review. The response has `pendingName`, and customers keep seeing the old name. Other fields in the same request save at once. Capital-letter or spacing fixes apply straight away.
+- `GET /api/v1/me/name-review` returns the waiting name or the last decision (with `reason`). `DELETE /api/v1/me/name-review` withdraws a waiting name.
+- The decision arrives as the `account.update` webhook: `DISPLAY_NAME_APPROVED` or `DISPLAY_NAME_REJECTED`, with `requestedName`, `reason` and `verifiedRemoved`. An approved new name removes the blue tick, because the tick vouched for the old name. The business can then ask for the tick again.
+
+## Blue tick checklist
+
+`GET /api/v1/me/verification` returns `status` and `eligibility.items`. Before a business can send its documents, these must be ✔:
+
+1. The profile has a logo and a description.
+2. No name change is waiting for review.
+3. The account is in good standing (not paused, locked or disabled).
+4. Two-step verification is on for the person who sends the documents.
+
+If any item is missing, the request fails with `400 NOT_ELIGIBLE`.
+
 ## SDKs
 
 TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:

@@ -64,6 +64,7 @@ export async function patchProfile(req: Request, res: Response) {
     return res.json({ success: true, profile });
   } catch (error) {
     if (error instanceof NotFoundError) return res.status(404).json({ success: false, error: error.message });
+    if ((error as Error)?.name === "DisplayNameError") return res.status(400).json({ success: false, code: "NAME_NOT_ALLOWED", error: (error as Error).message });
     logger.error("BusinessProfile", "Failed to update profile", error as Error);
     return res.status(500).json({ success: false, error: "Failed to update profile" });
   }

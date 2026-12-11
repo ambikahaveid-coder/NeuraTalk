@@ -72,7 +72,8 @@ export const ROUTES: Rule[] = [
   R("DELETE", "/block-users", "Unblock customers: { customerIds?: [], phones?: [] }"),
   // Templates
   R("GET", "/broadcast-templates", "Your templates and their review status"),
-  R("POST", "/broadcast-templates", "Create a template; NeuraTalk reviews it before it can be sent"),
+  R("POST", "/broadcast-templates", "Create a template; NeuraTalk reviews it before it can be sent (250 templates, 6,000 with the blue tick; 403 TEMPLATE_LIMIT when full)"),
+  R("DELETE", "/broadcast-templates/:id", "Delete a template: frees a slot, it can't be sent any more, its name is free again after 30 days"),
   R("GET", "/sendable-templates", "Approved templates you can send now"),
   R("GET", "/template-analytics", "Per template, by day: sent, delivered, read, failed, quick-reply taps and link clicks (?days=1–90, ?templateIds=1,2 up to 10)"),
   R("GET", "/template-quality", "Each template's quality (high / medium / low / pending) and whether it is paused or turned off"),
@@ -109,7 +110,10 @@ export const ROUTES: Rule[] = [
   R("DELETE", "/auto-responders/:id", "Remove an auto-reply bot"),
   // Business
   R("GET", "/profile", "Business profile"),
-  R("PATCH", "/profile", "Update the business profile"),
+  R("PATCH", "/profile", "Update the business profile. A new name waits for NeuraTalk's review (pendingName); customers see the old name until then"),
+  R("GET", "/name-review", "The name change waiting for review, or the last decision"),
+  R("DELETE", "/name-review", "Withdraw the name change waiting for review"),
+  R("GET", "/verification", "Blue tick: status, what's still needed (eligibility checklist) and the latest request"),
   R("GET", "/account", "Business account summary"),
   R("GET", "/messaging-stats", "Sent, delivered, read and received in the last 30 days"),
   R("GET", "/credits", "Wallet balance, plan, prices and spending (read-only)"),

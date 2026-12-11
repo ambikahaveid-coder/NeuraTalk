@@ -164,6 +164,29 @@ class BusinessClient:
     def withdraw_review(self, appeal_id: int) -> Any:
         return self.me("DELETE", f"/appeals/{appeal_id}")
 
+    def profile(self) -> Any:
+        return self.me("GET", "/profile")
+
+    def update_profile(self, **fields: Any) -> Any:
+        """name, description, industry, website, website2, email, address, addressCity, about.
+        A new name waits for NeuraTalk's review (pendingName); customers see the old name until it is approved."""
+        return self.me("PATCH", "/profile", fields)
+
+    def name_review(self) -> Any:
+        """The name change waiting for NeuraTalk's review (change it with update_profile(name=...)), or the last decision."""
+        return self.me("GET", "/name-review")
+
+    def withdraw_name_change(self) -> Any:
+        return self.me("DELETE", "/name-review")
+
+    def verification(self) -> Any:
+        """Blue tick: status, the eligibility checklist and the latest request."""
+        return self.me("GET", "/verification")
+
+    def delete_template(self, template_id: int) -> Any:
+        """Delete a template: frees a slot (250, or 6,000 with the blue tick); its name is free again after 30 days."""
+        return self.me("DELETE", f"/broadcast-templates/{template_id}")
+
     # Groups (verified businesses): up to 8 customers join with the invite link; you can't add people yourself.
     def list_groups(self) -> Any:
         return self.me("GET", "/groups")

@@ -3900,6 +3900,9 @@ export const templates = pgTable("templates", {
   category: text("category").notNull(), // MESSAGE_CATEGORY value -- server-governed, never arbitrary client strings
   createdBy: integer("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
+  // Deleted by the business: no longer sendable, frees a template slot (templates/limits.ts).
+  deletedAt: timestamp("deleted_at"),
+  deletedBy: integer("deleted_by"),
 }, (t) => [
   uniqueIndex("templates_business_name_idx").on(t.businessId, t.name),
   index("templates_business_idx").on(t.businessId),

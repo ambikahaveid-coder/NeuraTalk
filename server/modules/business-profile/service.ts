@@ -75,6 +75,9 @@ export interface BusinessProfile {
   status: string | null;
   about: string | null;
   website2: string | null;
+  /** A new name waiting for NeuraTalk's review (customers still see `name`). */
+  pendingName?: string | null;
+  nameReview?: import("./name-review").NameReview | null;
 }
 
 function toProfile(org: typeof organizations.$inferSelect): BusinessProfile {
@@ -101,7 +104,14 @@ function toProfile(org: typeof organizations.$inferSelect): BusinessProfile {
 export async function getBusinessProfile(businessId: number): Promise<BusinessProfile | null> {
   const [org] = await db.select().from(organizations).where(eq(organizations.id, businessId));
   if (!org) return null;
-  return toProfile(org);
+  return withNameReview(toProfile(org), businessId);
+}
+
+/** Adds the name change waiting for review (customers still see the old name). */
+async function withNameReview(profile: BusinessProfile, businessId: number): Promise<BusinessProfile> {
+  const { latestNameReview } = await import("./name-review");
+  const nameReview = await latestNameReview(businessId);
+  return { ...profile, nameReview, pendingName: nameReview?.status === "pending" ? nameReview.newName : null };
 }
 
 export async function updateBusinessProfile(
@@ -131,16 +141,39 @@ export async function updateBusinessProfile(
     oldValues.profileExtras = before;
   }
 
-  if (Object.keys(setValues).length === 0) {
-    return toProfile(existing);
+  // A new display name is reviewed by NeuraTalk first, like WhatsApp: the
+  // old name stays until it is approved (name-review.ts). Only spacing /
+  // capital-letter fixes apply at once, and they still follow the rules.
+  const norm = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (setValues.name !== undefined) {
+    const { displayNameProblem, DisplayNameError, requestNameChange } = await import("./name-review");
+    const wanted = String(setValues.name).trim().replace(/\s+/g, " ");
+    delete setValues.name;
+    delete oldValues.name;
+    if (wanted !== existing.name) {
+      if (norm(wanted) === norm(existing.name)) {
+        const problem = displayNameProblem(wanted);
+        if (problem) throw new DisplayNameError(problem);
+        setValues.name = wanted;
+        oldValues.name = existing.name;
+      } else {
+        // Checked (throws DisplayNameError) before anything else is saved.
+        const problem = displayNameProblem(wanted);
+        if (problem) throw new DisplayNameError(problem);
+        await requestNameChange(businessId, actorUserId, existing.name, wanted);
+      }
+    }
   }
 
-  // The blue tick vouches for the name NeuraTalk checked. A new name (or a
-  // new legal name) needs a new check, as on WhatsApp.
-  const norm = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-  const nameChanged = (setValues.name !== undefined && norm(setValues.name) !== norm(existing.name))
-    || (setValues.legalBusinessName !== undefined && existing.legalBusinessName != null && norm(setValues.legalBusinessName) !== norm(existing.legalBusinessName));
-  if (nameChanged && existing.verifiedAt) {
+  if (Object.keys(setValues).length === 0) {
+    return withNameReview(toProfile(existing), businessId);
+  }
+
+  // The blue tick vouches for the legal name NeuraTalk checked. A new legal
+  // name needs a new check, as on WhatsApp.
+  const legalChanged = setValues.legalBusinessName !== undefined && existing.legalBusinessName != null
+    && norm(setValues.legalBusinessName) !== norm(existing.legalBusinessName);
+  if (legalChanged && existing.verifiedAt) {
     setValues.verifiedAt = null;
     setValues.verifiedBy = null;
     setValues.verificationRequestedAt = null;
@@ -154,7 +187,7 @@ export async function updateBusinessProfile(
   if (logged.settings) { delete logged.settings; logged.profileExtras = profileExtrasOf(setValues.settings); }
   await AuditHelpers.logSettingsChange(actorUserId, `business_profile:${businessId}`, oldValues, logged);
 
-  return toProfile(updated);
+  return withNameReview(toProfile(updated), businessId);
 }
 
 export async function getBranding(businessId: number): Promise<BusinessBranding> {

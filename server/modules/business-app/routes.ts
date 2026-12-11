@@ -156,6 +156,8 @@ async function getAccount(req: Request, res: Response) {
   const [org] = await db.select().from(organizations).where(eq(organizations.id, businessId));
   if (!org) return res.status(404).json({ success: false, error: "Business not found" });
   const selfServe = Boolean((org.settings as Record<string, unknown> | null)?.selfServe);
+  const { latestNameReview } = await import("../business-profile/name-review");
+  const nameReview = await latestNameReview(businessId);
   return res.json({
     success: true,
     business: {
@@ -175,6 +177,9 @@ async function getAccount(req: Request, res: Response) {
       verified: Boolean(org.verifiedAt),
       verifiedAt: org.verifiedAt,
       verificationRequestedAt: org.verificationRequestedAt,
+      // A new name waiting for NeuraTalk's review (customers still see `name`).
+      nameReview,
+      pendingName: nameReview?.status === "pending" ? nameReview.newName : null,
       selfServe,
       link: `https://neuratalk.in/b/${org.slug}`,
     },

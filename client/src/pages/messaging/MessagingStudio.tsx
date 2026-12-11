@@ -13,6 +13,9 @@ import {
   Bot, ClipboardList, Wallet, IndianRupee, MessageSquareText, CheckCircle2, ClipboardCheck, Copy, FileText, ImagePlus, KeyRound, Link2, Loader2, Megaphone, Plus, Send, ShieldCheck, ShoppingBag, Trash2, UserPlus, Users, XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,6 +48,7 @@ interface Customer {
   linkedUserId: number | null; status: string; createdAt: string;
 }
 interface Template { id: number; name: string; category: string; versionCount?: number; createdAt: string }
+interface TemplateLimit { used: number; max: number; verified: boolean; custom: boolean; standard: number }
 interface TemplateVersion { id: number; templateId: number; versionNumber: number; status: string; content: string; language: string; rejectionReason?: string | null }
 interface ApprovalRequest { id: number; resourceType: string; resourceId: number; requestedBy: number; status: string; createdAt: string; reason: string | null }
 interface Audience { id: number; name: string; memberCount?: number; status: string }
@@ -415,7 +419,11 @@ function ConsentPanel(props: SectionProps & { customerId: number }) {
 // ---------------------------------------------------------------- templates
 function TemplatesSection(props: SectionProps) {
   const listKey = [props.base, "templates"];
-  const templates = useQuery<{ templates: Template[] }>({ queryKey: listKey, queryFn: () => call("GET", `${props.base}/templates`) });
+  const templates = useQuery<{ templates: Template[]; limit?: TemplateLimit }>({ queryKey: listKey, queryFn: () => call("GET", `${props.base}/templates`) });
+  const [deleting, setDeleting] = useState<Template | null>(null);
+  const remove = useAction(props, (t: Template) => call("DELETE", `${props.base}/broadcast-templates/${t.id}`), "Template deleted", [listKey, [props.base, "approvals"], [props.base, "broadcast-templates"]]);
+  const limit = templates.data?.limit;
+  const full = !!limit && limit.used >= limit.max;
   const [name, setName] = useState("");
   const [category, setCategory] = useState("utility");
   const [content, setContent] = useState("");
@@ -580,22 +588,41 @@ function TemplatesSection(props: SectionProps) {
               {buttonProblem && <p className="text-xs text-destructive" data-testid="template-problem">{buttonProblem}</p>}
             </>
           )}
-          <Button className="w-full" disabled={create.isPending || isUploading || !name.trim() || !content.trim() || !!buttonProblem} onClick={() => create.mutate(undefined as never, { onSuccess: reset })} data-testid="button-create-template">
+          {full && (
+            <p className="text-xs text-destructive" data-testid="template-limit-full">
+              You have {limit!.used.toLocaleString("en-IN")} of {limit!.max.toLocaleString("en-IN")} templates. Delete one you no longer use to add another
+              {!limit!.verified && !limit!.custom ? ", or get the blue tick to keep up to 6,000" : ""}.
+            </p>
+          )}
+          <Button className="w-full" disabled={full || create.isPending || isUploading || !name.trim() || !content.trim() || !!buttonProblem} onClick={() => create.mutate(undefined as never, { onSuccess: reset })} data-testid="button-create-template">
             {create.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}Save and send for approval
           </Button>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle className="text-base">Templates</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <CardTitle className="text-base">Templates</CardTitle>
+          {limit && (
+            <span className={cn("text-xs", full ? "text-destructive font-medium" : "text-muted-foreground")} data-testid="template-limit"
+              title={limit.custom ? "Set for your business by NeuraTalk" : limit.verified ? "Verified businesses can keep up to 6,000" : "Get the blue tick to keep up to 6,000"}>
+              {limit.used.toLocaleString("en-IN")} of {limit.max.toLocaleString("en-IN")} templates
+            </span>
+          )}
+        </CardHeader>
         <CardContent>
           {templates.isLoading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : (templates.data?.templates ?? []).length === 0 ? <Empty>No templates yet.</Empty> : (
             <ul className="divide-y">
               {templates.data!.templates.map((t) => (
                 <li key={t.id} className="py-2">
-                  <button className="w-full flex items-center justify-between gap-2 text-left" onClick={() => setOpenId(openId === t.id ? null : t.id)} aria-expanded={openId === t.id}>
-                    <span className="font-medium">{t.name}</span>
-                    <span className="text-xs text-muted-foreground">{CATEGORY_LABEL[t.category] ?? t.category}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left" onClick={() => setOpenId(openId === t.id ? null : t.id)} aria-expanded={openId === t.id}>
+                      <span className="font-medium truncate">{t.name}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">{CATEGORY_LABEL[t.category] ?? t.category}</span>
+                    </button>
+                    <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label={`Delete ${t.name}`} onClick={() => setDeleting(t)} data-testid={`button-delete-template-${t.id}`}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
                   {openId === t.id && <TemplateVersions {...props} templateId={t.id} />}
                 </li>
               ))}
@@ -603,6 +630,21 @@ function TemplatesSection(props: SectionProps) {
           )}
         </CardContent>
       </Card>
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It can't be sent any more and frees a template slot. Messages already sent stay as they are. You can't use this name again for 30 days.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="button-confirm-delete-template"
+              onClick={() => { if (deleting) remove.mutate(deleting); setDeleting(null); }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

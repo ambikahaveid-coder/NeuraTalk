@@ -169,6 +169,34 @@ async function notifyCompanyAdmins(businessId: number, title: string, body: stri
   }
 }
 
+export interface EligibilityItem { id: "profile" | "name" | "standing" | "two_step"; label: string; ok: boolean; help: string }
+
+/**
+ * What a business needs before it can ask for the blue tick, like WhatsApp's
+ * checks (complete profile, approved display name, account in good standing,
+ * two-step verification on). Checked again when the request is sent.
+ */
+export async function verificationEligibility(businessId: number, userId: number): Promise<{ eligible: boolean; items: EligibilityItem[]; daysOnNeuraTalk: number }> {
+  const [org] = await db.select({ logoUrl: organizations.logoUrl, description: organizations.description, createdAt: organizations.createdAt })
+    .from(organizations).where(eq(organizations.id, businessId));
+  const { hasPendingNameReview } = await import("../business-profile/name-review");
+  const { getEnforcement } = await import("../messaging/policy");
+  const [pendingName, enforcement, twoStep] = await Promise.all([
+    hasPendingNameReview(businessId),
+    getEnforcement(businessId),
+    db.execute(sql`SELECT two_step_pin_hash IS NOT NULL AS on FROM user_privacy_settings WHERE user_id = ${userId}`)
+      .then((r) => Boolean(rows<{ on: boolean }>(r)[0]?.on)).catch(() => false),
+  ]);
+  const items: EligibilityItem[] = [
+    { id: "profile", label: "Profile has a logo and a description", ok: Boolean(org?.logoUrl && org?.description?.trim()), help: "Add them in Business profile." },
+    { id: "name", label: "No name change waiting for review", ok: !pendingName, help: "Wait for NeuraTalk to review your new name, or withdraw it." },
+    { id: "standing", label: "Account in good standing", ok: enforcement.level === "none", help: "Your account is paused or locked. Ask for a review from Account health." },
+    { id: "two_step", label: "Two-step verification is on for your login", ok: twoStep, help: "Turn it on in NeuraTalk: Settings → Account → Two-step verification." },
+  ];
+  const created = org?.createdAt ? new Date(org.createdAt).getTime() : Date.now();
+  return { eligible: items.every((i) => i.ok), items, daysOnNeuraTalk: Math.max(0, Math.floor((Date.now() - created) / 86_400_000)) };
+}
+
 export function registerBusinessVerificationRoutes(app: Express): void {
   const owner = [requireAuth, requireCompanyAccess("businessId"), requireRole("company_admin", "super_admin")];
   const bizId = (req: Request) => {
@@ -186,9 +214,11 @@ export function registerBusinessVerificationRoutes(app: Express): void {
     const [latest] = rows<RequestRow>(await db.execute(sql`
       SELECT * FROM business_verification_requests WHERE business_id = ${businessId} ORDER BY submitted_at DESC LIMIT 1`));
     const status = org.verifiedAt ? "verified" : latest?.status === "pending" ? "pending" : latest?.status === "rejected" ? "rejected" : "not_requested";
+    const eligibility = await verificationEligibility(businessId, req.user!.id);
     return res.json({
       success: true,
       status,
+      eligibility,
       verifiedAt: org.verifiedAt,
       name: org.name,
       legalName: org.legalBusinessName,
@@ -213,6 +243,9 @@ export function registerBusinessVerificationRoutes(app: Express): void {
       const [org] = await db.select({ verifiedAt: organizations.verifiedAt, status: organizations.status }).from(organizations).where(eq(organizations.id, businessId));
       if (!org) return res.status(404).json({ success: false, error: "Business not found" });
       if (org.verifiedAt) return res.status(409).json({ success: false, error: "Your business is already verified." });
+      const eligibility = await verificationEligibility(businessId, req.user!.id);
+      const missing = eligibility.items.find((i) => !i.ok);
+      if (missing) return res.status(400).json({ success: false, code: "NOT_ELIGIBLE", error: `${missing.label}: ${missing.help}`, eligibility });
       const files: StoredFile[] = [];
       for (const f of parsed.data.files) files.push(await checkFile(req.user!.id, f));
       const d = parsed.data;
@@ -243,9 +276,9 @@ export function registerBusinessVerificationRoutes(app: Express): void {
   app.get("/api/admin/verification-requests", ...admin, async (req: Request, res: Response) => {
     const status = ["pending", "approved", "rejected", "all"].includes(String(req.query.status)) ? String(req.query.status) : "pending";
     const list = rows<RequestRow & { org_name: string; org_logo: string | null; org_phone: string | null; org_email: string | null; verified_at: Date | null; submitter: string | null;
-      org_industry: string | null; org_description: string | null; org_website: string | null; org_address: string | null; org_city: string | null; org_settings: unknown }>(await db.execute(sql`
+      org_industry: string | null; org_description: string | null; org_website: string | null; org_address: string | null; org_city: string | null; org_settings: unknown; org_created_at: Date | string | null }>(await db.execute(sql`
       SELECT r.*, o.name AS org_name, o.logo_url AS org_logo, o.phone AS org_phone, o.email AS org_email, o.verified_at,
-             o.industry AS org_industry, o.description AS org_description, o.website AS org_website, o.address AS org_address, o.address_city AS org_city, o.settings AS org_settings,
+             o.industry AS org_industry, o.created_at AS org_created_at, o.description AS org_description, o.website AS org_website, o.address AS org_address, o.address_city AS org_city, o.settings AS org_settings,
              COALESCE(NULLIF(u.display_name, ''), u.username, u.phone) AS submitter
       FROM business_verification_requests r
       JOIN organizations o ON o.id = r.business_id
@@ -265,6 +298,7 @@ export function registerBusinessVerificationRoutes(app: Express): void {
           category: r.org_industry, description: r.org_description, about: profileExtrasOf(r.org_settings).about,
           websites: [r.org_website, profileExtrasOf(r.org_settings).website2].filter(Boolean),
           address: [r.org_address, r.org_city].filter(Boolean).join(", ") || null,
+          daysOnNeuraTalk: r.org_created_at ? Math.max(0, Math.floor((Date.now() - new Date(iso(r.org_created_at)!).getTime()) / 86_400_000)) : null,
         },
         submittedBy: r.submitter,
         files: (r.files ?? []).map((f, index) => ({ index, kind: f.kind, kindLabel: FILE_KINDS[f.kind] ?? f.kind, name: f.name, mimeType: f.mimeType, sizeBytes: f.sizeBytes })),

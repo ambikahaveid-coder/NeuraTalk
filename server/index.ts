@@ -489,6 +489,10 @@ app.use((req, res, next) => {
     await ensureBusinessGroupTables();
     const { ensureAppealTables } = await import("./modules/messaging/appeals");
     await ensureAppealTables();
+    const { ensureTemplateLimitColumns } = await import("./modules/templates/limits");
+    await ensureTemplateLimitColumns();
+    const { ensureNameReviewTable } = await import("./modules/business-profile/name-review");
+    await ensureNameReviewTable();
     const { ensureAutoResponderTables } = await import("./modules/messaging/auto-responders");
     await ensureAutoResponderTables();
     const { ensureAutomationAdminTables } = await import("./modules/messaging/automation-admin");

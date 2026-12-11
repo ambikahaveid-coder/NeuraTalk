@@ -14,7 +14,10 @@ import 'business_appeals.dart';
 /// it), then send an approved one to all your customers. Consent, blocks,
 /// daily limit and wallet are all checked by the server at send time.
 class BusinessBroadcastsScreen extends StatefulWidget {
-  const BusinessBroadcastsScreen({super.key});
+  const BusinessBroadcastsScreen({super.key, this.initialTab = 0});
+
+  /// 0 = Send, 1 = Templates.
+  final int initialTab;
 
   @override
   State<BusinessBroadcastsScreen> createState() => _BusinessBroadcastsScreenState();
@@ -23,6 +26,8 @@ class BusinessBroadcastsScreen extends StatefulWidget {
 class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
   List<Map<String, dynamic>> _broadcasts = [];
   List<Map<String, dynamic>> _templates = [];
+  /// {used, max, verified, custom}: 250 templates, 6,000 with the blue tick.
+  Map<String, dynamic>? _limit;
   Appeals? _appeals;
   bool _loading = true;
   String? _error;
@@ -46,6 +51,7 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
       setState(() {
         _broadcasts = ((b['broadcasts'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
         _templates = ((t['templates'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+        _limit = t['limit'] is Map ? Map<String, dynamic>.from(t['limit'] as Map) : null;
         _loading = false;
         _error = null;
       });
@@ -238,11 +244,42 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
     }
   }
 
+  bool get _full => _limit != null && ((_limit!['used'] as num?) ?? 0) >= ((_limit!['max'] as num?) ?? 1 << 30);
+
+  String _count(Object? n) {
+    final v = (n as num?)?.toInt() ?? 0;
+    return v >= 1000 ? '${v ~/ 1000},${(v % 1000).toString().padLeft(3, '0')}' : '$v';
+  }
+
+  /// Delete a template (WhatsApp: frees a slot, its name is free again after 30 days).
+  Future<void> _deleteTemplate(Map<String, dynamic> t) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this template?'),
+        content: const Text("It can't be sent any more and frees a template slot. Messages already sent stay as they are. You can't use its name again for 30 days."),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete', style: TextStyle(color: AppColors.red))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ApiService.delete('$_base/broadcast-templates/${t['templateId']}');
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Template deleted')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : "Couldn't delete. Try again.")));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final approved = _templates.where((t) => t['status'] == 'approved').toList();
     return DefaultTabController(
       length: 2,
+      initialIndex: widget.initialTab,
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
@@ -297,6 +334,17 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                     RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(padding: const EdgeInsets.only(bottom: 96), children: [
+                        if (_limit != null)
+                          Padding(
+                            key: const ValueKey('template-limit'),
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+                            child: Text(
+                              _full
+                                  ? 'All ${_count(_limit!['max'])} templates used. Delete one you no longer use${_limit!['verified'] == true || _limit!['custom'] == true ? '' : ', or get the blue tick to keep up to 6,000'}.'
+                                  : '${_count(_limit!['used'])} of ${_count(_limit!['max'])} templates',
+                              style: TextStyle(color: _full ? AppColors.red : AppColors.textMuted, fontSize: 13, fontWeight: _full ? FontWeight.w600 : FontWeight.w500),
+                            ),
+                          ),
                         if (_templates.isEmpty)
                           const NtEmptyState(icon: Icons.description_outlined, title: 'No templates yet', message: 'Write an offer or an order update. NeuraTalk checks it before you can send it.'),
                         for (final t in _templates)
@@ -305,6 +353,7 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                             final versionId = (t['versionId'] as num?)?.toInt();
                             return ListTile(
                               title: Text(t['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink)),
+                              trailing: IconButton(tooltip: 'Delete template', icon: Icon(Icons.delete_outline, color: AppColors.textMuted), onPressed: () => _deleteTemplate(t)),
                               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(
                                   [_category(t['category']), label, if (t['rejectionReason'] != null) t['rejectionReason']].join(' · '),
@@ -320,7 +369,9 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                   ]),
         floatingActionButton: _loading || _error != null ? null : FloatingActionButton.extended(
           heroTag: 'new-template',
-          onPressed: _newTemplate,
+          onPressed: _full
+              ? () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All template slots are used. Delete one you no longer use first.')))
+              : _newTemplate,
           backgroundColor: AppColors.cyan,
           foregroundColor: AppColors.onAccent,
           icon: const Icon(Icons.add),

@@ -13,6 +13,7 @@ import {
   type TemplateVariableDeclaration,
 } from "@shared/schema";
 import { eq, and, desc } from "drizzle-orm";
+import { TEMPLATE_NAME_REUSE_DAYS } from "./limits";
 import { createAuditLog, AUDIT_ACTION_TEMPLATE } from "./audit";
 import { logger } from "../../observability";
 import { assertLegalTemplateTransition, isContentMutable, IllegalTemplateTransitionError } from "./lifecycle";
@@ -56,7 +57,15 @@ export async function createTemplate(businessId: number, actorUserId: number, in
 
   const [existing] = await db.select().from(templates)
     .where(and(eq(templates.businessId, businessId), eq(templates.name, input.name)));
-  if (existing) throw new ValidationError(`A template named "${input.name}" already exists for this business`);
+  if (existing) {
+    if (!existing.deletedAt) throw new ValidationError(`A template named "${input.name}" already exists for this business`);
+    // WhatsApp: a deleted template's name is free again after 30 days.
+    if (new Date(existing.deletedAt).getTime() > Date.now() - TEMPLATE_NAME_REUSE_DAYS * 86_400_000) {
+      throw new ValidationError(`"${input.name}" was deleted recently. You can use this name again ${TEMPLATE_NAME_REUSE_DAYS} days after deleting it.`);
+    }
+    await db.update(templates).set({ name: `${input.name}__deleted_${existing.id}` }).where(eq(templates.id, existing.id));
+  }
+  // The template limit (250 / 6,000) is checked by the routes with assertTemplateSlot (limits.ts).
 
   const [template] = await db.insert(templates).values({
     businessId,
@@ -73,7 +82,8 @@ export async function createTemplate(businessId: number, actorUserId: number, in
 }
 
 export async function listTemplates(businessId: number) {
-  const rows = await db.select().from(templates).where(eq(templates.businessId, businessId)).orderBy(desc(templates.createdAt));
+  const rows = (await db.select().from(templates).where(eq(templates.businessId, businessId)).orderBy(desc(templates.createdAt)))
+    .filter((t) => !t.deletedAt);
   const result = [];
   for (const t of rows) {
     const versions = await db.select().from(templateVersions).where(eq(templateVersions.templateId, t.id));

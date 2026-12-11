@@ -140,6 +140,11 @@ export class BusinessClient {
   /** Ask NeuraTalk to review a rejected template (kind "template", template version id) or a notice (kind "policy"). Once per decision; message 20-2000 characters. */
   requestReview(kind: "template" | "policy", targetId: number, message: string) { return this.me("POST", "/appeals", { kind, targetId, message }); }
   withdrawReview(appealId: number) { return this.me("DELETE", `/appeals/${appealId}`); }
+  /** The name change waiting for NeuraTalk's review (change it with updateProfile({ name })), or the last decision. */
+  nameReview() { return this.me("GET", "/name-review"); }
+  withdrawNameChange() { return this.me("DELETE", "/name-review"); }
+  /** Blue tick: status, the eligibility checklist and the latest request. */
+  verification() { return this.me("GET", "/verification"); }
   /** Groups (verified businesses): up to 8 customers join with the invite link; you can't add people yourself. */
   listGroups() { return this.me("GET", "/groups"); }
   createGroup(input: { subject: string; description?: string; joinApprovalMode?: "auto_approve" | "approval_required" }) { return this.me("POST", "/groups", input); }
@@ -180,7 +185,10 @@ export class BusinessClient {
     /** A call permission request template (no buttons; one customer at a time, not broadcasts). */
     callPermission?: true;
   }) { return this.me("POST", "/broadcast-templates", input); }
+  /** Your templates, plus `limit` { used, max }: 250, or 6,000 with the blue tick. */
   templates() { return this.me("GET", "/broadcast-templates"); }
+  /** Delete a template: frees a slot; its name is free again after 30 days. */
+  deleteTemplate(templateId: number) { return this.me("DELETE", `/broadcast-templates/${templateId}`); }
   credits() { return this.me("GET", "/credits"); }
   /** Per template, by day: sent, delivered, read, failed, quick-reply taps, link clicks (days 1–90, up to 10 template ids). */
   templateAnalytics(days = 30, templateIds: number[] = []) { return this.me("GET", "/template-analytics", undefined, { days, templateIds: templateIds.length ? templateIds.join(",") : undefined }); }
@@ -190,6 +198,10 @@ export class BusinessClient {
   unblockUsers(targets: BlockTargets) { return this.me("DELETE", "/block-users", targets); }
   blockedUsers(query: { limit?: number; offset?: number } = {}) { return this.me("GET", "/block-users", undefined, query); }
   profile() { return this.me("GET", "/profile"); }
+  /** Change the profile. A new `name` waits for NeuraTalk's review (`pendingName`); customers see the old name until it is approved. */
+  updateProfile(patch: { name?: string; description?: string; industry?: string; website?: string; website2?: string; email?: string; address?: string; addressCity?: string; about?: string }) {
+    return this.me("PATCH", "/profile", patch);
+  }
 
   // ---- Webhooks (/api/v1/me/webhooks) ----
   listWebhooks() { return this.me("GET", "/webhooks"); }

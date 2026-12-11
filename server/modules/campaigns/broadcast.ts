@@ -14,7 +14,8 @@
 import type { Express, NextFunction, Request, Response } from "express";
 import { logger } from "../../observability";
 import { z } from "zod";
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { assertTemplateSlot, deleteTemplate, getTemplateLimit, nameRecentlyDeleted, TemplateLimitError, TEMPLATE_NAME_REUSE_DAYS } from "../templates/limits";
 import { db } from "../../db";
 import {
   campaigns, customers, templates, templateVersions, approvalRequests,
@@ -69,6 +70,7 @@ export function registerBroadcastRoutes(expressApp: Express): void {
   const app = {
     get: (path: string, ...handlers: Handler[]) => expressApp.get(path, validIds, ...handlers.map(safe)),
     post: (path: string, ...handlers: Handler[]) => expressApp.post(path, validIds, ...handlers.map(safe)),
+    delete: (path: string, ...handlers: Handler[]) => expressApp.delete(path, validIds, ...handlers.map(safe)),
   };
   const manage = [requireAuth, requireCompanyAccess("businessId"), requirePermission(PERMISSIONS.CAMPAIGNS_MANAGE)];
   // Approving and running a broadcast is the "execute" authority.
@@ -79,7 +81,7 @@ export function registerBroadcastRoutes(expressApp: Express): void {
   // My templates with the latest version's review status.
   app.get("/api/business/:businessId/broadcast-templates", ...view, async (req: Request, res: Response) => {
     const businessId = Number(req.params.businessId);
-    const tpls = await db.select().from(templates).where(eq(templates.businessId, businessId)).orderBy(desc(templates.createdAt)).limit(50);
+    const tpls = await db.select().from(templates).where(and(eq(templates.businessId, businessId), isNull(templates.deletedAt))).orderBy(desc(templates.createdAt)).limit(200);
     const versions = tpls.length
       ? await db.select().from(templateVersions).where(inArray(templateVersions.templateId, tpls.map((t) => t.id))).orderBy(desc(templateVersions.versionNumber))
       : [];
@@ -109,7 +111,18 @@ export function registerBroadcastRoutes(expressApp: Express): void {
         rejectionReason: latest?.status === "rejected" ? (latest.rejectionReason ?? (review?.status === "rejected" ? review.reason : null)) : null,
       };
     });
-    return res.json({ success: true, templates: items });
+    // How many templates the business keeps out of how many it may (250 / 6,000, like WhatsApp).
+    return res.json({ success: true, templates: items, limit: await getTemplateLimit(businessId) });
+  });
+
+  // Delete a template: frees a slot; it can't be sent any more; its name is free again after 30 days.
+  app.delete("/api/business/:businessId/broadcast-templates/:templateId", ...manage, async (req: Request, res: Response) => {
+    const businessId = Number(req.params.businessId);
+    const templateId = Number(req.params.templateId);
+    if (!Number.isSafeInteger(templateId) || templateId <= 0) return res.status(400).json({ success: false, error: "Invalid template" });
+    const done = await deleteTemplate(businessId, templateId, req.user!.id);
+    if (!done) return res.status(404).json({ success: false, error: "Template not found" });
+    return res.json({ success: true, limit: await getTemplateLimit(businessId) });
   });
 
   // Write a template and send it to NeuraTalk for review.
@@ -131,7 +144,11 @@ export function registerBroadcastRoutes(expressApp: Express): void {
     if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.issues[0]?.message ?? "Check the template" });
     const layoutError = templateLayoutError(parsed.data);
     if (layoutError) return res.status(400).json({ success: false, error: layoutError });
+    if (await nameRecentlyDeleted(businessId, parsed.data.name)) {
+      return res.status(400).json({ success: false, code: "NAME_RECENTLY_DELETED", error: `You deleted a template named "${parsed.data.name}" in the last ${TEMPLATE_NAME_REUSE_DAYS} days. Pick another name.` });
+    }
     try {
+      await assertTemplateSlot(businessId);
       const media = parsed.data.mediaUrl ? await prepareTemplateMedia(req.user!.id, parsed.data.mediaUrl) : null;
       const carousel = parsed.data.carousel ? await prepareCarouselMedia(req.user!.id, parsed.data.carousel) : undefined;
       const slug = parsed.data.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "template";
@@ -156,6 +173,7 @@ export function registerBroadcastRoutes(expressApp: Express): void {
       const request = await createApprovalRequest(businessId, req.user!.id, "template_version", (version as { id: number }).id);
       return res.status(201).json({ success: true, templateId: template.id, versionId: (version as { id: number }).id, review: request.status });
     } catch (err) {
+      if (err instanceof TemplateLimitError) return res.status(403).json({ success: false, code: err.code, error: err.message, used: err.used, max: err.max });
       if ((err as Error)?.name === TemplateSendError.name) return res.status((err as TemplateSendError).status).json({ success: false, error: (err as Error).message });
       return res.status(400).json({ success: false, error: message(err) });
     }

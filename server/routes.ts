@@ -114,6 +114,8 @@ import { registerPartnerApiBridge, registerPartnerApiRoutes } from "./modules/pa
 import { registerBusinessApiBridge } from "./modules/messaging/business-api";
 import { registerTemplateSendRoutes } from "./modules/messaging/template-routes";
 import { registerBusinessVerificationRoutes } from "./modules/business-verification/routes";
+import { registerNameReviewRoutes } from "./modules/business-profile/name-review";
+import { registerTemplateLimitRoutes } from "./modules/templates/limits";
 import { registerMarketingRoutes } from "./modules/marketing/routes";
 import { registerEnterpriseHubRoutes } from "./modules/enterprise-hub/routes";
 import { registerEnterpriseAIOverlayRoutes } from "./enterprise/routes";
@@ -271,6 +273,8 @@ export async function registerRoutes(
   registerAppealRoutes(app);
   registerTemplateSendRoutes(app); console.log("[Routes] ✓ Business template send + 24h window routes");
   registerBusinessVerificationRoutes(app); console.log("[Routes] ✓ Business verification (blue tick) routes");
+  registerNameReviewRoutes(app);
+  registerTemplateLimitRoutes(app);
   registerMarketingRoutes(app); console.log("[Routes] ✓ Business marketing reporting routes (Phase 8B-R0)");
   registerEnterpriseHubRoutes(app); console.log("[Routes] ✓ Enterprise Hub routes (existing number integration)");
   registerEnterpriseAIOverlayRoutes(app); console.log("[Routes] ✓ Enterprise AI Overlay routes (sessions, SIP health, agent assist)");

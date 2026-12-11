@@ -10,6 +10,7 @@ import {
   NotFoundError, ValidationError, IllegalTemplateTransitionError,
 } from "./service";
 import { TemplateContentError, TemplateRenderError } from "./render";
+import { TemplateLimitError, assertTemplateSlot, getTemplateLimit } from "./limits";
 import { MESSAGE_CATEGORY, templateVersions } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { db } from "../../db";
@@ -32,6 +33,7 @@ function handleServiceError(res: Response, error: unknown, fallbackMessage: stri
   if (error instanceof TemplateContentError) return badRequest(res, error.message);
   if (error instanceof TemplateRenderError) return badRequest(res, error.message);
   if (error instanceof IllegalTemplateTransitionError) return res.status(409).json({ success: false, error: error.message });
+  if (error instanceof TemplateLimitError) return res.status(403).json({ success: false, code: error.code, error: error.message, used: error.used, max: error.max });
   logger.error("Templates", fallbackMessage, error as Error);
   return res.status(500).json({ success: false, error: fallbackMessage });
 }
@@ -48,6 +50,7 @@ export async function postTemplate(req: Request, res: Response) {
   if (!parsed.success) return badRequest(res, zodMessage(parsed.error));
 
   try {
+    await assertTemplateSlot(businessId);
     const template = await createTemplate(businessId, req.user!.id, parsed.data);
     return res.status(201).json({ success: true, template });
   } catch (error) {
@@ -59,7 +62,7 @@ export async function getTemplates(req: Request, res: Response) {
   const businessId = parseId(req.params.businessId);
   if (businessId === null) return badRequest(res, "Invalid businessId");
   const templates = await listTemplates(businessId);
-  return res.json({ success: true, templates });
+  return res.json({ success: true, templates, limit: await getTemplateLimit(businessId) });
 }
 
 export async function getTemplateById(req: Request, res: Response) {

@@ -75,6 +75,22 @@ const fakeDb = {
 };
 
 vi.mock("../../server/db", () => ({ db: fakeDb }));
+// Name changes go to NeuraTalk's review queue (name-review.ts, raw SQL); the
+// rules themselves are real, the queue is recorded here.
+const nameRequests: Array<{ businessId: number; oldName: string; newName: string }> = [];
+vi.mock("../../server/modules/business-profile/name-review", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, any>>();
+  return {
+    ...actual,
+    latestNameReview: vi.fn(async (businessId: number) => {
+      const r = [...nameRequests].reverse().find((x) => x.businessId === businessId);
+      return r ? { id: 1, oldName: r.oldName, newName: r.newName, status: "pending", submittedAt: null, decidedAt: null, reason: null } : null;
+    }),
+    requestNameChange: vi.fn(async (businessId: number, _actor: number, oldName: string, newName: string) => {
+      nameRequests.push({ businessId, oldName, newName });
+    }),
+  };
+});
 vi.mock("../../server/observability", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -172,6 +188,33 @@ describe("2. Business profile update", () => {
     await updateBusinessProfile(1, 42, { website: "https://acme.test" });
     const reloaded = await getBusinessProfile(1);
     expect(reloaded!.website).toBe("https://acme.test");
+  });
+
+  it("a new name waits for review: the old name stays, pendingName is set (WhatsApp display name review)", async () => {
+    const { updateBusinessProfile } = await import("../../server/modules/business-profile/service");
+    nameRequests.length = 0;
+    const result = await updateBusinessProfile(1, 42, { name: "Acme Repairs Guntur", description: "Same day." });
+    expect(result.name).toBe("Acme Corp");
+    expect(result.pendingName).toBe("Acme Repairs Guntur");
+    expect(result.description).toBe("Same day.");
+    expect(orgs[0].name).toBe("Acme Corp");
+    expect(nameRequests).toEqual([{ businessId: 1, oldName: "Acme Corp", newName: "Acme Repairs Guntur" }]);
+  });
+
+  it("a name that breaks the rules is refused before anything is saved", async () => {
+    const { updateBusinessProfile } = await import("../../server/modules/business-profile/service");
+    nameRequests.length = 0;
+    await expect(updateBusinessProfile(1, 42, { name: "Shop", description: "changed?" })).rejects.toMatchObject({ code: "NAME_NOT_ALLOWED" });
+    expect(orgs[0].description).not.toBe("changed?");
+    expect(nameRequests).toHaveLength(0);
+  });
+
+  it("a capital-letter fix applies at once", async () => {
+    const { updateBusinessProfile } = await import("../../server/modules/business-profile/service");
+    nameRequests.length = 0;
+    const result = await updateBusinessProfile(1, 42, { name: "ACME Corp" });
+    expect(result.name).toBe("ACME Corp");
+    expect(nameRequests).toHaveLength(0);
   });
 
   it("rejects updating a non-existent business", async () => {

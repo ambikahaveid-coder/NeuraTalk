@@ -8,6 +8,7 @@ import '../services/media_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/nt_ui.dart';
+import '../screens/two_step_screens.dart';
 import 'business_account.dart';
 
 /// Blue tick: send NeuraTalk your registration and PAN. NeuraTalk checks
@@ -155,7 +156,7 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
     final status = _state?['status']?.toString();
     final req = (_state?['request'] as Map?) ?? const {};
     final (title, body, color, icon) = switch (status) {
-      'verified' => ('Verified ✔', 'Customers see the blue tick next to ${_state?['name']}. Changing your business name removes the tick until NeuraTalk checks again.', AppColors.green, Icons.verified),
+      'verified' => ('Verified ✔', 'Customers see the blue tick next to ${_state?['name']}. If NeuraTalk approves a new business name, the tick is removed until NeuraTalk checks again. You can keep up to 6,000 templates.', AppColors.green, Icons.verified),
       'pending' => ('NeuraTalk is checking', 'You sent ${req['businessDocLabel'] ?? 'your documents'}. Usually within 2 working days.', AppColors.orange, Icons.schedule),
       'rejected' => ('Please fix and send again', '${req['reason'] ?? 'NeuraTalk needs a change.'}', AppColors.red, Icons.error_outline),
       _ => ('Get the blue tick', 'Send your business registration and PAN. No website or social page needed.', AppColors.cyan, Icons.verified_outlined),
@@ -174,6 +175,45 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
             Text(body, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
           ]),
         ),
+      ]),
+    );
+  }
+
+  /// What's still needed before asking (WhatsApp-style checks), from the server.
+  List<Map> get _checks => (((_state?['eligibility'] as Map?)?['items'] as List?) ?? const []).whereType<Map>().toList();
+  bool get _eligible => (_state?['eligibility'] as Map?)?['eligible'] == true;
+
+  Widget _checklist() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_eligible ? 'You can ask for the blue tick' : 'Before you ask', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        for (final c in _checks)
+          Padding(
+            key: ValueKey('tick-${c['id']}'),
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(c['ok'] == true ? Icons.check_circle : Icons.radio_button_unchecked, size: 20, color: c['ok'] == true ? AppColors.green : AppColors.textMuted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${c['label']}', style: TextStyle(color: AppColors.ink, fontSize: 14)),
+                  if (c['ok'] != true) Text('${c['help']}', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                ]),
+              ),
+              if (c['ok'] != true && c['id'] == 'two_step')
+                TextButton(
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TwoStepSettingsScreen()));
+                    if (mounted) _load();
+                  },
+                  child: const Text('Turn on'),
+                ),
+            ]),
+          ),
       ]),
     );
   }
@@ -220,6 +260,7 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
                   onRefresh: _load,
                   child: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
                     _statusCard(),
+                    if (canSubmit && _checks.isNotEmpty) _checklist(),
                     if (canSubmit) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -253,7 +294,7 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
                               style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
                           const SizedBox(height: 12),
                           FilledButton(
-                            onPressed: _submitting || _uploadingKind != null ? null : _submit,
+                            onPressed: _submitting || _uploadingKind != null || (_checks.isNotEmpty && !_eligible) ? null : _submit,
                             child: Text(_submitting ? 'Sending…' : 'Send to NeuraTalk'),
                           ),
                         ]),

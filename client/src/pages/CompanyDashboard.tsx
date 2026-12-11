@@ -1,4 +1,5 @@
 import { ThemeToggle } from "@/components/theme-toggle";
+import { BlueTickCard, NameReviewNote, type NameReview } from "./messaging/NameAndTick";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useAuth, getAuthToken } from "@/hooks/use-auth";
@@ -1571,6 +1572,8 @@ interface BusinessProfileData {
   status: string | null;
   about: string | null;
   website2: string | null;
+  pendingName?: string | null;
+  nameReview?: NameReview | null;
 }
 /** Same list as the server (BUSINESS_CATEGORIES) and the Business app, so customers can filter by it. */
 const BUSINESS_CATEGORIES = [
@@ -1650,9 +1653,13 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "Failed to save profile");
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (json: { profile?: BusinessProfileData }, patch: Record<string, unknown>) => {
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "profile"] });
-      toast({ title: "Profile saved" });
+      queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "verification"] });
+      const sentForReview = json?.profile?.pendingName && patch.name === json.profile.pendingName && json.profile.pendingName !== profileData?.profile?.pendingName;
+      toast(sentForReview
+        ? { title: "Profile saved. New name sent for review", description: `Customers see “${json.profile!.name}” until NeuraTalk approves “${json.profile!.pendingName}”.` }
+        : { title: "Profile saved" });
     },
     onError: (err: any) => toast({ title: "Save failed", description: err.message, variant: "destructive" }),
   });
@@ -1792,7 +1799,10 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {field("name", "Display / Business Name")}
+            <div>
+              {field("name", "Display / Business Name")}
+              <NameReviewNote businessId={businessId} review={profileData?.profile?.nameReview} currentName={profileData?.profile?.name ?? ""} />
+            </div>
             {field("legalBusinessName", "Legal Business Name")}
           </div>
           <div>
@@ -1860,6 +1870,8 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
           </div>
         </CardContent>
       </Card>
+
+      <BlueTickCard businessId={businessId} />
 
       <Card>
         <CardHeader>
