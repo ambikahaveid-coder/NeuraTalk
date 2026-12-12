@@ -20,12 +20,14 @@ import 'package:neuratalk/services/call_service.dart';
 import 'package:neuratalk/services/sim_binding.dart';
 import 'package:neuratalk/theme/app_theme.dart';
 import 'package:neuratalk/screens/main_shell.dart';
+import 'package:neuratalk/screens/business_messages_screen.dart';
 import 'package:neuratalk/screens/conversation_screen.dart';
 import 'package:neuratalk/screens/group_conversation_screen.dart';
 import 'package:neuratalk/screens/calls_screen.dart';
 import 'package:neuratalk/screens/call_links_screen.dart';
 import 'package:neuratalk/widgets/chat_event.dart';
 import 'package:neuratalk/services/passkeys.dart';
+import 'package:neuratalk/screens/status_extras.dart';
 import 'package:neuratalk/screens/updates_screen.dart';
 import 'package:neuratalk/screens/settings_screen.dart';
 import 'package:neuratalk/screens/ai_hub_screen.dart';
@@ -179,6 +181,8 @@ void main() {
     }), kiran, kiranMe),
     'conversation': (ConversationScreen(thread: thread1), kiran, kiranMe),
     'group': (GroupConversationScreen(groupId: ids['groupId'] as int), kiran, kiranMe),
+    'customer_business': (BusinessChatScreen(businessId: ids['orgId'] as int), kiran, kiranMe),
+    'business_chat': (ChangeNotifierProvider<BusinessAccount>(create: (_) => BusinessAccount(ids['orgId'] as int), child: BusinessConversationScreen(businessId: ids['orgId'] as int, conversationId: 1)), biz, bizMe),
     'calls': (const Scaffold(body: CallsScreen()), kiran, kiranMe),
     'updates': (const Scaffold(body: UpdatesScreen()), kiran, kiranMe),
     'settings': (const SettingsScreen(), kiran, kiranMe),
@@ -188,6 +192,25 @@ void main() {
     'onboarding': (const OnboardingScreen(), kiran, kiranMe),
     'business': (const BusinessShell(), biz, bizMe),
   };
+  // Status: who can see, voice recorder, someone's update with reply and reactions, a voice update.
+  {
+    Map<String, dynamic> update(int id, String kind, Map<String, dynamic> extra) => {
+          'id': id, 'kind': kind, 'background': '#7C3AED', 'createdAt': DateTime.now().toUtc().toIso8601String(), 'seen': false, 'myReaction': null, ...extra,
+        };
+    final privacy = {...kiran, '/api/status/privacy': {'mode': 'except', 'exceptIds': [7], 'onlyIds': [], 'people': [
+      {'id': 7, 'name': 'Sushma', 'phone': null, 'avatarUrl': null},
+      {'id': 6, 'name': 'Ravi', 'phone': null, 'avatarUrl': null},
+      {'id': 8, 'name': 'Asha', 'phone': null, 'avatarUrl': null},
+    ]}};
+    screens['status_privacy'] = (const StatusPrivacyScreen(), privacy, kiranMe);
+    screens['status_voice'] = (const VoiceStatusComposer(), kiran, kiranMe);
+    screens['status_view'] = (StatusViewer(name: 'Sushma', avatarUrl: null, own: false, updates: [
+      update(1, 'text', {'text': 'What a beautiful sunset today', 'originalText': 'Aaj ka sunset bahut sundar hai', 'originalLanguage': 'hi', 'myReaction': '❤️'}),
+    ]), kiran, kiranMe);
+    screens['status_view_voice'] = (StatusViewer(name: 'Ravi', avatarUrl: null, own: false, updates: [
+      update(2, 'voice', {'text': 'I reached home. Talk to you tomorrow.', 'durationSeconds': 12, 'mediaUrl': '/objects/uploads/none'}),
+    ]), kiran, kiranMe);
+  }
   // Batch 4: call links list and a group event card with answers and a call.
   {
     final soon = DateTime.now().toUtc().add(const Duration(days: 2));

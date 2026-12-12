@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/e2e_crypto.dart';
 import '../theme/app_theme.dart';
 import '../widgets/nt_ui.dart';
+import '../widgets/chat_bubble.dart';
 import 'business_messages_screen.dart' show formatClockTime;
 
 /// A Private chat: end-to-end encrypted, no translation, on this phone only.
@@ -252,12 +253,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                             child: Container(
                               constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
                               margin: const EdgeInsets.symmetric(vertical: 4),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: m['isOwn'] == true ? AppColors.cyan.withValues(alpha: 0.18) : AppColors.surface,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppColors.border),
-                              ),
+                              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                              decoration: ntBubbleDecoration(own: m['isOwn'] == true),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                                 Text('${m['text']}', style: TextStyle(
                                   color: m['unreadable'] == true ? AppColors.textMuted : AppColors.ink,
@@ -294,11 +291,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Send',
-                          onPressed: _sending || _peer == null ? null : _send,
-                          icon: Icon(Icons.send, color: AppColors.cyan),
-                        ),
+                        const SizedBox(width: 6),
+                        NtSendButton(busy: _sending, onPressed: _peer == null ? null : _send),
                       ]),
                     ),
                   ),

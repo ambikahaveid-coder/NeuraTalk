@@ -16,6 +16,8 @@ import '../theme/app_theme.dart';
 import '../services/media_store.dart';
 import '../widgets/chat_attachments.dart';
 import '../widgets/nt_ui.dart';
+import '../widgets/chat_bubble.dart';
+import 'status_extras.dart' show StatusReplyQuote;
 import 'language_preferences_screen.dart';
 import '../utils/languages.dart';
 import '../providers/auth_provider.dart';
@@ -1690,7 +1692,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
     final isPhoto = messageType == 'attachment' && attachmentUrl != null && !isDeleted && !isViewOnce;
     final isSticker = messageType == 'sticker' && attachmentUrl != null && !isDeleted;
     // 1-3 emojis on their own are shown big, without a bubble (like WhatsApp).
-    final jumbo = messageType == 'text' && !isDeleted && widget.repliedMessage == null && isEmojiOnly(texts.primary);
+    final jumbo = messageType == 'text' && !isDeleted && widget.repliedMessage == null && (message['metadata'] as Map?)?['statusReply'] is! Map && isEmojiOnly(texts.primary);
 
     if (jumbo || isPhoto || isSticker) {
       final plain = jumbo || isSticker;
@@ -1755,17 +1757,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
           margin: EdgeInsets.only(top: 4, bottom: hasCard ? 3 : 4),
           padding: isMedia ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 10, 14, 8),
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
-          decoration: BoxDecoration(
-            color: isOwn ? ChatBubbleColors.own : AppColors.surface,
-            border: isOwn || !AppColors.isDark ? null : Border.all(color: AppColors.border),
-            boxShadow: isOwn || AppColors.isDark ? null : ChatBubbleColors.shadow,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
-              bottomLeft: Radius.circular(isOwn ? 18 : 6),
-              bottomRight: Radius.circular(isOwn ? 6 : 18),
-            ),
-          ),
+          decoration: ntBubbleDecoration(own: isOwn),
           child: fit(Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -1788,6 +1780,8 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
                     Text('Forwarded', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic)),
                   ]),
                 ),
+              if (!isDeleted && (message['metadata'] as Map?)?['statusReply'] is Map)
+                StatusReplyQuote(quote: (message['metadata'] as Map)['statusReply'] as Map, myUserId: widget.myUserId),
               if (widget.repliedMessage != null)
                 Container(
                   margin: const EdgeInsets.only(bottom: 6),
@@ -1844,40 +1838,9 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
             ],
           )),
         ),
-        if (hasCard) _translationCard(texts),
+        if (hasCard) NtTranslationCard(label: texts.secondaryLabel!, text: texts.secondary!, listenLanguage: texts.listenLang),
         ]),
       )),
-    );
-  }
-
-  /// The translation, in its own Ice Blue card under the original message.
-  Widget _translationCard(({String primary, String? secondary, String? secondaryLabel, String listenText, String listenLang}) texts) {
-    return Container(
-      key: const Key('translation-card'),
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
-      decoration: BoxDecoration(
-        color: ChatBubbleColors.translation,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.isDark ? AppColors.border : AppColors.lightBlue.withValues(alpha: 0.55)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(6)),
-            child: const Icon(Icons.translate, size: 14, color: AppColors.onAccent),
-          ),
-          const SizedBox(width: 8),
-          Flexible(child: Text(texts.secondaryLabel!, style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600))),
-        ]),
-        const SizedBox(height: 6),
-        Text(texts.secondary!, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
-        const SizedBox(height: 4),
-        NtListenButton(text: texts.listenText, language: texts.listenLang),
-      ]),
     );
   }
 

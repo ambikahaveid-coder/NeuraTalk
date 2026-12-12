@@ -3718,12 +3718,17 @@ export const statusPosts = pgTable("status_posts", {
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   // Set when a business posts it (userId is then the team member who posted).
   businessId: integer("business_id"),
-  kind: text("kind").notNull(), // "text" | "photo" | "video"
+  kind: text("kind").notNull(), // "text" | "photo" | "video" | "voice"
+  // Voice: what was said (transcript), so it can be read in each viewer's language.
   textContent: text("text_content"),
   mediaUrl: text("media_url"),
   background: text("background"), // hex colour for text statuses
   originalLanguage: text("original_language"),
   translations: jsonb("translations").default({}),
+  durationSeconds: integer("duration_seconds"),
+  // Who may see it, saved when it was posted (server/status-rules.ts).
+  audienceMode: text("audience_mode").notNull().default("all"),
+  audienceIds: jsonb("audience_ids").default([]),
   createdAt: timestamp("created_at").defaultNow(),
   expiresAt: timestamp("expires_at").notNull(),
 }, (t) => [
@@ -3735,9 +3740,19 @@ export const statusViews = pgTable("status_views", {
   statusId: integer("status_id").notNull().references(() => statusPosts.id, { onDelete: "cascade" }),
   viewerId: integer("viewer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   viewedAt: timestamp("viewed_at").defaultNow(),
+  reaction: text("reaction"),
 }, (t) => [
   uniqueIndex("status_views_status_viewer_idx").on(t.statusId, t.viewerId),
 ]);
+
+/** Who sees my next status updates. */
+export const statusPrivacy = pgTable("status_privacy", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  mode: text("mode").notNull().default("all"), // "all" | "except" | "only"
+  exceptIds: jsonb("except_ids").notNull().default([]),
+  onlyIds: jsonb("only_ids").notNull().default([]),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
 
 export const messagingTranslations = pgTable("messaging_translations", {
   id: serial("id").primaryKey(),

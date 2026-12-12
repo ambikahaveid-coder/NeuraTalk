@@ -462,6 +462,8 @@ app.use((req, res, next) => {
         "viewed_at" timestamp DEFAULT now()
       )`);
     await _db.execute(_sql`CREATE UNIQUE INDEX IF NOT EXISTS "status_views_status_viewer_idx" ON "status_views" ("status_id", "viewer_id")`);
+    const { ensureStatusExtras } = await import("./status-routes");
+    await ensureStatusExtras();
     // Business message prices (super admin) and policy actions (additive).
     const { ensurePricesTable } = await import("./modules/messaging/pricing");
     const { ensurePolicyTable } = await import("./modules/messaging/policy");

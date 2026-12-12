@@ -12,6 +12,7 @@ import '../widgets/chat_event.dart';
 import '../widgets/location_share.dart';
 import '../widgets/chat_attachments.dart';
 import '../widgets/nt_ui.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/reactions.dart';
 import '../widgets/link_preview.dart';
 import '../utils/languages.dart';
@@ -581,16 +582,16 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
             onPressed: _calling ? null : () => _startGroupCall(video: false),
             icon: _calling
                 ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan))
-                : Icon(Icons.call_outlined, color: AppColors.cyan),
+                : Icon(Icons.call_outlined, color: AppColors.ink),
           ),
           IconButton(
             tooltip: 'Group video call',
             onPressed: _calling ? null : () => _startGroupCall(video: true),
-            icon: Icon(Icons.videocam_outlined, color: AppColors.cyan),
+            icon: Icon(Icons.videocam_outlined, color: AppColors.ink),
           ),
           ],
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, color: AppColors.textSecondary),
+            icon: Icon(Icons.more_vert, color: AppColors.ink),
             color: AppColors.surface,
             onSelected: (v) {
               if (v == 'search') _openSearch(groupName);
@@ -731,21 +732,22 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
     );
   }
 
-  /// Same composer as one-to-one chat: field with attach inside, round send button.
+  /// Same composer as one-to-one chat: +, rounded field, round send button.
   Widget _inputBar() {
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+        padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
         decoration: BoxDecoration(color: AppColors.background, border: Border(top: BorderSide(color: AppColors.border))),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          IconButton(
+            tooltip: 'Attach photo, video, file, poll…',
+            icon: Icon(Icons.add, color: AppColors.ink, size: 28),
+            onPressed: _uploadLabel != null ? null : _attachMenu,
+          ),
           Expanded(
             child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.backgroundMid,
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: AppColors.border),
-              ),
+              decoration: ntComposerField(),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 IconButton(
                   tooltip: _showEmoji ? 'Keyboard' : 'Emoji',
@@ -770,29 +772,16 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
                       focusedBorder: InputBorder.none,
                       filled: false,
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                      contentPadding: const EdgeInsets.fromLTRB(0, 13, 12, 13),
                     ),
                     onSubmitted: (_) => _send(),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Attach photo, video or file',
-                  icon: Icon(Icons.attach_file, color: AppColors.textMuted),
-                  onPressed: _uploadLabel != null ? null : _attachMenu,
-                ),
               ]),
             ),
           ),
-          const SizedBox(width: 8),
-          Material(
-            color: AppColors.cyan,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _send,
-              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.send, color: AppColors.onAccent, size: 20, semanticLabel: 'Send')),
-            ),
-          ),
+          const SizedBox(width: 6),
+          NtSendButton(onPressed: _send),
         ]),
       ),
     );
@@ -824,7 +813,8 @@ class _GroupMessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final original = message['originalContent']?.toString() ?? '';
-    final shown = message['displayContent']?.toString() ?? original;
+    // My own messages always show exactly what I wrote.
+    final shown = isOwn && original.isNotEmpty ? original : (message['displayContent']?.toString() ?? original);
     final originalLang = message['originalLanguage']?.toString() ?? myLanguage;
     final translated = !isOwn && shown != original && message['originalLanguage'] != null;
     final senderName = (message['sender'] as Map<String, dynamic>?)?['username']?.toString() ?? 'Member';
@@ -861,21 +851,20 @@ class _GroupMessageBubble extends StatelessWidget {
     }
     final pending = message['_pending'] == true;
 
-    final bubble = Container(
-      margin: const EdgeInsets.symmetric(vertical: 3),
+    // Plain text: the original stays on top, my language sits in its own card.
+    final isPlainText = !isMedia && poll == null && contact == null && !isViewOnce && _extraId(message, 'eventId') == null && messageType != 'location';
+    final hasCard = translated && isPlainText && original.trim().isNotEmpty;
+    final bodyText = hasCard ? original : shown;
+    final fits = isPlainText && firstLinkIn(bodyText) == null;
+    Widget fit(Widget child) => fits ? IntrinsicWidth(child: child) : child;
+    final maxWidth = MediaQuery.of(context).size.width * 0.74;
+
+    final box = Container(
+      margin: EdgeInsets.only(top: 3, bottom: 3),
       padding: isMedia ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 10, 14, 8),
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74),
-      decoration: BoxDecoration(
-        color: isOwn ? AppColors.blueTint : AppColors.surface,
-        border: isOwn ? null : Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(18),
-          topRight: const Radius.circular(18),
-          bottomLeft: Radius.circular(isOwn ? 18 : 6),
-          bottomRight: Radius.circular(isOwn ? 6 : 18),
-        ),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      decoration: ntBubbleDecoration(own: isOwn),
+      child: fit(Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (showSender)
           Padding(
             padding: EdgeInsets.fromLTRB(isMedia ? 8 : 0, isMedia ? 4 : 0, 0, 3),
@@ -900,25 +889,19 @@ class _GroupMessageBubble extends StatelessWidget {
         else if (attachmentUrl != null && messageType == 'file')
           ChatFileAttachment(objectPath: attachmentUrl, name: attachmentTitle ?? 'file', size: attachmentSize, mime: attachmentMime)
         else ...[
-          MentionText(text: shown, names: memberNames, style: TextStyle(color: AppColors.textPrimary, fontSize: 16, height: 1.35)),
-          if (firstLinkIn(shown) != null) LinkPreviewCard(url: firstLinkIn(shown)!),
-          if (translated) ...[
-            const SizedBox(height: 6),
-            Text('Original · ${Languages.name(originalLang)}',
-                style: TextStyle(color: AppColors.cyan, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
-            const SizedBox(height: 2),
-            Text(original, style: TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.35)),
-          ],
+          MentionText(text: bodyText, names: memberNames, style: TextStyle(color: AppColors.textPrimary, fontSize: 16, height: 1.35)),
+          if (firstLinkIn(bodyText) != null) LinkPreviewCard(url: firstLinkIn(bodyText)!),
         ],
         const SizedBox(height: 4),
         Padding(
           padding: isMedia ? const EdgeInsets.fromLTRB(8, 0, 8, 4) : EdgeInsets.zero,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: fits ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
             if (starred) ...[
               Icon(Icons.star, size: 13, color: AppColors.orange, semanticLabel: 'Starred'),
               const SizedBox(width: 4),
             ],
-            if (!isMedia && shown.isNotEmpty && poll == null && contact == null && !isViewOnce) ...[
+            // With a translation card, "Listen" sits in the card (it reads the translation).
+            if (!isMedia && !hasCard && shown.isNotEmpty && poll == null && contact == null && !isViewOnce) ...[
               NtListenButton(text: shown, language: translated ? myLanguage : originalLang),
               const SizedBox(width: 8),
             ],
@@ -931,8 +914,14 @@ class _GroupMessageBubble extends StatelessWidget {
             ],
           ]),
         ),
-      ]),
+      ])),
     );
+    final bubble = hasCard
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            box,
+            NtTranslationCard(label: 'Translated (${Languages.name(myLanguage)})', text: shown, listenLanguage: myLanguage, maxWidthFactor: 0.74),
+          ])
+        : box;
 
     final decorated = WithReactions(reactions: message['reactions'] as Map?, alignEnd: isOwn, onTap: onLongPress, child: bubble);
     return Align(

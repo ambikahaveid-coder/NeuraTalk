@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/brand_logo.dart';
 
 /// NEURA AI assistant (brand mockup 07).
@@ -284,15 +285,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   margin: const EdgeInsets.symmetric(vertical: 5),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-                  decoration: BoxDecoration(
-                    color: isUser ? AppColors.blueTint : AppColors.surfaceElevated,
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(18),
-                      topRight: const Radius.circular(18),
-                      bottomLeft: Radius.circular(isUser ? 18 : 4),
-                      bottomRight: Radius.circular(isUser ? 4 : 18),
-                    ),
-                  ),
+                  decoration: ntBubbleDecoration(own: isUser),
                   child: waiting
                       ? SizedBox(
                           width: 36,

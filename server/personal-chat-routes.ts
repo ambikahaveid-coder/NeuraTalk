@@ -326,7 +326,7 @@ const SCRIPT_LANGUAGES: Array<[RegExp, string]> = [
   [/[؀-ۿ]/, "ur"],
 ];
 
-async function detectLanguage(text: string, candidates: string[] = []): Promise<string> {
+export async function detectLanguage(text: string, candidates: string[] = []): Promise<string> {
   const pool = Array.from(new Set(candidates.map((c) => normalizeLanguage(c)).filter(Boolean)));
   for (const [pattern, language] of SCRIPT_LANGUAGES) {
     if (pattern.test(text)) return language;
@@ -1293,7 +1293,7 @@ router.post("/api/personal-chats/:threadId/messages/:messageId/forward", require
   }
 });
 
-const reactionSchema = z.object({
+export const reactionSchema = z.object({
   // One emoji (may be several code points, e.g. 👍🏽 or ❤️); null removes it.
   emoji: z.string().trim().min(1).max(16)
     .refine((value) => !NOT_AN_EMOJI.test(value), "Pick an emoji.")

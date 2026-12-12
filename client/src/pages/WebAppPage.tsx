@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
   ArrowLeft, CalendarDays, Check, CheckCheck, KeyRound, Trash2, CircleDashed, Clock, CreditCard, Download, FileText, Globe2, LayoutDashboard, Loader2, LogOut,
-  MapPin, MessageCircle, Moon, Paperclip, Phone, Radio, Search, Send, Settings, Sun, Users, UsersRound, Video,
+  MapPin, MessageCircle, Mic, Moon, Paperclip, Phone, Radio, Search, Send, Settings, Sun, Users, UsersRound, Video,
 } from "lucide-react";
 import { getAuthToken, requestSessionCheck, useAuth } from "@/hooks/use-auth";
 import { useUpload } from "@/hooks/use-upload";
@@ -32,6 +32,7 @@ async function api<T = any>(path: string, init?: RequestInit): Promise<T> {
 function useAuthBlob(path: string | null | undefined) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
+    setUrl(null); // never show the previous file while the next one loads
     if (!path || !path.startsWith("/objects/")) return;
     let objectUrl: string | null = null;
     let cancelled = false;
@@ -100,6 +101,8 @@ type Group = { id: number; name: string; avatarUrl?: string | null; updatedAt?: 
   lastMessage?: { preview: string; createdAt: string; isMine: boolean } | null };
 
 type Msg = {
+  /** The status this message answers. */
+  statusReply?: { ownerId: number; kind: string; text: string } | null;
   id: number | string; isOwn: boolean; createdAt: string; messageType?: string; deliveryStatus?: string;
   text: string; original?: string | null; senderName?: string | null;
   attachmentUrl?: string | null; attachmentTitle?: string | null; attachmentMime?: string | null; attachmentSize?: number | null;
@@ -358,6 +361,7 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
       attachmentUrl: m.attachmentUrl, attachmentTitle: m.attachmentTitle, attachmentMime: m.attachmentMime, attachmentSize: m.attachmentSize,
       poll: m.poll, contact: m.contact, viewOnce: m.viewOnce, viewOnceOpened: m.viewOnceOpened, isDeleted: m.isDeleted,
       assistant: m.metadata?.assistant === true,
+      statusReply: !m.isDeleted && m.metadata?.statusReply ? m.metadata.statusReply : null,
       liveLocationId: typeof m.metadata?.liveLocationId === "number" ? m.metadata.liveLocationId : null,
       eventId: typeof m.metadata?.eventId === "number" ? m.metadata.eventId : null,
     }));
@@ -451,6 +455,12 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
                   <div className={cn("max-w-[70%] rounded-lg px-2.5 pt-1.5 pb-1 shadow-sm text-sm", m.isOwn ? "bg-primary/15 dark:bg-primary/25 rounded-tr-none" : "bg-background rounded-tl-none")} data-testid={`web-msg-${key}`}>
                     {showName && <p className="text-xs font-semibold text-primary">{m.senderName}</p>}
                     {m.assistant && !m.isDeleted && <p className="text-[11px] font-semibold text-primary" data-testid={`web-msg-ai-${key}`}>{m.isOwn ? "Sent by your AI assistant" : "AI assistant"}</p>}
+                    {m.statusReply && (
+                      <div className="mb-1 rounded border-l-[3px] border-primary bg-foreground/5 px-2 py-1" data-testid={`web-msg-status-${key}`}>
+                        <p className="text-[11px] font-semibold text-primary">{m.statusReply.ownerId === user?.id ? "Your status" : "Status"}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-2">{m.statusReply.text || (m.statusReply.kind === "photo" ? "Photo" : m.statusReply.kind === "video" ? "Video" : "Voice")}</p>
+                      </div>
+                    )}
                     <Body m={m} />
                     {m.original && !m.isDeleted && (
                       <button type="button" className="block text-[11px] text-primary mt-0.5" onClick={() => setShowOriginal((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; })}>
@@ -609,7 +619,7 @@ function FileAtt({ path, name, size }: { path: string; name: string; size?: numb
 function UpdatesPane() {
   const feed = useQuery<any>({ queryKey: ["web", "status"], queryFn: () => api("/api/status/feed"), refetchInterval: 30000 });
   const channels = useQuery<any>({ queryKey: ["web", "channels"], queryFn: () => api("/api/channels/mine"), refetchInterval: 30000 });
-  const [viewing, setViewing] = useState<{ name: string; updates: any[] } | null>(null);
+  const [viewing, setViewing] = useState<{ name: string; updates: any[]; canReply: boolean } | null>(null);
   const [channelId, setChannelId] = useState<number | null>(null);
   if (channelId) return <ChannelView id={channelId} onBack={() => { setChannelId(null); channels.refetch(); }} />;
   const people: any[] = feed.data?.people ?? [];
@@ -619,7 +629,7 @@ function UpdatesPane() {
       <div className="px-4 pt-4"><h2 className="text-xl font-bold">Updates</h2></div>
       <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Status</p>
       {people.length === 0 && businesses.length === 0 && <p className="px-4 py-2 text-sm text-muted-foreground">No status updates right now. Post one from the NeuraTalk app.</p>}
-      {[...people.map((p) => ({ name: p.user?.name ?? "NeuraTalk user", avatar: p.user?.avatarUrl, updates: p.updates ?? [] })), ...businesses.map((b) => ({ name: b.business?.name ?? "Business", avatar: b.business?.logoUrl, updates: b.updates ?? [] }))].map((s, i) => (
+      {[...people.map((p) => ({ name: p.user?.name ?? "NeuraTalk user", avatar: p.user?.avatarUrl, updates: p.updates ?? [], canReply: true })), ...businesses.map((b) => ({ name: b.business?.name ?? "Business", avatar: b.business?.logoUrl, updates: b.updates ?? [], canReply: false }))].map((s, i) => (
         <button key={i} type="button" onClick={() => setViewing(s)} className="w-full flex items-center gap-3 px-4 py-2 hover:bg-muted/60 text-left">
           <div className="p-0.5 rounded-full ring-2 ring-primary"><Avatar name={s.name} src={s.avatar} size={42} /></div>
           <div className="min-w-0"><p className="font-medium truncate">{s.name}</p><p className="text-xs text-muted-foreground">{s.updates.length} update{s.updates.length === 1 ? "" : "s"} · {listTime(s.updates.at(-1)?.createdAt)}</p></div>
@@ -634,31 +644,108 @@ function UpdatesPane() {
           {c.unread > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center">{c.unread}</span>}
         </button>
       ))}
-      {viewing && <StatusViewer data={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <StatusViewer data={viewing} onClose={() => { setViewing(null); feed.refetch(); }} />}
     </div>
   );
 }
 
-function StatusViewer({ data, onClose }: { data: { name: string; updates: any[] }; onClose: () => void }) {
+const STATUS_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+function StatusViewer({ data, onClose }: { data: { name: string; updates: any[]; canReply: boolean }; onClose: () => void }) {
+  const { toast } = useToast();
   const [i, setI] = useState(0);
+  const [reply, setReply] = useState("");
+  const [writing, setWriting] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [reactions, setReactions] = useState<Record<number, string | null>>({});
+  const replyKey = useRef<string | null>(null);
   const u = data.updates[i];
+  const next = () => (i + 1 < data.updates.length ? setI(i + 1) : onClose());
+  const nextRef = useRef(next);
+  nextRef.current = next;
   useEffect(() => {
     if (u?.id) api(`/api/status/${u.id}/view`, { method: "POST", body: "{}" }).catch(() => undefined);
-    // Videos play to the end (up to 30 s); photos and text show for 5 s.
-    const t = setTimeout(() => (i + 1 < data.updates.length ? setI(i + 1) : onClose()), u?.kind === "video" ? 31000 : 5000);
+  }, [u?.id]);
+  // Videos and voice play to the end; photos and text show for 5 s. Writing a reply holds it.
+  const paused = writing || reply.trim() !== "";
+  useEffect(() => {
+    if (paused) return;
+    const ms = u?.kind === "video" ? 31000 : u?.kind === "voice" ? ((u.durationSeconds ?? 30) + 3) * 1000 : 5000;
+    const t = setTimeout(() => nextRef.current(), ms);
     return () => clearTimeout(t);
-  }, [i, u?.id, u?.kind, data.updates.length, onClose]);
-  const img = useAuthBlob(u?.mediaUrl);
+  }, [i, u?.kind, u?.durationSeconds, paused]);
+  const media = useAuthBlob(u?.mediaUrl);
   if (!u) return null;
+  const words = u.text ?? u.textContent;
+  const mine = u.id in reactions ? reactions[u.id] : u.myReaction ?? null;
+  const advance = () => { if (!paused) next(); };
+
+  const react = async (emoji: string) => {
+    const value = mine === emoji ? null : emoji;
+    setReactions((r) => ({ ...r, [u.id]: value }));
+    try {
+      await api(`/api/status/${u.id}/react`, { method: "POST", body: JSON.stringify({ emoji: value }) });
+    } catch (e) {
+      setReactions((r) => ({ ...r, [u.id]: mine }));
+      toast({ title: "Not sent", description: e instanceof Error ? e.message : "Try again.", variant: "destructive" });
+    }
+  };
+  const sendReply = async () => {
+    const text = reply.trim();
+    if (!text || sending) return;
+    setSending(true);
+    replyKey.current ??= `status-${u.id}-${Date.now()}`; // same id on a retry = never sent twice
+    try {
+      await api(`/api/status/${u.id}/reply`, { method: "POST", body: JSON.stringify({ text, clientMessageId: replyKey.current }) });
+      replyKey.current = null;
+      setReply("");
+      toast({ title: `Reply sent to ${data.name}` });
+    } catch (e) {
+      toast({ title: "Not sent", description: e instanceof Error ? e.message : "Try again.", variant: "destructive" });
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 flex flex-col" onClick={() => (i + 1 < data.updates.length ? setI(i + 1) : onClose())} role="dialog" aria-label={`${data.name}'s status`}>
+    <div className="fixed inset-0 z-50 bg-black/90 flex flex-col" onClick={advance} role="dialog" aria-label={`${data.name}'s status`}>
       <div className="flex gap-1 p-3">{data.updates.map((_, k) => <div key={k} className={cn("h-1 flex-1 rounded", k <= i ? "bg-white" : "bg-white/30")} />)}</div>
-      <p className="text-white px-4 font-medium">{data.name} · {clock(u.createdAt)}</p>
-      <div className="flex-1 flex items-center justify-center p-6" style={u.kind === "text" ? { background: u.background || "#1E66F5" } : undefined}>
-        {u.kind === "video" ? (img ? <video src={img} autoPlay playsInline controls className="max-h-full max-w-full" onClick={(e) => e.stopPropagation()} onEnded={() => (i + 1 < data.updates.length ? setI(i + 1) : onClose())} onTimeUpdate={(e) => { if (e.currentTarget.currentTime >= 30) { e.currentTarget.pause(); (i + 1 < data.updates.length ? setI(i + 1) : onClose()); } }} data-testid="web-status-video" /> : <Loader2 className="w-8 h-8 animate-spin text-white" />)
-          : u.kind === "photo" ? (img ? <img src={img} alt="" className="max-h-full max-w-full object-contain" /> : <Loader2 className="w-8 h-8 animate-spin text-white" />) : <p className="text-white text-3xl text-center max-w-2xl whitespace-pre-wrap">{u.text ?? u.textContent}</p>}
+      <div className="flex items-center px-4">
+        <p className="text-white font-medium flex-1">{data.name} · {clock(u.createdAt)}</p>
+        <button type="button" className="text-white text-sm px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25" onClick={(e) => { e.stopPropagation(); onClose(); }}>Close</button>
       </div>
-      {(u.kind === "photo" || u.kind === "video") && (u.text || u.textContent) && <p className="text-white text-center pb-6">{u.text ?? u.textContent}</p>}
+      <div className="flex-1 min-h-0 flex items-center justify-center p-6" style={u.kind === "text" || u.kind === "voice" ? { background: u.background || "#1E66F5" } : undefined}>
+        {u.kind === "video" ? (media ? <video src={media} autoPlay playsInline controls className="max-h-full max-w-full" onClick={(e) => e.stopPropagation()} onEnded={advance} onTimeUpdate={(e) => { if (e.currentTarget.currentTime >= 30) { e.currentTarget.pause(); advance(); } }} data-testid="web-status-video" /> : <Loader2 className="w-8 h-8 animate-spin text-white" />)
+          : u.kind === "photo" ? (media ? <img src={media} alt="" className="max-h-full max-w-full object-contain" /> : <Loader2 className="w-8 h-8 animate-spin text-white" />)
+          : u.kind === "voice" ? (
+            <div className="flex flex-col items-center gap-5 max-w-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="w-24 h-24 rounded-full bg-white/25 flex items-center justify-center"><Mic className="w-11 h-11 text-white" /></div>
+              {media ? <audio key={u.id} src={media} autoPlay controls onEnded={advance} data-testid="web-status-voice" /> : <Loader2 className="w-8 h-8 animate-spin text-white" />}
+              {words && <p className="text-white text-2xl text-center whitespace-pre-wrap">{words}</p>}
+            </div>
+          )
+          : <p className="text-white text-3xl text-center max-w-2xl whitespace-pre-wrap">{words}</p>}
+      </div>
+      {(u.kind === "photo" || u.kind === "video") && words && <p className="text-white text-center py-3">{words}</p>}
+      {u.originalText && <p className="text-white/80 text-center text-sm pb-2" data-testid="web-status-original">Original: {u.originalText}</p>}
+      {data.canReply && (
+        <div className="p-3 flex flex-wrap items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <div className="flex gap-1">
+            {STATUS_REACTIONS.map((e) => (
+              <button key={e} type="button" onClick={() => react(e)} aria-pressed={mine === e} aria-label={`React ${e}`} data-testid={`web-status-react-${e}`}
+                className={cn("w-10 h-10 rounded-full text-xl", mine === e ? "bg-white/40" : "bg-white/10 hover:bg-white/25")}>{e}</button>
+            ))}
+          </div>
+          <form className="flex gap-2 flex-1 min-w-[240px] max-w-xl" onSubmit={(e) => { e.preventDefault(); void sendReply(); }}>
+            <input value={reply} onChange={(e) => { setReply(e.target.value); replyKey.current = null; }} onFocus={() => setWriting(true)} onBlur={() => setWriting(false)} maxLength={4000}
+              placeholder={`Reply to ${data.name}…`} aria-label={`Reply to ${data.name}`} data-testid="web-status-reply"
+              className="flex-1 min-w-0 rounded-full bg-white/15 text-white placeholder:text-white/80 px-5 py-2.5 outline-none focus:ring-2 focus:ring-white/60" />
+            <button type="submit" disabled={!reply.trim() || sending} aria-label="Send reply" data-testid="web-status-send" className="w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-50">
+              {sending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

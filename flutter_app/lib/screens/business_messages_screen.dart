@@ -13,7 +13,9 @@ import '../theme/app_theme.dart';
 import '../utils/money.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/chat_attachments.dart';
+import '../utils/languages.dart';
 import '../widgets/nt_ui.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/reactions.dart';
 import '../widgets/link_preview.dart';
 import '../widgets/business_chat_extras.dart';
@@ -295,7 +297,6 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   List<Map<String, dynamic>> _catalog = [];
   Map<String, dynamic>? _profile;
-  final Set<int> _showOriginal = {};
   int? _me;
   String? _name;
   bool _loading = true;
@@ -990,10 +991,10 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
             decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
-            child: Row(children: [
-              IconButton(tooltip: 'Attach a photo, file or location', onPressed: _sending ? null : _attach, icon: Icon(Icons.attach_file, color: AppColors.textSecondary)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Attach a photo, file or location', onPressed: _sending ? null : _attach, icon: Icon(Icons.add, color: AppColors.ink, size: 28)),
               Expanded(
-                child: TextField(
+                child: Container(decoration: ntComposerField(), child: TextField(
                   controller: _input,
                   minLines: 1,
                   maxLines: 4,
@@ -1005,16 +1006,12 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
                     if (v.startsWith('/') || _showingCommands) setState(() {});
                   },
                   onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(hintText: 'Message', counterText: '', border: InputBorder.none),
-                ),
+                  style: TextStyle(color: AppColors.ink, fontSize: 16),
+                  decoration: ntComposerDecoration('Message…'),
+                )),
               ),
-              IconButton(
-                tooltip: 'Send',
-                onPressed: _sending ? null : () => _send(),
-                icon: _sending
-                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan))
-                    : Icon(Icons.send, color: AppColors.cyan),
-              ),
+              const SizedBox(width: 6),
+              NtSendButton(busy: _sending, onPressed: () => _send()),
             ]),
           ),
         ),
@@ -1127,14 +1124,18 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
     final tick = mine ? _ticks[m['deliveryToBusiness']] : null;
     final original = m['content']?.toString() ?? '';
     final translated = m['translatedContent'] as String?;
-    final showingOriginal = _showOriginal.contains(id);
-    final shown = translated != null && !showingOriginal ? translated : original;
     final attachments = (m['attachments'] as List? ?? const []).whereType<Map>().map((a) => Map<String, dynamic>.from(a)).toList();
     final location = m['messageType'] == 'location' ? ((m['metadata'] as Map?)?['location'] as Map?) : null;
     final products = m['messageType'] == 'product'
         ? (((m['metadata'] as Map?)?['products'] as List?) ?? const []).whereType<Map>().map((p) => Map<String, dynamic>.from(p)).toList()
         : const <Map<String, dynamic>>[];
-    final link = attachments.isEmpty && location == null ? firstLinkIn(shown) : null;
+    final link = attachments.isEmpty && location == null ? firstLinkIn(original) : null;
+    // Is the message text itself on screen? (Cards, forms and files say it on their own.)
+    final hasText = form == null && products.isEmpty && location == null
+        && (attachments.isEmpty || !RegExp(r'^(📷|🎬|🎤|📄) ').hasMatch(original))
+        && (m['metadata'] as Map?)?['contact'] == null && (m['metadata'] as Map?)?['payment'] == null;
+    // What was written stays on top; the translation has its own card.
+    final hasCard = hasText && translated != null && translated.trim().isNotEmpty && translated != original;
     // A sticker: the picture on its own, no bubble (like WhatsApp).
     if ((m['metadata'] as Map?)?['sticker'] == true && attachments.isNotEmpty) {
       return Align(
@@ -1160,15 +1161,12 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
         reactions: m['reactions'] as Map?,
         alignEnd: mine,
         onTap: () => _messageActions(m, mine),
-        child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: mine ? AppColors.cyan.withValues(alpha: 0.18) : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isCode ? AppColors.cyan : AppColors.border),
-        ),
+        child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Container(
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+        margin: EdgeInsets.only(top: 4, bottom: hasCard ? 3 : 4),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: ntBubbleDecoration(own: mine, borderColor: isCode ? AppColors.cyan : null),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (isCode)
             Padding(
@@ -1235,9 +1233,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
                 child: Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800)),
               ),
             // A contact or payment card says it all; no repeated caption.
-            if ((attachments.isEmpty || !RegExp(r'^(📷|🎬|🎤|📄) ').hasMatch(original)) &&
-                (m['metadata'] as Map?)?['contact'] == null && (m['metadata'] as Map?)?['payment'] == null)
-              Text(shown, style: TextStyle(color: AppColors.ink, fontSize: 15)),
+            if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
             if ((m['metadata'] as Map?)?['footer'] is String)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -1288,23 +1284,20 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
               onChanged: () => _load(quiet: true),
             ),
           if (_orders[id] != null) _orderStrip(_orders[id]!),
-          if (translated != null)
-            GestureDetector(
-              onTap: () => setState(() => showingOriginal ? _showOriginal.remove(id) : _showOriginal.add(id)),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(showingOriginal ? 'Show translation' : 'Translated · show original',
-                    style: TextStyle(color: AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w600)),
-              ),
-            ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             // Time of day, like personal chats; the day dividers show the date.
             [if (m['editedAt'] != null) 'Edited', formatClockTime(m['createdAt']), if (tick != null) tick].join(' · '),
-            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
           ),
         ]),
       ),
+      if (hasCard) NtTranslationCard(
+        label: m['translatedLanguage'] is String ? 'Translated (${Languages.name(m['translatedLanguage'] as String)})' : 'Translated',
+        text: translated,
+        listenLanguage: m['translatedLanguage'] as String?,
+      ),
+      ]),
       ),
       ),
     );

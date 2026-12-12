@@ -14,7 +14,9 @@ import '../services/media_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/chat_attachments.dart';
+import '../utils/languages.dart';
 import '../widgets/nt_ui.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/reactions.dart';
 import '../widgets/link_preview.dart';
 import 'business_account.dart';
@@ -620,7 +622,6 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
   List<Map<String, dynamic>> _quickReplies = [];
   late Map<String, dynamic>? _summary = widget.summary;
   late List<String> _labels = (widget.summary?['labels'] as List? ?? const []).map((e) => '$e').toList();
-  final Set<int> _showOriginal = {};
   bool _loading = true;
   bool _sending = false;
   String? _error;
@@ -1214,29 +1215,27 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
           child: Container(
             padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
             decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
-            child: Row(children: [
-              IconButton(tooltip: 'Attach a photo, file or location', onPressed: _sending ? null : _attach, icon: Icon(Icons.attach_file, color: AppColors.textSecondary)),
-              IconButton(tooltip: 'Send a form', onPressed: _sending ? null : _sendForm, icon: Icon(Icons.assignment_outlined, color: AppColors.textSecondary)),
-              IconButton(tooltip: 'Send products', onPressed: _sending ? null : _sendProducts, icon: Icon(Icons.shopping_bag_outlined, color: AppColors.textSecondary)),
-              IconButton(tooltip: 'Request payment (UPI)', onPressed: _sending ? null : _requestPayment, icon: Icon(Icons.currency_rupee, color: AppColors.textSecondary)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(
+                key: const Key('business-plus'),
+                tooltip: 'Attach, form, products, payment',
+                onPressed: _sending ? null : _plusMenu,
+                icon: Icon(Icons.add, color: AppColors.ink, size: 28),
+              ),
               Expanded(
-                child: TextField(
+                child: Container(decoration: ntComposerField(), child: TextField(
                   controller: _input,
                   minLines: 1,
                   maxLines: 4,
                   maxLength: 8192,
                   onChanged: _typing.onChanged,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(hintText: 'Reply  ·  / for quick replies', hintMaxLines: 1, counterText: '', border: InputBorder.none),
-                ),
+                  style: TextStyle(color: AppColors.ink, fontSize: 16),
+                  decoration: ntComposerDecoration('Reply  ·  / for quick replies'),
+                )),
               ),
-              IconButton(
-                tooltip: 'Send',
-                onPressed: _sending ? null : () => _send(),
-                icon: _sending
-                    ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan))
-                    : Icon(Icons.send, color: AppColors.cyan),
-              ),
+              const SizedBox(width: 6),
+              NtSendButton(busy: _sending, onPressed: () => _send()),
             ]),
           ),
         ),
@@ -1245,8 +1244,37 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
     );
   }
 
+  /// Everything that can be sent besides text, in one sheet (leaves room to type).
+  void _plusMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) {
+        Widget item(IconData icon, String title, String subtitle, VoidCallback run) => ListTile(
+              leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(icon, color: AppColors.cyan)),
+              title: Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
+              subtitle: Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              onTap: () {
+                Navigator.pop(sheet);
+                run();
+              },
+            );
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 8),
+            item(Icons.attach_file, 'Photo, file or location', 'From your phone', _attach),
+            item(Icons.shopping_bag_outlined, 'Products', 'From your catalog', _sendProducts),
+            item(Icons.assignment_outlined, 'Form', 'Ask questions, get answers in the chat', _sendForm),
+            item(Icons.currency_rupee, 'Payment request', 'UPI', _requestPayment),
+            const SizedBox(height: 8),
+          ]),
+        );
+      },
+    );
+  }
+
   Widget _bubble(Map<String, dynamic> m) {
-    final id = (m['id'] as num).toInt();
     // Business side = messages delivered to the customer (agents, campaigns, codes).
     final ours = m['deliveryToCustomer'] != null;
     final location = m['messageType'] == 'location' ? ((m['metadata'] as Map?)?['location'] as Map?) : null;
@@ -1257,11 +1285,12 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
     final quotedOurs = quoted != null && _messages.any((x) => x['id'] == quoted['id'] && x['deliveryToCustomer'] != null);
     final original = '${m['content'] ?? ''}';
     final translated = m['translatedContent'] as String?;
-    final showOriginal = _showOriginal.contains(id);
     final attachments = (m['attachments'] as List? ?? const []).whereType<Map>().map((a) => Map<String, dynamic>.from(a)).toList();
     final tick = ours ? _ticks[m['deliveryToCustomer']] : null;
-    final shownText = translated != null && !showOriginal ? translated : original;
-    final link = attachments.isEmpty ? firstLinkIn(shownText) : null;
+    final link = attachments.isEmpty ? firstLinkIn(original) : null;
+    final hasText = location == null && (attachments.isEmpty || !RegExp(r'^(📷|🎬|🎤|📄) ').hasMatch(original));
+    // What the customer wrote stays on top; the translation has its own card.
+    final hasCard = hasText && translated != null && translated.trim().isNotEmpty && translated != original;
     // Which teammate sent it (only the team sees this, like a shared inbox).
     final sentBy = m['sentBy'] is Map ? m['sentBy'] as Map : null;
     final myId = context.read<AuthProvider>().user?['id'];
@@ -1274,15 +1303,12 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
         reactions: m['reactions'] as Map?,
         alignEnd: ours,
         onTap: () => _messageActions(m, ours),
-        child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: ours ? AppColors.cyan.withValues(alpha: 0.18) : AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
+        child: Column(crossAxisAlignment: ours ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Container(
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+        margin: EdgeInsets.only(top: 4, bottom: hasCard ? 3 : 4),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: ntBubbleDecoration(own: ours),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (quoted != null) QuotedMessage(quoted: quoted, fromLabel: quotedOurs ? 'You' : _name),
           if (location != null)
@@ -1317,8 +1343,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
             ),
           if ((m['metadata'] as Map?)?['header'] is String)
             Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800)),
-          if (location == null && (attachments.isEmpty || !RegExp(r'^(📷|🎬|🎤|📄) ').hasMatch(original)))
-            Text(shownText, style: TextStyle(color: AppColors.ink, fontSize: 15)),
+          if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
           if ((m['metadata'] as Map?)?['footer'] is String)
             Text('${(m['metadata'] as Map)['footer']}', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           if (m['messageType'] == 'product' && (m['metadata'] as Map?)?['products'] is List)
@@ -1351,18 +1376,19 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
           if ((m['metadata'] as Map?)?['buttonReply'] is Map)
             Text('Tapped a button', style: TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic)),
           if (link != null) LinkPreviewCard(url: link),
-          if (translated != null)
-            GestureDetector(
-              onTap: () => setState(() => showOriginal ? _showOriginal.remove(id) : _showOriginal.add(id)),
-              child: Text(showOriginal ? 'Show translation' : 'Translated · show original',
-                  style: TextStyle(color: AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w600)),
-            ),
+          const SizedBox(height: 4),
           Text(
             [if (ours && agent != null) agent, if (m['editedAt'] != null) 'Edited', _time(m['createdAt']), if (tick != null) tick].join(' · '),
-            style: TextStyle(color: tick == 'Not delivered' ? AppColors.orange : AppColors.textMuted, fontSize: 11),
+            style: TextStyle(color: tick == 'Not delivered' ? AppColors.orange : AppColors.textMuted, fontSize: 11.5),
           ),
         ]),
       ),
+      if (hasCard) NtTranslationCard(
+        label: m['translatedLanguage'] is String ? 'Translated (${Languages.name(m['translatedLanguage'] as String)})' : 'Translated',
+        text: translated,
+        listenLanguage: m['translatedLanguage'] as String?,
+      ),
+      ]),
       ),
       ),
     );

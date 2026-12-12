@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../screens/business_messages_screen.dart' show formatClockTime;
 import '../widgets/chat_attachments.dart';
 import '../widgets/nt_ui.dart';
+import '../widgets/chat_bubble.dart';
 import 'business_account.dart';
 
 /// Business groups (WhatsApp Groups API): a verified business makes a group,
@@ -341,19 +342,19 @@ class _BusinessGroupChatScreenState extends State<BusinessGroupChatScreen> {
     final senderId = (m['senderId'] as num?)?.toInt() ?? 0;
     final url = m['attachmentUrl'] as String?;
     final mime = m['attachmentMime']?.toString() ?? '';
-    final text = (mine ? m['originalContent'] : m['displayContent'] ?? m['originalContent'])?.toString() ?? '';
+    final text = m['originalContent']?.toString() ?? m['displayContent']?.toString() ?? '';
+    final shown = m['displayContent']?.toString() ?? text;
+    final hasText = url == null || (text.isNotEmpty && text != m['attachmentTitle']);
+    final hasCard = !mine && hasText && shown.trim().isNotEmpty && shown != text;
     final agent = (m['sentByAgent'] as Map?)?['name'];
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+      child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
         margin: const EdgeInsets.symmetric(vertical: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: mine ? AppColors.cyan.withValues(alpha: 0.18) : AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: ntBubbleDecoration(own: mine),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!mine)
             Text('${sender?['username'] ?? 'Member'}', style: TextStyle(color: _nameColours[senderId % _nameColours.length], fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -364,11 +365,13 @@ class _BusinessGroupChatScreenState extends State<BusinessGroupChatScreen> {
                   ? ChatImageAttachment(objectPath: url, name: '${m['attachmentTitle'] ?? 'Photo'}')
                   : ChatFileAttachment(objectPath: url, name: '${m['attachmentTitle'] ?? 'File'}', mime: mime),
             ),
-          if (url == null || (text.isNotEmpty && text != m['attachmentTitle'])) Text(text, style: TextStyle(color: AppColors.ink, fontSize: 15)),
+          if (hasText) Text(text, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
           const SizedBox(height: 2),
-          Text([if (mine && agent != null) '$agent', formatClockTime(m['createdAt'])].join(' · '), style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+          Text([if (mine && agent != null) '$agent', formatClockTime(m['createdAt'])].join(' · '), style: TextStyle(color: AppColors.textMuted, fontSize: 11.5)),
         ]),
       ),
+      if (hasCard) NtTranslationCard(label: 'Translated', text: shown),
+      ]),
     );
   }
 
@@ -426,22 +429,23 @@ class _BusinessGroupChatScreenState extends State<BusinessGroupChatScreen> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
             color: AppColors.background,
-            child: Row(children: [
-              IconButton(tooltip: 'Attach', icon: const Icon(Icons.attach_file), onPressed: _sending || suspended ? null : _attach),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Attach', icon: Icon(Icons.add, color: AppColors.ink, size: 28), onPressed: _sending || suspended ? null : _attach),
               Expanded(
-                child: TextField(
+                child: Container(decoration: ntComposerField(), child: TextField(
                   controller: _input,
                   enabled: !suspended,
                   minLines: 1,
                   maxLines: 5,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(hintText: suspended ? 'This group is suspended' : 'Message'),
-                ),
+                  style: TextStyle(color: AppColors.ink, fontSize: 16),
+                  decoration: ntComposerDecoration(suspended ? 'This group is suspended' : 'Message…'),
+                )),
               ),
-              IconButton(
-                tooltip: 'Send',
-                icon: _sending ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(Icons.send, color: AppColors.cyan),
-                onPressed: _sending || suspended || _input.text.trim().isEmpty ? null : () => _send({'content': _input.text.trim()}),
+              const SizedBox(width: 6),
+              NtSendButton(
+                busy: _sending,
+                onPressed: suspended || _input.text.trim().isEmpty ? null : () => _send({'content': _input.text.trim()}),
               ),
             ]),
           ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -13,11 +14,15 @@ import '../services/contact_resolver.dart';
 import '../services/media_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/languages.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/nt_ui.dart';
+import '../widgets/reactions.dart' show kQuickReactions;
+import 'business_messages_screen.dart' show BusinessChatScreen;
 import 'channels_screen.dart';
+import 'status_extras.dart';
 
-/// Status updates: text or a photo that lasts 24 hours, seen by the people
-/// you chat with. Text appears in each viewer's own language.
+/// Status updates: text, photo, video or voice that lasts 24 hours, seen by
+/// the people you chat with (or the ones you pick in Status privacy). Text appears in each viewer's own language.
 class UpdatesScreen extends StatefulWidget {
   const UpdatesScreen({super.key});
 
@@ -30,6 +35,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
   List<Map<String, dynamic>> _people = [];
   List<Map<String, dynamic>> _businesses = [];
   int _audience = 0;
+  String _privacyMode = 'all';
   bool _loading = true;
   String? _error;
   final _channelsKey = GlobalKey<ChannelsSectionState>();
@@ -50,6 +56,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
         _people = ((res['people'] as List?) ?? const []).cast<Map<String, dynamic>>();
         _businesses = ((res['businesses'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
         _audience = (res['audienceSize'] as num?)?.toInt() ?? 0;
+        _privacyMode = res['privacyMode']?.toString() ?? 'all';
         _error = null;
         _loading = false;
       });
@@ -82,6 +89,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
         avatarUrl: biz['logoUrl']?.toString(),
         updates: updates,
         own: false,
+        businessId: (biz['id'] as num?)?.toInt(),
       ))).then((_) => _load()),
     );
   }
@@ -102,19 +110,58 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
     if (posted == true) _load();
   }
 
-  Future<void> _newPhoto() async {
-    // Photo or video (up to 30 seconds), like WhatsApp.
+  Future<void> _newVoice() async {
+    final posted = await Navigator.push<bool>(context, MaterialPageRoute(fullscreenDialog: true, builder: (_) => const VoiceStatusComposer()));
+    if (posted == true) _load();
+  }
+
+  /// One button for every kind of update.
+  Future<void> _add() async {
     final kind = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
-      builder: (sheet) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: Icon(Icons.photo_outlined, color: AppColors.cyan), title: const Text('Photo'), onTap: () => Navigator.pop(sheet, 'photo')),
-          ListTile(leading: Icon(Icons.videocam_outlined, color: AppColors.cyan), title: const Text('Video'), subtitle: const Text('Any length · the first 30 seconds are shared'), onTap: () => Navigator.pop(sheet, 'video')),
-        ]),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) {
+        Widget item(String value, IconData icon, String title, String subtitle) => ListTile(
+              key: Key('status-new-$value'),
+              leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(icon, color: AppColors.cyan)),
+              title: Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
+              subtitle: Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              onTap: () => Navigator.pop(sheet, value),
+            );
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 8),
+            item('text', Icons.edit_outlined, 'Text', 'Everyone reads it in their own language'),
+            item('voice', Icons.mic_none, 'Voice', 'Up to 1 minute'),
+            item('photo', Icons.photo_outlined, 'Photo', 'From your gallery'),
+            item('video', Icons.videocam_outlined, 'Video', 'Any length · the first 30 seconds are shared'),
+            const SizedBox(height: 8),
+          ]),
+        );
+      },
     );
     if (kind == null || !mounted) return;
+    if (kind == 'text') return _newText();
+    if (kind == 'voice') return _newVoice();
+    return _newMedia(kind);
+  }
+
+  Future<void> _openPrivacy() async {
+    final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const StatusPrivacyScreen()));
+    if (changed == true) _load();
+  }
+
+  String get _audienceNote {
+    final people = '$_audience ${_audience == 1 ? 'person' : 'people'}';
+    if (_privacyMode == 'only') return 'New updates go only to $people you picked. Tap to change.';
+    if (_privacyMode == 'except') return 'New updates go to $people you chat with, hidden from the ones you picked. Tap to change.';
+    return _audience == 0
+        ? 'Your updates are shown to the people you chat with. Start a chat to share with someone.'
+        : 'Shown to the $people you chat with, each in their own language. Tap to change.';
+  }
+
+  Future<void> _newMedia(String kind) async {
     bool? posted;
     if (kind == 'video') {
       final picked = await pickStatusVideo(context);
@@ -132,7 +179,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
 
   void _openMine() {
     if (_mine.isEmpty) {
-      _newText();
+      _add();
       return;
     }
     final me = context.read<AuthProvider>().user;
@@ -187,27 +234,19 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
     final viewed = _people.where((p) => p['allSeen'] == true).toList();
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Updates')),
-      floatingActionButton: Column(mainAxisSize: MainAxisSize.min, children: [
-        FloatingActionButton.small(
-          heroTag: 'status-text',
-          tooltip: 'Text status',
-          onPressed: _newText,
-          backgroundColor: AppColors.surface,
-          foregroundColor: AppColors.cyan,
-          child: const Icon(Icons.edit),
-        ),
-        const SizedBox(height: 12),
-        FloatingActionButton(
-          heroTag: 'status-photo',
-          tooltip: 'Photo status',
-          onPressed: _newPhoto,
-          backgroundColor: AppColors.cyan,
-          foregroundColor: AppColors.onAccent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: const Icon(Icons.photo_camera_outlined),
-        ),
+      appBar: AppBar(title: const Text('Updates'), actions: [
+        IconButton(key: const Key('status-privacy'), tooltip: 'Who can see my status', icon: const Icon(Icons.lock_person_outlined), onPressed: _openPrivacy),
       ]),
+      floatingActionButton: FloatingActionButton(
+        key: const Key('status-add'),
+        heroTag: 'status-add',
+        tooltip: 'New status',
+        onPressed: _add,
+        backgroundColor: AppColors.cyan,
+        foregroundColor: AppColors.onAccent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: const Icon(Icons.add, size: 28),
+      ),
       body: RefreshIndicator(
         onRefresh: _load,
         color: AppColors.cyan,
@@ -232,13 +271,15 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
               ),
               onTap: _openMine,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                _audience == 0
-                    ? 'Your updates are shown to the people you chat with. Start a chat to share with someone.'
-                    : 'Shown to the $_audience people you chat with, each in their own language.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+            InkWell(
+              onTap: _openPrivacy,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: Row(children: [
+                  Icon(_privacyMode == 'all' ? Icons.people_outline : Icons.lock_outline, size: 16, color: AppColors.textMuted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(_audienceNote, style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, height: 1.3))),
+                ]),
               ),
             ),
             if (_loading)
@@ -282,7 +323,9 @@ class StatusViewer extends StatefulWidget {
   /// Set for a business's own updates (Business app): delete goes to the
   /// business, and views are shown as a count (customers stay private).
   final String? businessBase;
-  const StatusViewer({super.key, required this.name, required this.avatarUrl, required this.updates, required this.own, this.businessBase});
+  /// Set for a business's update seen by a customer: "Message" opens its chat.
+  final int? businessId;
+  const StatusViewer({super.key, required this.name, required this.avatarUrl, required this.updates, required this.own, this.businessBase, this.businessId});
 
   @override
   State<StatusViewer> createState() => _StatusViewerState();
@@ -305,15 +348,86 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
     _progress.addStatusListener((s) {
       if (s == AnimationStatus.completed) _next();
     });
+    // While a reply is being written the update waits.
+    _replyFocus.addListener(() {
+      if (!mounted) return;
+      setState(() {});
+      _replyFocus.hasFocus ? _pause() : _resume();
+    });
     _show();
   }
 
   VideoPlayerController? _video;
+  AudioPlayer? _voice;
+  bool _voiceReady = false;
+  bool _mediaFailed = false;
+  final _reply = TextEditingController();
+  final _replyFocus = FocusNode();
+  bool _sendingReply = false;
+  String? _replyKey;
+
+  bool get _canReply => !widget.own && widget.businessId == null;
+
+  void _pause() {
+    _progress.stop();
+    _video?.pause();
+    _voice?.pause();
+  }
+
+  void _resume() {
+    if (!mounted || _replyFocus.hasFocus) return;
+    // Still loading: it starts by itself when ready.
+    if (_current['kind'] == 'voice' && !_voiceReady && !_mediaFailed) return;
+    _progress.forward();
+    _video?.play();
+    if (_voiceReady) _voice?.resume();
+  }
+
+  void _toast(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+  }
+
+  Future<void> _sendReply() async {
+    final text = _reply.text.trim();
+    final u = _current;
+    if (text.isEmpty || _sendingReply) return;
+    setState(() => _sendingReply = true);
+    try {
+      // The same id on a retry, so a slow network can't send it twice.
+      final key = _replyKey ??= 'status-${u['id']}-${DateTime.now().microsecondsSinceEpoch}';
+      await ApiService.post('/api/status/${u['id']}/reply', {'text': text, 'clientMessageId': key});
+      _replyKey = null;
+      _reply.clear();
+      _replyFocus.unfocus();
+      _toast('Reply sent to ${widget.name}');
+    } catch (e) {
+      _toast(e is ApiException && e.message.isNotEmpty ? e.message : 'Could not send. Try again.');
+    } finally {
+      if (mounted) setState(() => _sendingReply = false);
+    }
+  }
+
+  Future<void> _react(String emoji) async {
+    final u = _current;
+    final before = u['myReaction']?.toString();
+    final next = before == emoji ? null : emoji;
+    setState(() => u['myReaction'] = next);
+    _replyFocus.unfocus();
+    try {
+      await ApiService.post('/api/status/${u['id']}/react', {'emoji': next});
+    } catch (e) {
+      if (mounted) setState(() => u['myReaction'] = before);
+      _toast(e is ApiException && e.message.isNotEmpty ? e.message : 'Could not react. Try again.');
+    }
+  }
 
   @override
   void dispose() {
     _progress.dispose();
     _video?.dispose();
+    _voice?.dispose();
+    _reply.dispose();
+    _replyFocus.dispose();
     super.dispose();
   }
 
@@ -327,8 +441,12 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
       _photo = null;
       _video = null;
       _showOriginal = false;
+      _voiceReady = false;
+      _mediaFailed = false;
+      _replyKey = null;
     });
     unawaited(old?.dispose());
+    unawaited(_voice?.stop());
     final u = _current;
     if (!widget.own && u['seen'] != true && u['id'] != null) {
       unawaited(ApiService.post('/api/status/${u['id']}/view', {}).then<void>((_) {
@@ -341,6 +459,25 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
         if (!mounted || _current != u) return;
         setState(() => _photo = file);
       } catch (_) {}
+    }
+    if (u['kind'] == 'voice' && u['mediaUrl'] != null) {
+      // The bar runs as long as the voice.
+      _progress.duration = Duration(seconds: ((u['durationSeconds'] as num?)?.toInt() ?? 30).clamp(1, 60).toInt());
+      try {
+        final file = await MediaStore.download(u['mediaUrl'].toString(), 'status-${u['id']}.m4a');
+        if (!mounted || _current != u) return;
+        final player = _voice ??= AudioPlayer();
+        await player.play(DeviceFileSource(file.path));
+        if (!mounted || _current != u) return;
+        setState(() => _voiceReady = true);
+        if (_replyFocus.hasFocus) return _pause();
+      } catch (_) {
+        if (!mounted || _current != u) return;
+        setState(() => _mediaFailed = true);
+        _progress.duration = const Duration(seconds: 5);
+      }
+      if (mounted) _progress.forward(from: 0);
+      return;
     }
     if (u['kind'] == 'video' && u['mediaUrl'] != null) {
       try {
@@ -390,7 +527,7 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Seen by $n customer${n == 1 ? '' : 's'}')));
       return;
     }
-    _progress.stop();
+    _pause();
     List viewers = const [];
     try {
       final res = await ApiService.get('/api/status/${_current['id']}/viewers');
@@ -416,17 +553,18 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
                     leading: NtAvatar(name: v['name']?.toString() ?? '', avatarUrl: v['avatarUrl']?.toString(), size: 40),
                     title: Text(ContactResolver.instance.nameFor(v['phone']?.toString()) ?? v['name']?.toString() ?? '', style: TextStyle(color: AppColors.ink)),
                     subtitle: Text(_UpdatesScreenState._ago(v['viewedAt']), style: TextStyle(color: AppColors.textSecondary)),
+                    trailing: v['reaction'] == null ? null : Text(v['reaction'].toString(), style: const TextStyle(fontSize: 24)),
                   ),
               ]),
             ),
         ]),
       ),
     );
-    if (mounted) _progress.forward();
+    _resume();
   }
 
   Future<void> _delete() async {
-    _progress.stop();
+    _pause();
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
@@ -438,7 +576,7 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
       ),
     );
     if (ok != true) {
-      if (mounted) _progress.forward();
+      _resume();
       return;
     }
     try {
@@ -459,21 +597,19 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
     final u = _current;
     final isVideo = u['kind'] == 'video';
     final isPhoto = u['kind'] == 'photo' || isVideo;
+    final isVoice = u['kind'] == 'voice';
     final text = u['text']?.toString();
     final original = u['originalText']?.toString();
     return Scaffold(
       backgroundColor: isPhoto ? Colors.black : _bg(u['background']),
       body: SafeArea(
         child: GestureDetector(
-          onTapUp: (d) => d.localPosition.dx < MediaQuery.of(context).size.width / 3 ? _prev() : _next(),
-          onLongPressStart: (_) {
-            _progress.stop();
-            _video?.pause();
+          onTapUp: (d) {
+            if (_replyFocus.hasFocus) return _replyFocus.unfocus();
+            d.localPosition.dx < MediaQuery.of(context).size.width / 3 ? _prev() : _next();
           },
-          onLongPressEnd: (_) {
-            _progress.forward();
-            _video?.play();
-          },
+          onLongPressStart: (_) => _pause(),
+          onLongPressEnd: (_) => _resume(),
           child: Stack(children: [
             Positioned.fill(
               child: isVideo
@@ -484,6 +620,8 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
                   ? (_photo == null
                       ? const Center(child: CircularProgressIndicator(color: Colors.white))
                       : Image.file(_photo!, fit: BoxFit.contain))
+                  : isVoice
+                  ? _voiceBody(u, _showOriginal && original != null ? original : text)
                   : Center(
                       child: Padding(
                         padding: const EdgeInsets.all(28),
@@ -493,17 +631,6 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
                       ),
                     ),
             ),
-            if (isPhoto && text != null && text.isNotEmpty)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 72,
-                child: Container(
-                  color: Colors.black54,
-                  padding: const EdgeInsets.all(14),
-                  child: Text(_showOriginal && original != null ? original : text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16)),
-                ),
-              ),
             // Progress bars, one per update.
             Positioned(
               left: 8,
@@ -533,7 +660,10 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
               top: 18,
               child: Row(children: [
                 IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
-                NtAvatar(name: widget.name, avatarUrl: widget.avatarUrl, size: 36),
+                DecoratedBox(
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: NtAvatar(name: widget.name, avatarUrl: widget.avatarUrl, size: 36),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -545,37 +675,172 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
                   IconButton(icon: const Icon(Icons.delete_outline, color: Colors.white), tooltip: 'Delete', onPressed: _delete),
               ]),
             ),
-            if (original != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: widget.own ? 64 : 20,
-                child: Center(
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black26),
-                    onPressed: () => setState(() => _showOriginal = !_showOriginal),
-                    icon: const Icon(Icons.translate, size: 16),
-                    label: Text(_showOriginal ? 'Show translation' : 'Original · ${Languages.name(u['originalLanguage']?.toString())}'),
+            // Caption, original/translation switch, then reply (or who viewed).
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (isPhoto && text != null && text.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.black54,
+                    padding: const EdgeInsets.all(14),
+                    child: Text(_showOriginal && original != null ? original : text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16)),
                   ),
-                ),
-              ),
-            if (widget.own)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 12,
-                child: Center(
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
-                    onPressed: _viewers,
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: Text('${(u['viewCount'] as num?)?.toInt() ?? 0}'),
+                if (original != null && !_replyFocus.hasFocus)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black26),
+                      onPressed: () => setState(() => _showOriginal = !_showOriginal),
+                      icon: const Icon(Icons.translate, size: 16),
+                      label: Text(_showOriginal ? 'Show translation' : 'Original · ${Languages.name(u['originalLanguage']?.toString())}'),
+                    ),
                   ),
-                ),
-              ),
+                if (widget.own)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12, top: 4),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: Colors.white),
+                      onPressed: _viewers,
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: Text([
+                        '${(u['viewCount'] as num?)?.toInt() ?? 0}',
+                        if (((u['reactionCount'] as num?)?.toInt() ?? 0) > 0) '❤️ ${u['reactionCount']}',
+                      ].join('   ')),
+                    ),
+                  ),
+                if (_canReply) _replyBar(u),
+                if (widget.businessId != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: const Key('status-message-business'),
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF1A6FDB)),
+                        onPressed: () async {
+                          _pause();
+                          await Navigator.push(context, MaterialPageRoute(builder: (_) => BusinessChatScreen(businessId: widget.businessId!, businessName: widget.name)));
+                          _resume();
+                        },
+                        icon: const Icon(Icons.chat_bubble_outline),
+                        label: Text('Message ${widget.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
           ]),
         ),
       ),
+    );
+  }
+
+  /// A voice update: it plays, and what was said is shown to read.
+  Widget _voiceBody(Map<String, dynamic> u, String? words) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(28, 90, 28, 140),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 110,
+            height: 110,
+            decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
+            child: _voiceReady || _mediaFailed
+                ? Icon(_mediaFailed ? Icons.mic_off_outlined : Icons.graphic_eq_rounded, color: Colors.white, size: 54)
+                : const Padding(padding: EdgeInsets.all(34), child: CircularProgressIndicator(color: Colors.white)),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            _mediaFailed ? "Couldn't play this voice status" : 'Voice · ${(u['durationSeconds'] as num?)?.toInt() ?? 0} s',
+            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          if (words != null && words.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            Text(words, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600, height: 1.35)),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  /// Reply (goes to your chat with them) and quick reactions.
+  Widget _replyBar(Map<String, dynamic> u) {
+    final mine = u['myReaction']?.toString();
+    OutlineInputBorder edge(Color c) => OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: c));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_replyFocus.hasFocus)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              for (final e in kQuickReactions)
+                InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _react(e),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: mine == e ? Colors.white38 : Colors.black26),
+                    child: Text(e, style: const TextStyle(fontSize: 26), semanticsLabel: 'React $e'),
+                  ),
+                ),
+            ]),
+          ),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              key: const Key('status-reply'),
+              controller: _reply,
+              focusNode: _replyFocus,
+              minLines: 1,
+              maxLines: 3,
+              maxLength: 4000,
+              style: const TextStyle(color: Colors.white, fontSize: 16),
+              cursorColor: Colors.white,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() => _replyKey = null),
+              decoration: InputDecoration(
+                hintText: 'Reply to ${widget.name}…',
+                hintMaxLines: 1,
+                hintStyle: const TextStyle(color: Colors.white),
+                counterText: '',
+                filled: true,
+                fillColor: Colors.black38,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                border: edge(Colors.white38),
+                enabledBorder: edge(Colors.white38),
+                focusedBorder: edge(Colors.white),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (_reply.text.trim().isNotEmpty)
+            NtSendButton(busy: _sendingReply, onPressed: _sendReply)
+          else
+            Material(
+              color: Colors.black38,
+              shape: const CircleBorder(),
+              child: InkWell(
+                key: const Key('status-like'),
+                customBorder: const CircleBorder(),
+                onTap: () => _react(mine ?? '❤️'),
+                child: SizedBox(
+                  width: 46,
+                  height: 46,
+                  child: mine != null
+                      ? Center(child: Text(mine, style: const TextStyle(fontSize: 24), semanticsLabel: 'Your reaction $mine. Tap to remove.'))
+                      : const Icon(Icons.favorite_border, color: Colors.white, semanticLabel: 'React with a heart'),
+                ),
+              ),
+            ),
+        ]),
+      ]),
     );
   }
 }
