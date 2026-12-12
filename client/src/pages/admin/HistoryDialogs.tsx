@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { History, Loader2, LogOut } from "lucide-react";
+import { History, KeyRound, Loader2, LogOut } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,7 @@ const KIND: Record<string, string> = {
 
 function Timeline({ events: all, testid }: { events: Event[]; testid: string }) {
   // Decisions (approvals, suspensions, reviews, sign-outs…) first; plain log rows only when asked.
-  const decisions = all.filter((e) => e.kind !== "log" || /force logout|rotat|revok/i.test(e.title));
+  const decisions = all.filter((e) => e.kind !== "log" || /force logout|rotat|revok|passkey/i.test(e.title));
   const [everything, setEverything] = useState(false);
   const events = everything || decisions.length === 0 ? all : decisions;
   if (!all.length) return <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>;
@@ -86,6 +86,13 @@ export function UserHistoryButton({ userId, name }: { userId: number; name: stri
     onSuccess: (r) => { toast({ title: r.terminatedCount ? `Signed out of ${r.terminatedCount} device${r.terminatedCount === 1 ? "" : "s"}` : "Wasn't signed in anywhere" }); setReason(""); q.refetch(); },
     onError: (e: Error) => toast({ title: "Couldn't sign out", description: e.message, variant: "destructive" }),
   });
+  const keys = useQuery<{ passkeys: { id: number; name: string }[] }>({ queryKey: ["/api/admin/users/passkeys", userId], enabled: open, queryFn: () => call("GET", `/api/admin/users/${userId}/passkeys`) });
+  const dropKeys = useMutation({
+    mutationFn: () => call<{ removed: number }>("DELETE", `/api/admin/users/${userId}/passkeys`, { reason }),
+    onSuccess: (r) => { toast({ title: `Removed ${r.removed} passkey${r.removed === 1 ? "" : "s"}` }); keys.refetch(); q.refetch(); },
+    onError: (e: Error) => toast({ title: "Couldn't remove passkeys", description: e.message, variant: "destructive" }),
+  });
+  const keyCount = keys.data?.passkeys.length ?? 0;
   const d = q.data;
   return (
     <>
@@ -103,6 +110,9 @@ export function UserHistoryButton({ userId, name }: { userId: number; name: stri
             <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (e.g. phone stolen)" className="sm:flex-1" data-testid="input-force-logout-reason" />
             <Button variant="destructive" onClick={() => out.mutate()} disabled={out.isPending || (d ? d.signedIn.phones + d.signedIn.browsers === 0 : false)} data-testid="button-force-logout">
               {out.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <LogOut className="w-4 h-4 mr-1" />}Sign out everywhere
+            </Button>
+            <Button variant="outline" onClick={() => dropKeys.mutate()} disabled={dropKeys.isPending || keyCount === 0} data-testid="button-remove-passkeys" title="If someone else got into this account">
+              {dropKeys.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <KeyRound className="w-4 h-4 mr-1" />}Remove passkeys ({keyCount})
             </Button>
           </DialogFooter>
         </DialogContent>

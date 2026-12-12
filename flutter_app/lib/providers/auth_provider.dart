@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import '../services/passkeys.dart';
 import '../services/push_service.dart';
 
 /// The account has two-step verification: ask the PIN, then call completeTwoStep.
@@ -209,6 +210,17 @@ class AuthProvider extends ChangeNotifier {
     await ApiService.saveToken(token);
     _user = res['user'] as Map<String, dynamic>?;
     unawaited(_saveCachedUser(_user));
+  }
+
+  /// Sign in with a passkey (fingerprint / face / screen lock).
+  Future<void> signInWithPasskey() async {
+    final res = await PasskeyService.instance.signIn();
+    if (res['twoStepRequired'] == true && res['ticket'] is String) {
+      throw TwoStepRequired(res['ticket'] as String, res['resetAvailableAt']?.toString());
+    }
+    final token = res['token'] as String?;
+    if (token == null) throw ApiException('Login failed. Please try again.', 500);
+    await completeWebLogin(token, res['user'] as Map<String, dynamic>?);
   }
 
   /// Finishes a sign-in that asked for the two-step PIN.

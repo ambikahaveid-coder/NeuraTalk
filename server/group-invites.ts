@@ -119,7 +119,8 @@ router.get("/.well-known/assetlinks.json", (_req, res) => {
     .filter((s) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(s));
   res.setHeader("Cache-Control", "public, max-age=3600");
   res.json(fingerprints.length ? ["com.Mindwhile.neuratalk", "com.Mindwhile.neuratalk.business"].map((pkg) => ({
-    relation: ["delegate_permission/common.handle_all_urls"],
+    // App links + passkeys (Android Credential Manager reads get_login_creds).
+    relation: ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"],
     target: { namespace: "android_app", package_name: pkg, sha256_cert_fingerprints: fingerprints },
   })) : []);
 });

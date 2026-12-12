@@ -124,6 +124,7 @@ import { registerLiveLocationRoutes } from "./modules/chat/live-location";
 import { registerHandleRoutes } from "./modules/chat/handles";
 import { registerCallLinkRoutes } from "./modules/calls/call-links";
 import { registerChatEventRoutes } from "./modules/chat/events";
+import { registerPasskeyRoutes } from "./modules/auth/passkeys";
 import { registerMarketingRoutes } from "./modules/marketing/routes";
 import { registerEnterpriseHubRoutes } from "./modules/enterprise-hub/routes";
 import { registerEnterpriseAIOverlayRoutes } from "./enterprise/routes";
@@ -291,6 +292,7 @@ export async function registerRoutes(
   registerHandleRoutes(app);
   registerCallLinkRoutes(app);
   registerChatEventRoutes(app);
+  registerPasskeyRoutes(app);
   registerMarketingRoutes(app); console.log("[Routes] ✓ Business marketing reporting routes (Phase 8B-R0)");
   registerEnterpriseHubRoutes(app); console.log("[Routes] ✓ Enterprise Hub routes (existing number integration)");
   registerEnterpriseAIOverlayRoutes(app); console.log("[Routes] ✓ Enterprise AI Overlay routes (sessions, SIP health, agent assist)");

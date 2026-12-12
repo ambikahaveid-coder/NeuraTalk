@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
-  ArrowLeft, CalendarDays, Check, CheckCheck, CircleDashed, Clock, CreditCard, Download, FileText, Globe2, LayoutDashboard, Loader2, LogOut,
+  ArrowLeft, CalendarDays, Check, CheckCheck, KeyRound, Trash2, CircleDashed, Clock, CreditCard, Download, FileText, Globe2, LayoutDashboard, Loader2, LogOut,
   MapPin, MessageCircle, Moon, Paperclip, Phone, Radio, Search, Send, Settings, Sun, Users, UsersRound, Video,
 } from "lucide-react";
 import { getAuthToken, requestSessionCheck, useAuth } from "@/hooks/use-auth";
@@ -736,6 +736,64 @@ function CommunitiesPane({ onOpenGroup }: { onOpenGroup: (groupId: number) => vo
 }
 
 // ---------------------------------------------------------------- settings
+type PasskeyView = { id: number; name: string; createdAt: string; lastUsedAt: string | null; syncs: boolean };
+
+/** Passkeys: sign in with fingerprint / face / screen lock. Add one on this computer, see and remove them. */
+function PasskeysSection() {
+  const qc = useQueryClient();
+  const q = useQuery<{ passkeys: PasskeyView[]; max: number }>({ queryKey: ["web", "passkeys"], queryFn: () => api("/api/passkeys") });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const supported = typeof window !== "undefined" && !!window.PublicKeyCredential;
+  async function add() {
+    setBusy(true); setMsg(null);
+    try {
+      const { startRegistration } = await import("@simplewebauthn/browser");
+      const opt = await api<{ flowId: string; options: any }>("/api/passkeys/register/options", { method: "POST" });
+      let response;
+      try { response = await startRegistration({ optionsJSON: opt.options }); } catch (e) {
+        throw new Error((e as { name?: string })?.name === "InvalidStateError" ? "This device already has a NeuraTalk passkey." : "Passkey wasn't made.");
+      }
+      await api("/api/passkeys/register/verify", { method: "POST", body: JSON.stringify({ flowId: opt.flowId, response }) });
+      setMsg("Passkey added. Next time, sign in with it instead of a code.");
+      await qc.invalidateQueries({ queryKey: ["web", "passkeys"] });
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove(p: PasskeyView) {
+    if (!window.confirm(`Remove passkey "${p.name}"? You can still sign in with your phone number.`)) return;
+    await api(`/api/passkeys/${p.id}`, { method: "DELETE" });
+    await qc.invalidateQueries({ queryKey: ["web", "passkeys"] });
+  }
+  const list = q.data?.passkeys ?? [];
+  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "never");
+  return (
+    <div className="border-y px-4 py-3 space-y-2" data-testid="web-passkeys">
+      <div className="flex items-center gap-4">
+        <KeyRound className="w-5 h-5 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">Passkeys</p>
+          <p className="text-xs text-muted-foreground">Sign in with your fingerprint, face or screen lock instead of a code.</p>
+        </div>
+        {supported && <button type="button" disabled={busy} onClick={() => void add()} className="text-sm text-primary font-medium disabled:opacity-50" data-testid="button-add-passkey">{busy ? "Adding…" : "Add"}</button>}
+      </div>
+      {msg && <p className="text-xs text-muted-foreground pl-9" role="status" data-testid="passkey-message">{msg}</p>}
+      {list.map((p) => (
+        <div key={p.id} className="flex items-center gap-3 pl-9" data-testid={`passkey-${p.id}`}>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm truncate">{p.name}{p.syncs ? " · synced" : ""}</p>
+            <p className="text-xs text-muted-foreground">Added {day(p.createdAt)} · last used {day(p.lastUsedAt)}</p>
+          </div>
+          <button type="button" onClick={() => void remove(p)} aria-label={`Remove ${p.name}`} className="text-destructive" data-testid={`button-remove-passkey-${p.id}`}><Trash2 className="w-4 h-4" /></button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SettingsPane({ onLogout, dark, onToggleTheme }: { onLogout: () => void; dark: boolean; onToggleTheme: () => void }) {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -755,6 +813,7 @@ function SettingsPane({ onLogout, dark, onToggleTheme }: { onLogout: () => void;
       {row(<LayoutDashboard className="w-5 h-5" />, "Calls and dashboard", "Translated calls, minutes, contacts", () => setLocation("/dashboard"))}
       {row(<CreditCard className="w-5 h-5" />, "Plans and billing", "Minutes, wallet and invoices", () => setLocation("/billing"))}
       {row(dark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />, "Theme", dark ? "Dark" : "Light", onToggleTheme)}
+      <PasskeysSection />
       {row(<FileText className="w-5 h-5" />, "Privacy and terms", "How we handle your data", () => setLocation("/privacy"))}
       {row(<LogOut className="w-5 h-5" />, "Log out of this computer", "You stay signed in on your phone", onLogout, true)}
     </div>

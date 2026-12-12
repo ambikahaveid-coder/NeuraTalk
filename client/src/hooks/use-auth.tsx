@@ -33,6 +33,8 @@ type AuthContextType = {
   isSigningUp: boolean;
   signupError: Error | null;
   setAuth: (token: string, user: UserWithOrg) => void;
+  /** Sign in with a passkey (fingerprint / face / screen lock). Throws a readable message on failure. */
+  signInWithPasskey: () => Promise<void>;
   logout: () => void;
 };
 
@@ -284,6 +286,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOutLocally("logout");
   }, [authState.token, signOutLocally]);
 
+  const signInWithPasskey = useCallback(async () => {
+    const { startAuthentication, browserSupportsWebAuthn } = await import("@simplewebauthn/browser");
+    if (!browserSupportsWebAuthn()) throw new Error("This browser can't use passkeys. Sign in with your phone number.");
+    const optRes = await fetch("/api/auth/passkey/options", { method: "POST", headers: { "Content-Type": "application/json" } });
+    const opt = await optRes.json().catch(() => ({}));
+    if (!optRes.ok) throw new Error(opt?.error || "Passkey sign-in isn't available right now.");
+    let response;
+    try {
+      response = await startAuthentication({ optionsJSON: opt.options });
+    } catch (e) {
+      const name = (e as { name?: string })?.name;
+      throw new Error(name === "NotAllowedError" ? "Passkey sign-in was cancelled." : "No passkey was used. Sign in with your phone number.");
+    }
+    const res = await fetch("/api/auth/passkey/verify", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ flowId: opt.flowId, response }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data?.error || "This passkey didn't work.");
+    if (data.twoStepRequired && data.ticket) {
+      const done = await new Promise<TwoStepResult>((resolve, reject) => {
+        setTwoStep({ ticket: data.ticket, resetAvailableAt: data.resetAvailableAt ?? null, resolve, reject });
+      });
+      updateAuth({ user: done.user, token: done.token });
+      return;
+    }
+    updateAuth({ user: data.user, token: data.token });
+  }, [updateAuth]);
+
   const user = authState.user;
   const token = authState.token;
 
@@ -314,6 +344,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signupError: companySignupMutation.error,
     
     setAuth,
+    signInWithPasskey,
     logout,
   };
 

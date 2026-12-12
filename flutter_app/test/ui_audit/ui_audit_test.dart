@@ -25,6 +25,7 @@ import 'package:neuratalk/screens/group_conversation_screen.dart';
 import 'package:neuratalk/screens/calls_screen.dart';
 import 'package:neuratalk/screens/call_links_screen.dart';
 import 'package:neuratalk/widgets/chat_event.dart';
+import 'package:neuratalk/services/passkeys.dart';
 import 'package:neuratalk/screens/updates_screen.dart';
 import 'package:neuratalk/screens/settings_screen.dart';
 import 'package:neuratalk/screens/wallet_screen.dart';
@@ -206,6 +207,13 @@ void main() {
       }},
     };
     screens['call_links'] = (const CallLinksScreen(), linksData, kiranMe);
+    screens['passkeys'] = (const PasskeysScreen(), {
+      ...kiran,
+      '/api/passkeys': {'success': true, 'max': 10, 'passkeys': [
+        {'id': 2, 'name': 'Pixel 8 (Google Password Manager)', 'createdAt': '2026-12-01T10:00:00+05:30', 'lastUsedAt': '2026-12-12T09:15:00+05:30', 'syncs': true},
+        {'id': 1, 'name': 'Chrome on Windows', 'createdAt': '2026-11-20T18:30:00+05:30', 'lastUsedAt': null, 'syncs': false},
+      ]},
+    }, kiranMe);
     screens['event_card'] = (Scaffold(body: Center(child: Builder(builder: (_) => Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),

@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   Loader2, Mic, Sparkles, Volume2, Building2, User, 
   Mail, Phone, ArrowRight, ArrowLeft, Check, Clock,
-  Globe, Users, Shield, ExternalLink
+  Globe, Users, Shield, ExternalLink, KeyRound
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { LogoWithIcon } from "@/components/Logo";
@@ -389,6 +389,7 @@ export default function Landing() {
                   <button type="button" onClick={() => setMode("phone")} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline" data-testid="button-login-with-phone">
                     Log in with phone number instead <ArrowRight className="h-4 w-4" />
                   </button>
+                  <PasskeySignIn compact />
                   <button type="button" onClick={() => setMode("phone")} className="text-sm text-muted-foreground hover:text-foreground" data-testid="button-new-account">
                     New to NeuraTalk? Create an account
                   </button>
@@ -719,7 +720,42 @@ function IdentifierStep({
       >
         {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Send Code <ArrowRight className="w-4 h-4 ml-2" /></>}
       </Button>
+      <PasskeySignIn />
     </motion.div>
+  );
+}
+
+/** "Sign in with a passkey": fingerprint / face / screen lock instead of a code. */
+function PasskeySignIn({ compact = false }: { compact?: boolean }) {
+  const { signInWithPasskey } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (typeof window === "undefined" || !window.PublicKeyCredential) return null;
+  const go = async () => {
+    setBusy(true); setError(null);
+    try { await signInWithPasskey(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  if (compact) {
+    return (
+      <div>
+        <button type="button" onClick={() => void go()} disabled={busy} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline disabled:opacity-60" data-testid="button-passkey-sign-in">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}Sign in with a passkey
+        </button>
+        {error && <p className="text-xs text-destructive mt-1" role="alert" data-testid="passkey-error">{error}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
+      <Button
+        type="button" variant="outline" className="w-full" size="lg" disabled={busy} data-testid="button-passkey-sign-in"
+        onClick={() => void go()}
+      >
+        {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <><KeyRound className="w-4 h-4 mr-2" />Sign in with a passkey</>}
+      </Button>
+      {error && <p className="text-xs text-center text-destructive" role="alert" data-testid="passkey-error">{error}</p>}
+    </div>
   );
 }
 
