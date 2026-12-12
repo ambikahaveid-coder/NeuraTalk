@@ -150,6 +150,9 @@ class CallService extends ChangeNotifier {
     String myLanguage = 'auto',
     String theirLanguage = 'auto',
     bool asBusiness = false,
+    // Shown on the call screen; without a name it shows what was dialled.
+    String? remoteName,
+    String? remoteAvatarUrl,
   }) async {
     final connectivity = await Connectivity().checkConnectivity();
     if (connectivity.every((r) => r == ConnectivityResult.none)) {
@@ -162,7 +165,7 @@ class CallService extends ChangeNotifier {
       'theirLanguage': theirLanguage,
       if (asBusiness) 'asBusiness': true,
     });
-    return CallSession.fromCreateResponse(res, callType: callType, remoteName: calleeIdentifier);
+    return CallSession.fromCreateResponse(res, callType: callType, remoteName: remoteName ?? calleeIdentifier, remoteAvatarUrl: remoteAvatarUrl);
   }
 
   Future<CallSession> startConferenceCall({

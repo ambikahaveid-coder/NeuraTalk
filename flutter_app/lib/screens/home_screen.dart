@@ -66,7 +66,12 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _callingThread = '${thread['id']}');
     final callService = context.read<CallService>();
     try {
-      final session = await callService.startCall(calleeIdentifier: target, callType: 'voice');
+      final session = await callService.startCall(
+        calleeIdentifier: target,
+        callType: 'voice',
+        remoteName: ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? peer['displayName']?.toString(),
+        remoteAvatarUrl: peer['avatarUrl']?.toString(),
+      );
       if (!mounted) return;
       await Navigator.push(context, MaterialPageRoute(builder: (_) => CallScreen(session: session, callService: callService)));
     } catch (e) {

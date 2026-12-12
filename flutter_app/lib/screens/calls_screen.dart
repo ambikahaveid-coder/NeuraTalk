@@ -12,6 +12,8 @@ import 'transcript_detail_screen.dart';
 import '../services/contact_resolver.dart';
 import '../widgets/nt_ui.dart';
 
+enum _Show { all, missed, incoming, outgoing }
+
 class CallsScreen extends StatefulWidget {
   const CallsScreen({super.key});
 
@@ -19,8 +21,10 @@ class CallsScreen extends StatefulWidget {
   State<CallsScreen> createState() => _CallsScreenState();
 }
 
-class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabs;
+class _CallsScreenState extends State<CallsScreen> {
+  _Show _show = _Show.all;
+  final _search = TextEditingController();
+  String _query = '';
   List<Map<String, dynamic>> _calls = [];
   bool _loading = true;
   String? _error;
@@ -28,7 +32,6 @@ class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
     ContactResolver.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
@@ -64,7 +67,23 @@ class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStat
 
   Timer? _retry;
 
-  List<Map<String, dynamic>> get _missed => _calls.where((c) => c['outcome'] == 'missed').toList();
+  int get _missedCount => _calls.where((c) => c['outcome'] == 'missed').length;
+
+  List<Map<String, dynamic>> get _shown {
+    final q = _query.trim().toLowerCase();
+    final digits = q.replaceAll(RegExp(r'[^0-9]'), '');
+    return _calls.where((c) {
+      final ok = switch (_show) {
+        _Show.all => true,
+        _Show.missed => c['outcome'] == 'missed',
+        _Show.incoming => c['direction'] != 'outgoing' && c['outcome'] != 'missed',
+        _Show.outgoing => c['direction'] == 'outgoing',
+      };
+      if (!ok || q.isEmpty) return ok;
+      if (_nameOf(c).toLowerCase().contains(q)) return true;
+      return digits.length >= 3 && (c['remotePhone']?.toString() ?? '').replaceAll(RegExp(r'[^0-9]'), '').contains(digits);
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,147 +94,233 @@ class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStat
         actions: [
           IconButton(
             icon: Icon(Icons.description_outlined, color: AppColors.textSecondary),
-            tooltip: 'Transcripts',
+            tooltip: 'Call transcripts',
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const TranscriptHistoryScreen()),
             ),
           ),
+          const SizedBox(width: 4),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          indicatorColor: AppColors.cyan,
-          labelColor: AppColors.cyan,
-          unselectedLabelColor: AppColors.textMuted,
-          tabs: [const Tab(text: 'All'), Tab(text: _missed.isEmpty ? 'Missed' : 'Missed (${_missed.length})')],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadCalls,
+        color: AppColors.cyan,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.only(bottom: 96),
+          children: [
+            if (_calls.isNotEmpty) ...[_searchBox(), _filters()],
+            if (_show == _Show.all && _query.trim().isEmpty) _shortcuts(),
+            ..._list(),
+          ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _callList(_calls, showFaceToFace: true),
-          _callList(_missed),
-        ],
-      ),
-      // Same compact shape as the Chats button.
+      // Same round button as on Chats.
       floatingActionButton: FloatingActionButton(
         heroTag: 'new-call',
         tooltip: 'New call',
         onPressed: _showNewCall,
         backgroundColor: AppColors.cyan,
         foregroundColor: AppColors.onAccent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const CircleBorder(),
         child: const Icon(Icons.add_call),
       ),
     );
   }
 
-  Widget _callLinkTile() {
-    return ListTile(
-      key: const Key('tile-call-links'),
-      contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      leading: CircleAvatar(
-        radius: 24,
-        backgroundColor: AppColors.cyan.withValues(alpha: 0.12),
-        child: Icon(Icons.link, color: AppColors.cyan),
-      ),
-      title: Text('Create call link', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
-      subtitle: Text('Share a link for your NeuraTalk call', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CallLinksScreen())),
-    );
-  }
-
-  Widget _faceToFaceCard() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Material(
-        color: AppColors.orange.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FaceToFaceScreen())),
-          child: Padding(
-            padding: EdgeInsets.all(14),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppColors.orange,
-                  child: Icon(Icons.record_voice_over, color: AppColors.onAccent),
-                ),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Face to face', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
-                      SizedBox(height: 2),
-                      Text('Talk with someone next to you, each in your own language',
-                          style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-                    ],
+  Widget _searchBox() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: TextField(
+          controller: _search,
+          onChanged: (v) => setState(() => _query = v),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'Search calls',
+            prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    icon: Icon(Icons.close, color: AppColors.textMuted),
+                    tooltip: 'Clear search',
+                    onPressed: () => setState(() {
+                      _search.clear();
+                      _query = '';
+                    }),
                   ),
-                ),
-                Icon(Icons.chevron_right, color: AppColors.textMuted),
-              ],
+            isDense: true,
+            filled: true,
+            fillColor: AppColors.surfaceElevated,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide(color: AppColors.cyan, width: 1.5)),
+          ),
+        ),
+      );
+
+  Widget _filters() {
+    Widget chip(_Show value, String label, {int count = 0}) {
+      final selected = _show == value;
+      final fg = selected ? AppColors.onAccent : AppColors.ink;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: Material(
+            color: selected ? AppColors.cyan : AppColors.surface,
+            shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.cyan : AppColors.border)),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: () => setState(() => _show = value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, style: TextStyle(color: fg, fontSize: 14.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+                  if (count > 0) ...[
+                    const SizedBox(width: 6),
+                    Text('$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
+                  ],
+                ]),
+              ),
             ),
           ),
         ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: Row(children: [
+        chip(_Show.all, 'All'),
+        chip(_Show.missed, 'Missed', count: _missedCount),
+        chip(_Show.incoming, 'Incoming'),
+        chip(_Show.outgoing, 'Outgoing'),
+      ]),
+    );
+  }
+
+  Widget _shortcuts() {
+    Widget card({Key? key, required IconData icon, required String title, required String text, required Widget Function() open}) => Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: AppColors.aiCardGradient, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.borderBright)),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: key,
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => open())),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    CircleAvatar(radius: 20, backgroundColor: AppColors.cyan, child: Icon(icon, color: AppColors.onAccent, size: 21)),
+                    const SizedBox(height: 12),
+                    Text(title, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(text, style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.35)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          card(icon: Icons.record_voice_over, title: 'Face to face', text: 'Talk with someone next to you, each in your own language', open: () => const FaceToFaceScreen()),
+          const SizedBox(width: 12),
+          card(key: const Key('tile-call-links'), icon: Icons.link, title: 'Call link', text: 'Share a link so anyone can join your call', open: () => const CallLinksScreen()),
+        ]),
       ),
     );
   }
 
-  Widget _callList(List<Map<String, dynamic>> calls, {bool showFaceToFace = false}) {
-    final Widget content;
+  List<Widget> _list() {
     if (_loading) {
-      content = Padding(
-        padding: EdgeInsets.only(top: 80),
-        child: Center(child: CircularProgressIndicator(color: AppColors.cyan)),
-      );
-    } else if (_error != null || calls.isEmpty) {
-      content = Padding(
-        padding: const EdgeInsets.only(top: 64, left: 32, right: 32),
-        child: Column(
-          children: [
-            Icon(_error != null ? Icons.wifi_off : Icons.call_outlined, color: AppColors.textMuted, size: 48),
-            const SizedBox(height: 12),
-            Text(
-              _error ?? (showFaceToFace ? 'No calls yet. Tap New call to talk to anyone in their language.' : 'No missed calls'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
-            ),
-          ],
+      return [
+        Padding(
+          padding: const EdgeInsets.only(top: 80),
+          child: Center(child: CircularProgressIndicator(color: AppColors.cyan)),
         ),
-      );
-    } else {
-      final groups = _groupCalls(calls);
-      content = Column(
-        children: [
-          for (final group in groups)
-            _CallTile(
-              call: group.first,
-              count: group.length,
-              onOpen: () {
-                final callId = group.first['callId'];
-                if (callId == null) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => TranscriptDetailScreen(callId: callId.toString(), call: group.first)),
-                );
-              },
-              onCallBack: (video) => _callBack(group.first, video: video),
-            ),
-        ],
-      );
+      ];
     }
-    return RefreshIndicator(
-      onRefresh: _loadCalls,
-      color: AppColors.cyan,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 96),
-        children: [if (showFaceToFace) ...[_callLinkTile(), _faceToFaceCard()], content],
-      ),
-    );
+    if (_error != null && _calls.isEmpty) {
+      return [NtEmptyState(icon: Icons.wifi_off, title: "Can't load your calls", message: _error!, actionLabel: 'Try again', onAction: _loadCalls, error: true)];
+    }
+    final calls = _shown;
+    if (calls.isEmpty) {
+      return [
+        if (_calls.isEmpty)
+          NtEmptyState(
+            icon: Icons.call_outlined,
+            title: 'No calls yet',
+            message: 'Call anyone and talk in your own language.',
+            actionLabel: 'New call',
+            onAction: _showNewCall,
+          )
+        else
+          NtEmptyState(
+            icon: _query.trim().isEmpty ? Icons.call_outlined : Icons.search_off,
+            title: _query.trim().isNotEmpty
+                ? 'No calls found'
+                : switch (_show) { _Show.missed => 'No missed calls', _Show.incoming => 'No incoming calls', _ => 'No outgoing calls' },
+            message: _query.trim().isNotEmpty ? 'Check the name or number and try again.' : 'They will show up here.',
+          ),
+      ];
+    }
+    final out = <Widget>[];
+    String? day;
+    for (final group in _groupCalls(calls)) {
+      final d = _dayLabel(group.first['createdAt']?.toString() ?? '');
+      if (d != day) {
+        day = d;
+        if (d.isNotEmpty) {
+          out.add(Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
+            child: Text(d, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5, fontWeight: FontWeight.w700)),
+          ));
+        }
+      }
+      out.add(_CallTile(
+        call: group.first,
+        count: group.length,
+        onOpen: () {
+          final callId = group.first['callId'];
+          if (callId == null) return;
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => TranscriptDetailScreen(callId: callId.toString(), call: group.first)),
+          );
+        },
+        onCallBack: _targetOf(group.first) == null ? null : (video) => _callBack(group.first, video: video),
+      ));
+    }
+    return out;
+  }
+
+  static bool _isGroupCall(Map<String, dynamic> c) => c['joinMethod'] == 'conference';
+
+  static String _nameOf(Map<String, dynamic> c) {
+    final phone = c['remotePhone']?.toString();
+    // For a group call I started, the "number" is the list of everyone's ids.
+    if (_isGroupCall(c) && c['direction'] == 'outgoing') return 'Group call';
+    return ContactResolver.instance.nameFor(phone) ?? c['remoteName']?.toString() ?? phone ?? 'Unknown';
+  }
+
+  /// Whom to call back: their number, else their NeuraTalk id (people who
+  /// signed up without a number). Null when there is no one person to call.
+  static String? _targetOf(Map<String, dynamic> c) {
+    if (_isGroupCall(c)) return null;
+    for (final v in [c['remotePhone'], c['remoteUserId'], if (c['direction'] == 'outgoing') c['calleeIdentifier']]) {
+      final t = v?.toString() ?? '';
+      if (t.isNotEmpty) return t;
+    }
+    return null;
   }
 
   /// Back-to-back calls with the same person, on the same day and of the same
@@ -243,13 +348,18 @@ class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStat
   }
 
   Future<void> _callBack(Map<String, dynamic> call, {required bool video}) async {
-    final target = (call['remotePhone'] ?? (call['direction'] == 'outgoing' ? call['calleeIdentifier'] : null))?.toString();
-    if (target == null || target.isEmpty) return;
+    final target = _targetOf(call);
+    if (target == null) return;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final callService = context.read<CallService>();
     try {
-      final session = await callService.startCall(calleeIdentifier: target, callType: video ? 'video' : 'voice');
+      final session = await callService.startCall(
+        calleeIdentifier: target,
+        callType: video ? 'video' : 'voice',
+        remoteName: _nameOf(call),
+        remoteAvatarUrl: call['remoteAvatarUrl']?.toString(),
+      );
       await navigator.push(MaterialPageRoute(builder: (_) => CallScreen(session: session, callService: callService)));
       if (mounted) _loadCalls();
     } catch (e) {
@@ -272,16 +382,30 @@ class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStat
   @override
   void dispose() {
     _retry?.cancel();
-    _tabs.dispose();
+    _search.dispose();
     super.dispose();
   }
+}
+
+/// "Today" / "Yesterday" / "Monday" / "2 November 2026" above each day's calls.
+String _dayLabel(String raw) {
+  final dt = DateTime.tryParse(raw)?.toLocal();
+  if (dt == null) return '';
+  final now = DateTime.now();
+  final diff = DateTime(now.year, now.month, now.day).difference(DateTime(dt.year, dt.month, dt.day)).inDays;
+  if (diff <= 0) return 'Today';
+  if (diff == 1) return 'Yesterday';
+  if (diff < 7) return const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][dt.weekday - 1];
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return '${dt.day} ${months[dt.month - 1]}${dt.year == now.year ? '' : ' ${dt.year}'}';
 }
 
 class _CallTile extends StatelessWidget {
   final Map<String, dynamic> call;
   final int count;
   final VoidCallback onOpen;
-  final void Function(bool video) onCallBack;
+  /// Null when there is no one person to call back.
+  final void Function(bool video)? onCallBack;
   const _CallTile({required this.call, this.count = 1, required this.onOpen, required this.onCallBack});
 
   @override
@@ -290,8 +414,8 @@ class _CallTile extends StatelessWidget {
     final outgoing = call['direction'] == 'outgoing';
     final missed = outcome == 'missed';
     final video = call['callType'] == 'video';
-    final phone = call['remotePhone']?.toString();
-    final name = ContactResolver.instance.nameFor(phone) ?? call['remoteName']?.toString() ?? phone ?? 'Unknown';
+    final name = _CallsScreenState._nameOf(call);
+    final group = _CallsScreenState._isGroupCall(call);
     final IconData directionIcon = missed ? Icons.call_missed : outgoing ? Icons.call_made : Icons.call_received;
     final Color directionColor = missed || outcome == 'not_answered' ? AppColors.red : AppColors.green;
     final String label = missed
@@ -302,30 +426,28 @@ class _CallTile extends StatelessWidget {
                 ? 'Outgoing'
                 : 'Incoming';
     final duration = _formatDuration(call['durationSeconds']);
-    final time = _formatTime(call['createdAt']?.toString() ?? '');
-    final initial = name.trim().isEmpty || name.startsWith('+') || RegExp(r'^\d').hasMatch(name)
-        ? null
-        : name.trim().characters.first.toUpperCase();
-
+    final time = _clock(call['createdAt']?.toString() ?? '');
     return ListTile(
       onTap: onOpen,
-      contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-      leading: NtAvatar(name: initial == null ? '' : name, size: 48),
+      contentPadding: const EdgeInsets.fromLTRB(16, 4, 14, 4),
+      leading: group
+          ? CircleAvatar(radius: 26, backgroundColor: AppColors.blueTint, child: Icon(Icons.groups, color: AppColors.cyan))
+          : NtAvatar(name: name, avatarUrl: call['remoteAvatarUrl']?.toString(), size: 52),
       title: Text(
         count > 1 ? '$name ($count)' : name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: missed ? AppColors.red : AppColors.ink, fontWeight: FontWeight.w600),
+        style: TextStyle(color: missed ? AppColors.red : AppColors.ink, fontSize: 16.5, fontWeight: FontWeight.w700),
       ),
       subtitle: Row(
         children: [
-          Icon(directionIcon, size: 16, color: directionColor),
+          Icon(directionIcon, size: 16, color: directionColor, semanticLabel: label),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
               // The arrow already says incoming/outgoing; words only for
               // the outcomes that need attention.
-              [if (missed || outcome == 'not_answered') label, if (duration != null) duration, time].join(' · '),
+              [if (missed || outcome == 'not_answered') label, time, if (duration != null) duration].join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
@@ -333,11 +455,14 @@ class _CallTile extends StatelessWidget {
           ),
         ],
       ),
-      trailing: IconButton(
-        tooltip: video ? 'Video call back' : 'Call back',
-        icon: Icon(video ? Icons.videocam_outlined : Icons.call_outlined, color: AppColors.cyan),
-        onPressed: () => onCallBack(video),
-      ),
+      trailing: onCallBack == null
+          ? null
+          : IconButton(
+              tooltip: video ? 'Video call back' : 'Call back',
+              style: IconButton.styleFrom(backgroundColor: AppColors.blueTint, minimumSize: const Size(44, 44)),
+              icon: Icon(video ? Icons.videocam : Icons.call, color: AppColors.cyan, size: 21),
+              onPressed: () => onCallBack!(video),
+            ),
     );
   }
 
@@ -345,25 +470,15 @@ class _CallTile extends StatelessWidget {
     final seconds = raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '');
     if (seconds == null || seconds <= 0) return null;
     final m = seconds ~/ 60, s = seconds % 60;
-    return m > 0 ? '${m}m ${s.toString().padLeft(2, '0')}s' : '${s}s';
+    if (m >= 60) return '${m ~/ 60} h ${m % 60} min';
+    return m > 0 ? '$m min${s > 0 ? ' $s s' : ''}' : '$s s';
   }
 
-  static String _formatTime(String raw) {
-    if (raw.isEmpty) return '';
+  static String _clock(String raw) {
     final dt = DateTime.tryParse(raw)?.toLocal();
     if (dt == null) return '';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(dt.year, dt.month, dt.day);
     final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final clock = '$hour12:${dt.minute.toString().padLeft(2, '0')} ${dt.hour < 12 ? 'AM' : 'PM'}';
-    final diff = today.difference(day).inDays;
-    // Always with the time: "when did they call" matters in a call log.
-    if (diff == 0) return 'Today, $clock';
-    if (diff == 1) return 'Yesterday, $clock';
-    if (diff < 7) return '${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][dt.weekday - 1]}, $clock';
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return '${dt.day} ${months[dt.month - 1]}, $clock';
+    return '$hour12:${dt.minute.toString().padLeft(2, '0')} ${dt.hour < 12 ? 'AM' : 'PM'}';
   }
 }
 
@@ -468,7 +583,8 @@ class _DialPadState extends State<_DialPad> {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Padding(
+      // Scrolls on phones too short for the whole pad.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -484,7 +600,7 @@ class _DialPadState extends State<_DialPad> {
                   child: Text(
                     'New call',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(width: 48), // balances the close icon so the title stays centered
@@ -497,30 +613,46 @@ class _DialPadState extends State<_DialPad> {
                 Flexible(
                   child: Text(
                     _digits.isEmpty ? 'Enter number' : _displayNumber,
-                    style: TextStyle(color: _digits.isEmpty ? AppColors.textMuted : AppColors.ink, fontSize: 26, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: _digits.isEmpty ? AppColors.textMuted : AppColors.ink, fontSize: 28, fontWeight: FontWeight.w700),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (_digits.isNotEmpty)
-                  GestureDetector(
-                    onTap: _delete,
-                    onLongPress: _clear,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 10),
-                      child: Icon(Icons.backspace_outlined, color: AppColors.textMuted, size: 20),
-                    ),
-                  ),
               ],
             ),
             if (_validationError != null) ...[
               const SizedBox(height: 6),
-              Text(_validationError!, style: const TextStyle(color: AppColors.red, fontSize: 12)),
+              Text(_validationError!, style: const TextStyle(color: AppColors.red, fontSize: 14)),
             ],
             const SizedBox(height: 20),
-            for (final row in [['1','2','3'],['4','5','6'],['7','8','9'],['*','0','#']])
+            for (final row in const [['1','2','3'],['4','5','6'],['7','8','9'],['','0','<']])
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: row.map((d) => _DialButton(digit: d, onTap: () => _press(d))).toList(),
+                children: [
+                  for (final d in row)
+                    if (d.isEmpty)
+                      const SizedBox(width: 88, height: 84)
+                    else if (d == '<')
+                      SizedBox(
+                        width: 88,
+                        height: 84,
+                        child: _digits.isEmpty
+                            ? null
+                            : Center(
+                                child: Semantics(
+                                  button: true,
+                                  label: 'Delete',
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: _delete,
+                                    onLongPress: _clear,
+                                    child: Padding(padding: const EdgeInsets.all(20), child: Icon(Icons.backspace_outlined, color: AppColors.textSecondary, size: 26)),
+                                  ),
+                                ),
+                              ),
+                      )
+                    else
+                      _DialButton(digit: d, onTap: () => _press(d)),
+                ],
               ),
             const SizedBox(height: 20),
             if (_calling)
@@ -532,8 +664,8 @@ class _DialPadState extends State<_DialPad> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _CallButton(icon: Icons.call, label: 'Voice', color: AppColors.cyan, onTap: () => _call(video: false)),
-                  _CallButton(icon: Icons.videocam, label: 'Video', color: AppColors.blue, onTap: () => _call(video: true)),
+                  _CallButton(icon: Icons.call, label: 'Voice', color: AppColors.green, onTap: () => _call(video: false)),
+                  _CallButton(icon: Icons.videocam, label: 'Video', color: AppColors.cyan, onTap: () => _call(video: true)),
                 ],
               ),
             const SizedBox(height: 4),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// A live or about-to-connect LiveKit call. Built either from
 /// `POST /api/calls/create` / `/api/calls/conference` (outbound), or from the
 /// `incoming` payload returned by `GET /api/calls/incoming` (inbound).
@@ -8,6 +10,7 @@ class CallSession {
   final String callType; // "voice" | "video"
   final String remoteName;
   final String? remoteId;
+  final String? remoteAvatarUrl;
   final bool isIncoming;
   final DateTime? expiresAt;
   /// Group call: everyone joins one room; the caller doesn't wait for a
@@ -24,6 +27,7 @@ class CallSession {
     required this.callType,
     required this.remoteName,
     this.remoteId,
+    this.remoteAvatarUrl,
     this.isIncoming = false,
     this.expiresAt,
     this.isGroup = false,
@@ -35,6 +39,7 @@ class CallSession {
     required String callType,
     required String remoteName,
     String? remoteId,
+    String? remoteAvatarUrl,
     bool isGroup = false,
   }) {
     final callId = json['callId'] as String;
@@ -45,6 +50,7 @@ class CallSession {
       callType: callType,
       remoteName: remoteName,
       remoteId: remoteId,
+      remoteAvatarUrl: remoteAvatarUrl,
       isGroup: isGroup || callId.startsWith('conf_'),
       translationNotice: json['translationUnavailableReason'] == 'NO_AI_MINUTES'
           ? 'Your AI translation minutes are used up, so this call is without translation. Get a plan to turn it back on.'
@@ -66,6 +72,18 @@ class CallSession {
       isIncoming: true,
       expiresAt: expiresAtMs is int ? DateTime.fromMillisecondsSinceEpoch(expiresAtMs) : null,
     );
+  }
+
+  /// Whether the server turned AI translation on for this call. It is written
+  /// in my room pass (the LiveKit token's metadata). Null when not known.
+  bool? get translationOn {
+    try {
+      final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(livekitToken.split('.')[1]))));
+      final mode = (jsonDecode(claims['metadata'] as String) as Map)['translationMode'];
+      return mode == null ? null : mode != 'off';
+    } catch (_) {
+      return null;
+    }
   }
 
   bool get isVideo => callType == 'video';

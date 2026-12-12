@@ -8,7 +8,7 @@ import '../services/call_service.dart';
 import '../services/callkit_service.dart';
 import '../services/api_service.dart';
 import '../services/contact_resolver.dart';
-import '../widgets/nt_ui.dart';
+import '../widgets/call_ui.dart';
 import 'call_screen.dart';
 
 /// Full-screen accept/reject UI, pushed by the top-level incoming-call
@@ -218,80 +218,76 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
   Widget build(BuildContext context) {
     final session = widget.session;
     final displayName = ContactResolver.instance.displayNameFor(session.remoteName);
-    final initial = displayName.isNotEmpty && !displayName.startsWith('+') ? displayName.characters.first.toUpperCase() : null;
     return PopScope(
       canPop: _allowPop,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
           backgroundColor: AppColors.navy,
-          body: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(center: Alignment(0, -0.35), radius: 1.1, colors: [Color(0xFF1B3A8C), AppColors.navy]),
-            ),
+          body: CallBackdrop(
             child: SafeArea(
               child: Column(
                 children: [
-                  const SizedBox(height: 24),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(session.isVideo ? Icons.videocam : Icons.call, color: const Color(0xB3FFFFFF), size: 16),
-                    const SizedBox(width: 6),
-                    Text(session.isVideo ? 'NeuraTalk video call' : 'NeuraTalk voice call',
-                        style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 14, fontWeight: FontWeight.w500)),
-                  ]),
-                  const Spacer(flex: 2),
-                  _PulseRing(
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: const BoxDecoration(gradient: AppColors.brandGradient, shape: BoxShape.circle),
-                      child: Container(
-                        width: 128,
-                        height: 128,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: AppColors.navySoft, shape: BoxShape.circle),
-                        child: initial != null
-                            ? Text(initial, style: const TextStyle(color: AppColors.onAccent, fontSize: 52, fontWeight: FontWeight.w700))
-                            : const Icon(Icons.person, color: AppColors.onAccent, size: 60),
+                  const SizedBox(height: 14),
+                  CallKindLabel(video: session.isVideo, group: session.isGroup),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (_, box) => Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(
+                            width: box.maxWidth,
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              CallPulse(child: CallAvatar(name: displayName, avatarUrl: session.remoteAvatarUrl)),
+                              const SizedBox(height: 18),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                child: Text(displayName, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: AppColors.onAccent, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(session.isGroup ? 'is inviting you to a group call' : 'is calling you…',
+                                  style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 16)),
+                              const SizedBox(height: 18),
+                              if (_assistantTalking)
+                                const CallNote(icon: Icons.support_agent, tint: Color(0xFF4ADE80), text: 'Your AI assistant is talking. Accept to take over')
+                              // Only when the server really turned it on for this call.
+                              else if (session.translationOn == true)
+                                const CallNote(icon: Icons.translate, text: 'AI translates if you speak different languages'),
+                            ]),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(displayName, textAlign: TextAlign.center, maxLines: 2,
-                        style: const TextStyle(color: AppColors.onAccent, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-                  ),
-                  const SizedBox(height: 10),
-                  if (_assistantTalking)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: const Color(0x3322C55E), borderRadius: BorderRadius.circular(20)),
-                      child: const Text('🤖 Your AI assistant is talking · Accept to take over',
-                          style: TextStyle(color: AppColors.onAccent, fontWeight: FontWeight.w600)),
-                    )
-                  else
-                    const LiveBadge(onDark: true, label: 'Live translation on · AI voice'),
-                  const Spacer(flex: 3),
                   // Busy? The AI assistant answers, says it is your assistant, and takes the message.
                   if (!session.isGroup && !_assistantTalking)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
+                      padding: const EdgeInsets.only(bottom: 24),
                       child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(foregroundColor: AppColors.onAccent, side: const BorderSide(color: Color(0x66FFFFFF))),
-                        icon: const Icon(Icons.support_agent),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.onAccent,
+                          backgroundColor: const Color(0x1FFFFFFF),
+                          side: const BorderSide(color: Color(0x33FFFFFF)),
+                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                        ),
+                        icon: const Icon(Icons.support_agent, size: 20),
                         label: const Text('Let my assistant answer'),
                         onPressed: _busy ? null : _handToAssistant,
                       ),
                     ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(48, 0, 48, 40),
+                    padding: const EdgeInsets.fromLTRB(48, 0, 48, 36),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _ActionButton(icon: Icons.call_end, color: AppColors.red, label: 'Decline', onTap: _busy ? null : _reject),
-                        _ActionButton(
+                        CallButton(key: const Key('call-decline'), icon: Icons.call_end, color: AppColors.red, size: 74, label: 'Decline', onTap: _busy ? null : _reject),
+                        CallButton(
+                          key: const Key('call-accept'),
                           icon: session.isVideo ? Icons.videocam : Icons.call,
                           color: AppColors.green,
+                          size: 74,
                           label: 'Accept',
                           busy: _busy,
                           onTap: _busy ? null : _accept,
@@ -305,79 +301,6 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Soft expanding rings behind the caller, so the screen reads as "ringing".
-class _PulseRing extends StatefulWidget {
-  final Widget child;
-  const _PulseRing({required this.child});
-
-  @override
-  State<_PulseRing> createState() => _PulseRingState();
-}
-
-class _PulseRingState extends State<_PulseRing> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (_, child) => Stack(alignment: Alignment.center, children: [
-        for (final offset in [0.0, 0.5])
-          Builder(builder: (_) {
-            final t = (_c.value + offset) % 1;
-            return Container(
-              width: 138 + 90 * t,
-              height: 138 + 90 * t,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF4F8DFF).withValues(alpha: 0.18 * (1 - t))),
-            );
-          }),
-        child!,
-      ]),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String label;
-  final bool busy;
-  final VoidCallback? onTap;
-  const _ActionButton({required this.icon, required this.color, required this.label, required this.onTap, this.busy = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Material(
-          color: color,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 76,
-              height: 76,
-              child: busy
-                  ? const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.onAccent))
-                  : Icon(icon, color: AppColors.onAccent, size: 34, semanticLabel: label),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(label, style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 15, fontWeight: FontWeight.w600)),
-      ],
     );
   }
 }

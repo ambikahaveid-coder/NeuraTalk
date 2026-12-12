@@ -447,7 +447,13 @@ export async function initiate(req: Request, res: Response) {
     // mirrors personal-chat-routes.ts's resolveRecipientUser lookup.
     const calleeIdentifier = parsed.data.calleeIdentifier;
     const normalizedPhone = normalizePhoneNumber(calleeIdentifier);
-    const [calleeUser] = await db.select({ id: users.id, organizationId: users.organizationId }).from(users).where(or(
+    const calleeColumns = { id: users.id, organizationId: users.organizationId };
+    // The router also accepts a plain user id ("7"); without this lookup such
+    // a call skipped the block check.
+    const byId = /^\d{1,9}$/.test(calleeIdentifier.trim())
+      ? await db.select(calleeColumns).from(users).where(eq(users.id, Number(calleeIdentifier)))
+      : [];
+    const [calleeUser] = byId.length ? byId : await db.select(calleeColumns).from(users).where(or(
       eq(users.username, calleeIdentifier),
       eq(users.email, calleeIdentifier),
       eq(users.phone, normalizedPhone),

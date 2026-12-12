@@ -961,6 +961,8 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
       final session = await callService.startCall(
         calleeIdentifier: identifier,
         callType: video ? 'video' : 'voice',
+        remoteName: ContactResolver.instance.nameFor(_peer['phone']?.toString()) ?? _peer['displayName']?.toString(),
+        remoteAvatarUrl: _peer['avatarUrl']?.toString(),
       );
       if (!mounted) return;
       navigator.push(MaterialPageRoute(builder: (_) => CallScreen(session: session, callService: callService)));

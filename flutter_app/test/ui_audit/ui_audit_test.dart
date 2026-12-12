@@ -24,6 +24,9 @@ import 'package:neuratalk/screens/business_messages_screen.dart';
 import 'package:neuratalk/screens/conversation_screen.dart';
 import 'package:neuratalk/screens/group_conversation_screen.dart';
 import 'package:neuratalk/screens/calls_screen.dart';
+import 'package:neuratalk/screens/incoming_call_screen.dart';
+import 'package:neuratalk/models/call_session.dart';
+import 'package:neuratalk/widgets/call_ui.dart';
 import 'package:neuratalk/screens/call_links_screen.dart';
 import 'package:neuratalk/widgets/chat_event.dart';
 import 'package:neuratalk/services/passkeys.dart';
@@ -155,6 +158,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'onboarding_done': true, 'voice_learning_asked_v2': true, 'language_chosen_v1': true, 'call_readiness_asked_v1': true});
     const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
     final store = <String, String>{};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('flutter_ringtone_player'), (_) async => null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(storage, (call) async {
       final args = (call.arguments as Map?) ?? {};
       switch (call.method) {
@@ -244,6 +248,29 @@ void main() {
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
       child: const EventCard(eventId: 9, fallbackText: 'Event: Diwali dinner'),
     )))), linksData, kiranMe);
+  }
+  // Call screens drawn from sample values: no call is placed.
+  {
+    CallSession ringing({bool video = false}) => CallSession(
+        callId: 'preview', livekitUrl: '', livekitToken: 'x.${base64Url.encode(utf8.encode(jsonEncode({'metadata': jsonEncode({'language': 'en', 'translationMode': 'voice'})})))}.x',
+        callType: video ? 'video' : 'voice', remoteName: 'Ravi Kumar', isIncoming: true);
+    CallView call({bool video = false, bool captions = false, String? elapsed = '04:12', String status = '', bool ringingNow = false, String? error, Widget? remoteVideo, Widget? group}) => CallView(
+          name: group != null ? 'Family' : 'Ravi Kumar', isVideo: video, isGroup: group != null, elapsed: elapsed, status: status, ringing: ringingNow, error: error,
+          quality: CallQuality.excellent, myLanguage: elapsed == null ? null : 'en', theirLanguage: elapsed == null ? null : 'te', translationOn: true, aiVoice: true,
+          captionsOn: captions, videoOn: video, remoteVideo: remoteVideo, selfVideo: remoteVideo == null ? null : const ColoredBox(color: Color(0xFF8AA4C2)), groupGrid: group,
+          lines: captions ? const [(original: 'Main kal aaunga.', translated: 'I will come tomorrow.', partial: false), (original: 'Aap kitne baje free hain?', translated: 'What time are you free?', partial: true)] : const [],
+          onMute: elapsed == null ? null : () {}, onSpeaker: elapsed == null ? null : () {}, onVideo: () {}, onLanguage: elapsed == null ? null : () {}, onHoldTap: elapsed == null ? null : () {},
+          onShareScreen: elapsed == null ? null : () {}, onFlipCamera: () {}, onCaptions: () {}, onEnd: () {},
+        );
+    Widget dark(Widget w) => Scaffold(backgroundColor: AppColors.navy, body: w);
+    screens['call_incoming'] = (IncomingCallScreen(session: ringing(), callService: CallService()), kiran, kiranMe);
+    screens['call_ringing'] = (dark(call(elapsed: null, status: 'Ringing…', ringingNow: true)), kiran, kiranMe);
+    screens['call_voice'] = (dark(call()), kiran, kiranMe);
+    screens['call_captions'] = (dark(call(captions: true)), kiran, kiranMe);
+    screens['call_video'] = (dark(call(video: true, remoteVideo: const ColoredBox(color: Color(0xFFCBD5E1)))), kiran, kiranMe);
+    Widget person(String n, Color c) => Container(decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(20)), child: Center(child: CallAvatar(name: n, size: 68)));
+    screens['call_group'] = (dark(call(group: GridView.count(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.78, children: [for (final n in ['Ravi', 'Sushma', 'Lakshmi']) person(n, const Color(0x14FFFFFF))]))), kiran, kiranMe);
+    screens['call_error'] = (dark(call(elapsed: null, error: 'Microphone permission is required to make calls.')), kiran, kiranMe);
   }
   // Business groups (Tools → Groups): list, chat, info, with real-shaped data.
   {

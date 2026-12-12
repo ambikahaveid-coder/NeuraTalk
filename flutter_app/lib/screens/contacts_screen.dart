@@ -141,6 +141,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
       final session = await callService.startCall(
         calleeIdentifier: match['username']?.toString() ?? match['phone'].toString(),
         callType: video ? 'video' : 'voice',
+        remoteName: (match['localName'] ?? match['displayName'])?.toString(),
+        remoteAvatarUrl: match['avatarUrl']?.toString(),
       );
       if (!mounted) return;
       Navigator.push(context, MaterialPageRoute(builder: (_) => CallScreen(session: session, callService: callService)));

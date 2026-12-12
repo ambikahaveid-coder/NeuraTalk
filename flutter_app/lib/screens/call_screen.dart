@@ -15,7 +15,7 @@ import '../services/ongoing_call.dart';
 import '../services/voice_consent.dart';
 import '../services/contact_resolver.dart';
 import '../utils/languages.dart';
-import '../widgets/nt_ui.dart';
+import '../widgets/call_ui.dart';
 
 /// Real in-call screen — connects to the LiveKit room for [session] and
 /// exposes mute/speaker/hold/video/end controls. There is no CallKit
@@ -53,7 +53,6 @@ class _CallScreenState extends State<CallScreen> {
   bool _sharingScreen = false;
 
   // Live translated captions from the translator bot's data messages.
-  String? _captionOriginal;
   // Languages of the latest caption (from the translator bot), shown as "Telugu ⇄ English".
   String? _captionFromLang;
   String? _captionToLang;
@@ -63,7 +62,7 @@ class _CallScreenState extends State<CallScreen> {
   bool _showCaptions = false;
   // Last few sentences from the other person: what they said + translation.
   // A partial (still-speaking) line is replaced until its final version arrives.
-  final List<({String original, String translated, bool partial})> _transcript = [];
+  final List<CallLine> _transcript = [];
   // The language I speak in this call (changed mid-call via participant metadata).
   String? _mySpeakingLang;
   Timer? _captionClearTimer;
@@ -682,13 +681,12 @@ class _CallScreenState extends State<CallScreen> {
             _transcript.add(line);
           }
           if (_transcript.length > 4) _transcript.removeAt(0);
-          _captionOriginal = (original != null && original.isNotEmpty) ? original : _captionOriginal;
           _captionFromLang = (payload['sourceLanguage'] as String?) ?? _captionFromLang;
           _captionToLang = (payload['targetLanguage'] as String?) ?? _captionToLang;
         });
         _captionClearTimer?.cancel();
         _captionClearTimer = Timer(const Duration(seconds: 20), () {
-          if (mounted) setState(() { _captionOriginal = null; _transcript.clear(); });
+          if (mounted) setState(_transcript.clear);
         });
       }
     } catch (_) {
@@ -884,11 +882,15 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final remoteName = ContactResolver.instance.displayNameFor(widget.session.remoteName);
+    final session = widget.session;
+    final remoteName = ContactResolver.instance.displayNameFor(session.remoteName);
     final shownRemote = _remoteScreenTrack ?? _remoteVideoTrack;
-    final hasRemoteVideo = shownRemote != null;
-    final hasLocalVideo = _videoOn && _localCameraTrack != null;
-    final fullScreenVideo = hasRemoteVideo && !widget.session.isGroup && _error == null;
+    final enabled = !_connecting && !_waitingForAnswer && _error == null;
+    final localCamera = _videoOn ? _localCameraTrack : null;
+    final people = _people;
+    // The latest caption knows best; before that, what each person chose.
+    final mine = _languageOrNull(_myLanguage) ?? _captionToLang;
+    final theirs = _captionFromLang ?? (people.isEmpty ? null : _languageOrNull(_metaOf(people.first.metadata)['language']?.toString()));
     return PopScope(
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, _) async {
@@ -906,173 +908,59 @@ class _CallScreenState extends State<CallScreen> {
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
           backgroundColor: AppColors.navy,
-          body: Stack(children: [
-            if (fullScreenVideo) ...[
-              // A shared screen is shown whole (contain); a face fills the screen.
-              Positioned.fill(child: lk.VideoTrackRenderer(shownRemote, fit: _remoteScreenTrack != null ? lk.VideoViewFit.contain : lk.VideoViewFit.cover)),
-              // Keeps the top bar and buttons readable over bright video.
-              const Positioned(top: 0, left: 0, right: 0, height: 140, child: IgnorePointer(child: DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x99000000), Color(0x00000000)])),
-              ))),
-              const Positioned(bottom: 0, left: 0, right: 0, height: 220, child: IgnorePointer(child: DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xB3000000), Color(0x00000000)])),
-              ))),
-            ],
-            SafeArea(
-            child: Column(
-              children: [
-                _topBar(remoteName),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (widget.session.isGroup && _error == null && !_connecting)
-                          _groupGrid(remoteName)
-                        else if (hasRemoteVideo)
-                          const SizedBox.shrink() // drawn full screen behind everything
-                        else
-                          _RemotePlaceholder(
-                            name: remoteName,
-                            connecting: _connecting,
-                            error: _error,
-                            statusLabel: _waitingForAnswer ? _ringingLabel : null,
-                            showOpenSettings: _permissionPermanentlyDenied,
-                          ),
-                        if (hasLocalVideo)
-                          Positioned(
-                            right: 12,
-                            bottom: 12,
-                            width: 96,
-                            height: 132,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppColors.onAccent, width: 2),
-                                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 12)],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: lk.VideoTrackRenderer(
-                                  _localCameraTrack!,
-                                  fit: lk.VideoViewFit.cover,
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (_reconnecting)
-                          Positioned(
-                            top: 12,
-                            left: 0,
-                            right: 0,
-                            child: Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(20)),
-                                child: const Text('Reconnecting…',
-                                    style: TextStyle(color: AppColors.onAccent, fontSize: 14, fontWeight: FontWeight.w700)),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                _captionPanel(),
-                _ControlBar(
-                  muted: _muted,
-                  speakerOn: _speakerOn,
-                  videoOn: _videoOn,
-                  languageLabel: Languages.of(_mySpeakingLang ?? _captionToLang).name,
-                  isVideoCall: widget.session.isVideo,
-                  enabled: !_connecting && !_waitingForAnswer && _error == null,
-                  onMute: _toggleMute,
-                  onSpeaker: _toggleSpeaker,
-                  onVideo: _toggleVideo,
-                  onLanguage: _switchMyLanguage,
-                  onEnd: _endCall,
-                ),
-              ],
-            ),
+          body: CallView(
+            name: remoteName,
+            avatarUrl: session.remoteAvatarUrl,
+            isVideo: session.isVideo,
+            isGroup: session.isGroup,
+            elapsed: _connectedAt != null ? _formatElapsed(_elapsed) : null,
+            status: _waitingForAnswer ? _ringingLabel : (_connecting ? 'Connecting…' : 'Connected'),
+            ringing: _waitingForAnswer,
+            error: _error,
+            onOpenSettings: _permissionPermanentlyDenied ? openAppSettings : null,
+            quality: switch (_room.localParticipant?.connectionQuality) {
+              lk.ConnectionQuality.excellent => CallQuality.excellent,
+              lk.ConnectionQuality.good => CallQuality.good,
+              lk.ConnectionQuality.poor => CallQuality.poor,
+              lk.ConnectionQuality.lost => CallQuality.lost,
+              _ => CallQuality.unknown,
+            },
+            reconnecting: _reconnecting,
+            onHold: _onHold,
+            assistantAnswered: _assistantOnCall,
+            myLanguage: mine,
+            theirLanguage: theirs,
+            translationOn: session.translationOn,
+            aiVoice: _readyTranslationSpeakers.isNotEmpty,
+            everyoneSharesMyLanguage: _everyoneSharesMyLanguage,
+            captionsOn: _showCaptions,
+            lines: _transcript,
+            muted: _muted,
+            speakerOn: _speakerOn,
+            videoOn: _videoOn,
+            sharingScreen: _sharingScreen,
+            // A shared screen is shown whole (contain); a face fills the screen.
+            remoteVideo: shownRemote != null && !session.isGroup && _error == null
+                ? lk.VideoTrackRenderer(shownRemote, fit: _remoteScreenTrack != null ? lk.VideoViewFit.contain : lk.VideoViewFit.cover)
+                : null,
+            selfVideo: localCamera != null ? lk.VideoTrackRenderer(localCamera, fit: lk.VideoViewFit.cover) : null,
+            groupGrid: session.isGroup && _error == null && !_connecting ? _groupGrid(remoteName) : null,
+            onMute: enabled ? _toggleMute : null,
+            onSpeaker: enabled ? _toggleSpeaker : null,
+            onVideo: enabled ? _toggleVideo : null,
+            onLanguage: enabled ? _switchMyLanguage : null,
+            onHoldTap: enabled ? _toggleHold : null,
+            onShareScreen: enabled ? _toggleScreenShare : null,
+            onFlipCamera: enabled ? _switchCamera : null,
+            onCaptions: () => setState(() => _showCaptions = !_showCaptions),
+            onEnd: _endCall,
           ),
-          ]),
         ),
       ),
     );
   }
 
-  Widget _topBar(String remoteName) {
-    final enabled = !_connecting && !_waitingForAnswer && _error == null;
-    final quality = _room.localParticipant?.connectionQuality;
-    final (qColor, qLabel, qBars) = switch (quality) {
-      lk.ConnectionQuality.excellent => (AppColors.green, 'Excellent connection', 3),
-      lk.ConnectionQuality.good => (AppColors.green, 'Good connection', 2),
-      lk.ConnectionQuality.poor => (AppColors.orange, 'Weak connection', 1),
-      lk.ConnectionQuality.lost => (AppColors.red, 'Connection lost', 0),
-      _ => (const Color(0x99FFFFFF), 'Checking connection', 0),
-    };
-    return SizedBox(
-      height: 60,
-      child: Row(
-        children: [
-          const SizedBox(width: 52),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  _connectedAt != null ? _formatElapsed(_elapsed) : (widget.session.isVideo ? 'Video call' : 'Voice call'),
-                  style: const TextStyle(color: AppColors.onAccent, fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
-                ),
-                if (_connectedAt != null)
-                  Semantics(
-                    label: qLabel,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      for (var i = 1; i <= 3; i++)
-                        Container(
-                          width: 3,
-                          height: 4.0 + i * 3,
-                          margin: const EdgeInsets.only(right: 2),
-                          decoration: BoxDecoration(color: i <= qBars ? qColor : const Color(0x40FFFFFF), borderRadius: BorderRadius.circular(1)),
-                        ),
-                      const SizedBox(width: 4),
-                      Text(_assistantOnCall ? '🤖 AI assistant answered' : _remoteVideoTrack != null ? remoteName : qLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 12)),
-                    ]),
-                  ),
-              ],
-            ),
-          ),
-          if (!widget.session.isGroup)
-            IconButton(
-              tooltip: _sharingScreen ? 'Stop sharing screen' : 'Share screen',
-              icon: Icon(_sharingScreen ? Icons.stop_screen_share_outlined : Icons.screen_share_outlined,
-                  color: _sharingScreen ? AppColors.orange : AppColors.onAccent),
-              onPressed: enabled ? _toggleScreenShare : null,
-            ),
-          IconButton(
-            tooltip: _showCaptions ? 'Hide live transcript' : 'Show live transcript',
-            icon: Icon(_showCaptions ? Icons.closed_caption : Icons.closed_caption_off_outlined, color: AppColors.onAccent),
-            onPressed: () => setState(() => _showCaptions = !_showCaptions),
-          ),
-          if (widget.session.isVideo && _videoOn)
-            IconButton(
-              tooltip: 'Switch camera',
-              icon: const Icon(Icons.cameraswitch_outlined, color: AppColors.onAccent),
-              onPressed: enabled ? _switchCamera : null,
-            )
-          else
-            IconButton(
-              tooltip: _onHold ? 'Resume call' : 'Hold call',
-              icon: Icon(_onHold ? Icons.play_circle_outline : Icons.pause_circle_outline, color: AppColors.onAccent),
-              onPressed: enabled ? _toggleHold : null,
-            ),
-          const SizedBox(width: 4),
-        ],
-      ),
-    );
-  }
+  static String? _languageOrNull(String? code) => code == null || code.isEmpty || _base(code) == 'auto' ? null : code;
 
   /// Everyone in a group call: video when on, otherwise their initial, with
   /// their language and a ring while they speak.
@@ -1081,10 +969,8 @@ class _CallScreenState extends State<CallScreen> {
     if (people.isEmpty) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          NtAvatar(name: groupName, size: 96),
-          const SizedBox(height: 18),
-          Text(groupName, style: const TextStyle(color: AppColors.onAccent, fontSize: 24, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
+          CallPulse(child: CallAvatar(name: groupName)),
+          const SizedBox(height: 14),
           const Text('Ringing everyone… they join here when they answer',
               textAlign: TextAlign.center, style: TextStyle(color: Color(0xB3FFFFFF), fontSize: 15)),
         ]),
@@ -1121,7 +1007,7 @@ class _CallScreenState extends State<CallScreen> {
                 if (video != null)
                   lk.VideoTrackRenderer(video, fit: lk.VideoViewFit.cover)
                 else
-                  Center(child: NtAvatar(name: name, size: cols == 1 ? 110 : 72)),
+                  Center(child: CallAvatar(name: name, size: cols == 1 ? 110 : 68)),
                 Positioned(
                   left: 8,
                   right: 8,
@@ -1148,227 +1034,4 @@ class _CallScreenState extends State<CallScreen> {
     );
   }
 
-  /// Language pair and a live transcript: what the other person said, with the
-  /// translation large underneath. Newest at the bottom, older lines fade.
-  Widget _captionPanel() {
-    if (!_showCaptions || _connectedAt == null) return const SizedBox(height: 12);
-    if (_everyoneSharesMyLanguage && _transcript.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Icon(Icons.record_voice_over, color: Color(0xB3FFFFFF), size: 18),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              widget.session.isGroup
-                  ? 'Everyone speaks ${Languages.name(_myLanguage)} · no translation needed'
-                  : 'You both speak ${Languages.name(_myLanguage)} · no translation needed',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ]),
-      );
-    }
-    final mine = _mySpeakingLang ?? _captionToLang;
-    final theirs = _captionFromLang;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Column(
-        children: [
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (mine != null && theirs != null)
-              LanguagePairChip(mine: theirs, theirs: mine, onDark: true)
-            else
-              const LiveBadge(onDark: true, label: 'Live translation on'),
-          ]),
-          const SizedBox(height: 6),
-          // IT Rules 2026: synthetic (AI-generated) audio must be clearly labelled.
-          Container(
-            key: const Key('ai-voice-label'),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(12)),
-            child: const Text('AI voice · the translated voice you hear is AI-generated',
-                textAlign: TextAlign.center, style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 12, fontWeight: FontWeight.w600)),
-          ),
-          const SizedBox(height: 10),
-          if (_transcript.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('The live transcript appears here when the other person speaks.',
-                  textAlign: TextAlign.center, style: TextStyle(color: Color(0x99FFFFFF), fontSize: 14)),
-            )
-          else
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 190),
-              child: SingleChildScrollView(
-                reverse: true,
-                child: Column(children: [
-                  for (var i = 0; i < _transcript.length; i++)
-                    Opacity(
-                      opacity: i == _transcript.length - 1 ? 1 : 0.55,
-                      child: Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                        decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(14)),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          if (_transcript[i].original.isNotEmpty && _transcript[i].original != _transcript[i].translated)
-                            Text(_transcript[i].original, style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 14, height: 1.3)),
-                          const SizedBox(height: 3),
-                          Text(
-                            _transcript[i].translated + (_transcript[i].partial ? ' …' : ''),
-                            style: TextStyle(
-                              color: const Color(0xFF7CC4FF),
-                              fontSize: i == _transcript.length - 1 ? 19 : 16,
-                              height: 1.3,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ]),
-                      ),
-                    ),
-                ]),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RemotePlaceholder extends StatelessWidget {
-  final String name;
-  final bool connecting;
-  final String? error;
-  final String? statusLabel;
-  final bool showOpenSettings;
-  const _RemotePlaceholder({required this.name, required this.connecting, this.error, this.statusLabel, this.showOpenSettings = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: const BoxDecoration(gradient: AppColors.brandGradient, shape: BoxShape.circle),
-            child: Container(
-              width: 120,
-              height: 120,
-              decoration: const BoxDecoration(color: AppColors.navySoft, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Text(
-                name.isNotEmpty && !name.startsWith('+') ? name.characters.first.toUpperCase() : '?',
-                style: const TextStyle(color: AppColors.onAccent, fontSize: 46, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(name, textAlign: TextAlign.center, maxLines: 2,
-                style: const TextStyle(color: AppColors.onAccent, fontSize: 26, fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(height: 8),
-          if (error != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(error!, style: const TextStyle(color: Color(0xFFFF8FA3), fontSize: 15), textAlign: TextAlign.center),
-            ),
-            if (showOpenSettings) ...[
-              const SizedBox(height: 12),
-              TextButton(onPressed: openAppSettings, child: const Text('Open settings', style: TextStyle(color: AppColors.tealLight))),
-            ],
-          ] else
-            Text(statusLabel ?? (connecting ? 'Connecting…' : 'Connected'), style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 16)),
-        ],
-      ),
-    );
-  }
-}
-
-class _ControlBar extends StatelessWidget {
-  final bool muted;
-  final bool speakerOn;
-  final bool videoOn;
-  final bool isVideoCall;
-  final bool enabled;
-  final String languageLabel;
-  final VoidCallback onMute;
-  final VoidCallback onSpeaker;
-  final VoidCallback onVideo;
-  final VoidCallback onLanguage;
-  final VoidCallback onEnd;
-
-  const _ControlBar({
-    required this.muted,
-    required this.speakerOn,
-    required this.videoOn,
-    required this.isVideoCall,
-    required this.enabled,
-    required this.languageLabel,
-    required this.onMute,
-    required this.onSpeaker,
-    required this.onVideo,
-    required this.onLanguage,
-    required this.onEnd,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _CallControlButton(icon: muted ? Icons.mic_off : Icons.mic, label: muted ? 'Unmute' : 'Mute', active: muted, onTap: enabled ? onMute : null),
-          if (isVideoCall)
-            _CallControlButton(
-                icon: videoOn ? Icons.videocam : Icons.videocam_off, label: 'Camera', active: !videoOn, onTap: enabled ? onVideo : null)
-          else
-            _CallControlButton(
-                icon: speakerOn ? Icons.volume_up : Icons.hearing, label: 'Speaker', active: speakerOn, onTap: enabled ? onSpeaker : null),
-          _CallControlButton(icon: Icons.translate, label: languageLabel, active: false, onTap: enabled ? onLanguage : null),
-          _CallControlButton(icon: Icons.call_end, label: 'End', active: false, danger: true, onTap: onEnd),
-        ],
-      ),
-    );
-  }
-}
-
-class _CallControlButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool active;
-  final bool danger;
-  final VoidCallback? onTap;
-  const _CallControlButton({required this.icon, required this.label, required this.active, required this.onTap, this.danger = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final Color bg = danger ? AppColors.red : (active ? AppColors.onAccent : const Color(0x26FFFFFF));
-    final Color fg = active && !danger ? AppColors.navy : AppColors.onAccent;
-    return Opacity(
-      opacity: onTap == null ? 0.45 : 1,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Material(
-            color: bg,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: SizedBox(width: 60, height: 60, child: Icon(icon, color: fg, size: 26, semanticLabel: label)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 13, fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-  }
 }
