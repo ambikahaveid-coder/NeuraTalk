@@ -1932,19 +1932,6 @@ export const rateLimitRules = pgTable("rate_limit_rules", {
   index("rate_limit_rules_endpoint_idx").on(table.endpoint),
 ]);
 
-// Rate Limit Tracking - In-memory preferred, DB as fallback for persistence
-export const rateLimitBuckets = pgTable("rate_limit_buckets", {
-  id: serial("id").primaryKey(),
-  ruleId: integer("rule_id").references(() => rateLimitRules.id, { onDelete: "cascade" }),
-  key: text("key").notNull(), // IP address, user ID, etc.
-  requestCount: integer("request_count").default(0),
-  windowStart: timestamp("window_start").defaultNow(),
-  blockedUntil: timestamp("blocked_until"),
-  createdAt: timestamp("created_at").defaultNow(),
-}, (table) => [
-  index("rate_limit_buckets_key_idx").on(table.key),
-  index("rate_limit_buckets_rule_idx").on(table.ruleId),
-]);
 
 // Abuse Reports - User-submitted reports of abusive content/behavior
 export const REPORT_STATUS = {
@@ -2186,22 +2173,6 @@ export const environmentConfigs = pgTable("environment_configs", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// === BILLING FRAUD & ANOMALY DETECTION ===
-export const billingAnomalies = pgTable("billing_anomalies", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").references(() => users.id),
-  organizationId: integer("organization_id").references(() => organizations.id),
-  type: text("type").notNull(), // frequent_refunds, excessive_usage, session_hijack
-  severity: text("severity").default("medium"),
-  metadata: jsonb("metadata").default({}),
-  isResolved: boolean("is_resolved").default(false),
-  manualOverride: boolean("manual_override").default(false), // Allows bypass of anomaly detection
-  overrideReason: text("override_reason"),
-  createdAt: timestamp("created_at").defaultNow(),
-}, (table) => [
-  index("billing_anomalies_user_idx").on(table.userId),
-  index("billing_anomalies_type_idx").on(table.type),
-]);
 
 // === ZOD SCHEMAS ===
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({ id: true, createdAt: true });
@@ -2372,7 +2343,6 @@ export type AppVersion = typeof appVersions.$inferSelect;
 export type InsertAppVersion = z.infer<typeof insertAppVersionSchema>;
 export type RateLimitRule = typeof rateLimitRules.$inferSelect;
 export type InsertRateLimitRule = z.infer<typeof insertRateLimitRuleSchema>;
-export type RateLimitBucket = typeof rateLimitBuckets.$inferSelect;
 export type AbuseReport = typeof abuseReports.$inferSelect;
 export type InsertAbuseReport = z.infer<typeof insertAbuseReportSchema>;
 export type UserSuspension = typeof userSuspensions.$inferSelect;
@@ -2418,43 +2388,8 @@ export const insertPlatformSecretSchema = createInsertSchema(platformSecrets).om
 export type PlatformSecret = typeof platformSecrets.$inferSelect;
 export type InsertPlatformSecret = z.infer<typeof insertPlatformSecretSchema>;
 
-// === SIGNALING SESSIONS (for multi-instance scaling) ===
-export const signalingSessions = pgTable("signaling_sessions", {
-  id: serial("id").primaryKey(),
-  sessionId: text("session_id").notNull().unique(),
-  
-  // Client identification
-  userId: integer("user_id"),
-  phoneNumber: text("phone_number"),
-  deviceId: text("device_id"),
-  
-  // Session state
-  isActive: boolean("is_active").default(true),
-  activeCallId: text("active_call_id"),
-  
-  // Capabilities (stored as JSON for flexibility)
-  capabilities: jsonb("capabilities").default({}),
-  
-  // Connection info
-  serverInstance: text("server_instance"), // For multi-instance routing
-  lastHeartbeat: timestamp("last_heartbeat").defaultNow(),
-  
-  createdAt: timestamp("created_at").defaultNow(),
-  expiresAt: timestamp("expires_at"),
-}, (table) => [
-  index("signaling_sessions_session_id_idx").on(table.sessionId),
-  index("signaling_sessions_user_id_idx").on(table.userId),
-  index("signaling_sessions_phone_idx").on(table.phoneNumber),
-  index("signaling_sessions_active_idx").on(table.isActive),
-]);
 
-export const insertSignalingSessionSchema = createInsertSchema(signalingSessions).omit({
-  id: true,
-  createdAt: true,
-});
 
-export type SignalingSession = typeof signalingSessions.$inferSelect;
-export type InsertSignalingSession = z.infer<typeof insertSignalingSessionSchema>;
 
 // === AI PERSONAS ===
 // Custom AI personality profiles for different use cases
@@ -3811,15 +3746,6 @@ export const messagingTranslations = pgTable("messaging_translations", {
   index("messaging_translations_message_idx").on(t.messageId),
 ]);
 
-export const messagingReadStates = pgTable("messaging_read_states", {
-  id: serial("id").primaryKey(),
-  conversationId: integer("conversation_id").notNull().references(() => messagingConversations.id, { onDelete: "cascade" }),
-  participantId: integer("participant_id").notNull().references(() => messagingParticipants.id),
-  lastReadMessageId: integer("last_read_message_id").references(() => messagingMessages.id),
-  lastReadAt: timestamp("last_read_at"),
-}, (t) => [
-  uniqueIndex("messaging_read_states_conv_participant_idx").on(t.conversationId, t.participantId),
-]);
 
 export const messagingReactions = pgTable("messaging_reactions", {
   id: serial("id").primaryKey(),
@@ -3853,7 +3779,6 @@ export type MessagingMessage = typeof messagingMessages.$inferSelect;
 export type MessagingDelivery = typeof messagingDeliveries.$inferSelect;
 export type MessagingAttachment = typeof messagingAttachments.$inferSelect;
 export type MessagingTranslation = typeof messagingTranslations.$inferSelect;
-export type MessagingReadState = typeof messagingReadStates.$inferSelect;
 export type MessagingReaction = typeof messagingReactions.$inferSelect;
 export type MessagingEvent = typeof messagingEvents.$inferSelect;
 export type InsertFraudFlag = z.infer<typeof insertFraudFlagSchema>;

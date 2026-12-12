@@ -43,6 +43,7 @@ import { AssistantAdminSection } from "./admin/AssistantAdminSection";
 import { MessageCreditsAdminSection } from "./admin/MessageCreditsAdminSection";
 import { GrievancesAdminSection } from "./admin/GrievancesAdminSection";
 import { SimBindingAdminSection } from "./admin/SimBindingAdminSection";
+import { CompanyHistoryButton, UserHistoryButton } from "./admin/HistoryDialogs";
 import { PartnersAdminSection } from "./admin/PartnersAdminSection";
 import { LogoWithIcon } from "@/components/Logo";
 import { QUALITY_LABEL, NOTICE_LABEL, rupees, type AccountHealth, type PolicyNotice } from "@/lib/account-health";
@@ -1231,6 +1232,7 @@ function CompaniesSection() {
                           Reactivate
                         </Button>
                       )}
+                      <CompanyHistoryButton orgId={company.id} name={company.name} />
                     </div>
                   </div>
                 </div>
@@ -2065,7 +2067,8 @@ function UsersSection() {
                     <Badge variant={roleColors[user.role] as any || "secondary"}>
                       {user.role}
                     </Badge>
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap gap-1 justify-end">
+                      <UserHistoryButton userId={user.id} name={user.displayName || user.phone || `User #${user.id}`} />
                       <Button
                         size="sm"
                         variant="outline"
@@ -3367,6 +3370,8 @@ function IntegrationsSection() {
   const [showCreateKey, setShowCreateKey] = useState(false);
   const [createdKeyValue, setCreatedKeyValue] = useState<string | null>(null);
   const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null);
+  const [confirmRotateId, setConfirmRotateId] = useState<number | null>(null);
+  const [rotatedKey, setRotatedKey] = useState<string | null>(null);
   const [newKeyData, setNewKeyData] = useState({
     organizationId: "",
     name: "",
@@ -3510,6 +3515,21 @@ function IntegrationsSection() {
     onError: (err: any) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
+  });
+
+  const rotateMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/admin/api-keys/${id}/rotate`, { method: "POST", headers: { Authorization: `Bearer ${getAuthToken()}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Failed to rotate");
+      return data as { key: string };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/api-keys"] });
+      setConfirmRotateId(null);
+      setRotatedKey(data.key);
+    },
+    onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 
   const apiKeys = apiKeysData?.keys || [];
@@ -3796,6 +3816,19 @@ function IntegrationsSection() {
           </Dialog>
         </div>
 
+        <Dialog open={!!rotatedKey} onOpenChange={(o) => { if (!o) setRotatedKey(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>New API key</DialogTitle>
+              <DialogDescription>Give this to the company now. It won't be shown again; the old key no longer works.</DialogDescription>
+            </DialogHeader>
+            <div className="flex gap-2">
+              <Input value={rotatedKey ?? ""} readOnly className="font-mono text-sm" data-testid="input-rotated-key" />
+              <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(rotatedKey ?? ""); toast({ title: "Copied" }); }}>Copy</Button>
+            </div>
+            <DialogFooter><Button onClick={() => setRotatedKey(null)} data-testid="button-rotated-done">Done</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
         {keysLoading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-5 h-5 animate-spin" />
@@ -3903,6 +3936,19 @@ function IntegrationsSection() {
                         Activate
                       </Button>
                     )}
+                    {key.status !== "revoked" && (confirmRotateId === key.id ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-amber-600 font-medium">The old key stops working at once. Continue?</span>
+                        <Button size="sm" onClick={() => rotateMutation.mutate(key.id)} disabled={rotateMutation.isPending} data-testid={`button-confirm-rotate-${key.id}`}>
+                          {rotateMutation.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}Yes, new key
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setConfirmRotateId(null)}>Cancel</Button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => setConfirmRotateId(key.id)} data-testid={`button-rotate-${key.id}`}>
+                        <Key className="w-3 h-3 mr-1" />New secret
+                      </Button>
+                    ))}
                     {key.status !== "revoked" && (
                       <>
                         {confirmRevokeId === key.id ? (

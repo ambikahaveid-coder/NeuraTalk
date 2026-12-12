@@ -234,7 +234,12 @@ router.post("/api/admin/users/:id/force-logout", requireRole("super_admin", "com
       return res.status(403).json({ error: "Cannot force logout a super admin" });
     }
 
-    const terminated = await forceLogoutUser(targetUserId, req.body.reason);
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 300) : "";
+    const terminated = await forceLogoutUser(targetUserId, reason);
+    // Who signed whom out, when and why (shown in the user's history).
+    const { createAuditLog } = await import("./audit");
+    await createAuditLog({ userId: req.user!.id, organizationId: targetUser.organizationId ?? undefined, action: "force_logout" as never, entityType: "user_sessions", entityId: targetUserId,
+      newValue: { signedOut: terminated, reason: reason || null } } as never).catch(() => undefined);
 
     res.json({ 
       success: true, 

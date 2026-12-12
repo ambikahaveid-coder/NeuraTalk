@@ -1327,6 +1327,23 @@ function ApiTab({ billingData }: { billingData?: CompanyBillingDashboardResponse
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
+  const [confirmKey, setConfirmKey] = useState<{ id: number; act: "rotate" | "revoke" } | null>(null);
+  const keyAction = useMutation({
+    mutationFn: async ({ id, act }: { id: number; act: "rotate" | "revoke" }) => {
+      const res = await fetch(`/api/company/api-key/${id}/${act}`, { method: "POST", headers: { Authorization: `Bearer ${getAuthToken()}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || "Something went wrong");
+      return { ...data, act } as { key?: string; act: string; message: string };
+    },
+    onSuccess: (data) => {
+      setConfirmKey(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/company/api-key"] });
+      if (data.key) { setNewKey(data.key); setShowKey(true); }
+      toast({ title: data.act === "rotate" ? "New key made" : "Key turned off", description: data.message });
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
   const apiKey = newKey || "";
   const billing = billingData?.data;
   const keys = apiKeyData?.keys ?? [];
@@ -1391,6 +1408,19 @@ function ApiTab({ billingData }: { billingData?: CompanyBillingDashboardResponse
                   <span className="text-xs text-muted-foreground">
                     created {new Date(k.createdAt).toLocaleDateString()}{k.lastUsedAt ? ` · last used ${new Date(k.lastUsedAt).toLocaleDateString()}` : ""}
                   </span>
+                  {k.status !== "revoked" && (confirmKey?.id === k.id ? (
+                    <span className="flex items-center gap-1">
+                      <span className="text-xs text-amber-600">{confirmKey.act === "rotate" ? "Old key stops at once." : "Turn off for good?"}</span>
+                      <Button size="sm" variant={confirmKey.act === "revoke" ? "destructive" : "default"} className="h-7" disabled={keyAction.isPending}
+                        onClick={() => keyAction.mutate(confirmKey)} data-testid={`button-confirm-key-${k.id}`}>Yes</Button>
+                      <Button size="sm" variant="ghost" className="h-7" onClick={() => setConfirmKey(null)}>No</Button>
+                    </span>
+                  ) : (
+                    <span className="flex gap-1">
+                      <Button size="sm" variant="outline" className="h-7" onClick={() => setConfirmKey({ id: k.id, act: "rotate" })} data-testid={`button-rotate-key-${k.id}`}>New secret</Button>
+                      <Button size="sm" variant="ghost" className="h-7 text-destructive" onClick={() => setConfirmKey({ id: k.id, act: "revoke" })} data-testid={`button-revoke-key-${k.id}`}>Turn off</Button>
+                    </span>
+                  ))}
                 </div>
               ))}
             </div>

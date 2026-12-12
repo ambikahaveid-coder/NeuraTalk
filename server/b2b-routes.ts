@@ -1413,6 +1413,48 @@ export function registerB2BRoutes(app: Express): void {
   });
 
   /**
+   * Business replaces its own API key (e.g. it leaked): same key row, permissions and
+   * limits, new secret; the old one stops working at once. Shown once.
+   */
+  app.post("/api/company/api-key/:keyId/rotate", requireAuth, requireCompanyAdminOrAbove, requireApprovedCompany, async (req, res) => {
+    try {
+      const keyId = Number(req.params.keyId);
+      const orgId = req.user?.organizationId;
+      if (!orgId || !Number.isSafeInteger(keyId)) return res.status(400).json({ success: false, message: "Invalid key" });
+      const [key] = await db.select().from(enterpriseApiKeys).where(and(eq(enterpriseApiKeys.id, keyId), eq(enterpriseApiKeys.organizationId, orgId)));
+      if (!key) return res.status(404).json({ success: false, message: "API key not found" });
+      if (key.status === "revoked") return res.status(409).json({ success: false, message: "This key is turned off. Make a new one instead." });
+      const rawKey = "ntk_ent_" + randomBytes(20).toString("hex");
+      const keyHash = createHash("sha256").update(rawKey).digest("hex");
+      const keyPrefix = rawKey.substring(0, 16);
+      await db.update(enterpriseApiKeys).set({ keyHash, keyPrefix } as any).where(eq(enterpriseApiKeys.id, keyId));
+      AuditHelpers.logUpdate(req.user!.id, "api_key", keyId, { keyPrefix: key.keyPrefix }, { action: "rotated", keyPrefix });
+      res.json({ success: true, key: rawKey, keyId, keyPrefix, status: key.status,
+        message: "New key made. Save it now -- it won't be shown again. The old key stopped working." });
+    } catch (err) {
+      logger.error("B2BRoutes", "Failed to rotate API key", err as Error);
+      res.status(500).json({ success: false, message: "Failed to rotate API key" });
+    }
+  });
+
+  /** Business turns off one of its own API keys for good. */
+  app.post("/api/company/api-key/:keyId/revoke", requireAuth, requireCompanyAdminOrAbove, async (req, res) => {
+    try {
+      const keyId = Number(req.params.keyId);
+      const orgId = req.user?.organizationId;
+      if (!orgId || !Number.isSafeInteger(keyId)) return res.status(400).json({ success: false, message: "Invalid key" });
+      const [updated] = await db.update(enterpriseApiKeys).set({ status: "revoked" } as any)
+        .where(and(eq(enterpriseApiKeys.id, keyId), eq(enterpriseApiKeys.organizationId, orgId))).returning({ id: enterpriseApiKeys.id });
+      if (!updated) return res.status(404).json({ success: false, message: "API key not found" });
+      AuditHelpers.logUpdate(req.user!.id, "api_key", keyId, {}, { action: "revoked" });
+      res.json({ success: true, message: "Key turned off." });
+    } catch (err) {
+      logger.error("B2BRoutes", "Failed to revoke API key", err as Error);
+      res.status(500).json({ success: false, message: "Failed to revoke API key" });
+    }
+  });
+
+  /**
    * Get the canonical B2B ACD queue.
    *
    * bridgedCalls remains available for historical call reporting, but it is

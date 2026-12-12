@@ -499,6 +499,8 @@ app.use((req, res, next) => {
     await ensureGrievanceColumns();
     const { ensureSimBindingTable } = await import("./modules/compliance/sim-binding");
     await ensureSimBindingTable();
+    const { dropUnusedEmptyTables } = await import("./modules/admin/unused-tables");
+    await dropUnusedEmptyTables();
     const { ensureAutoResponderTables } = await import("./modules/messaging/auto-responders");
     await ensureAutoResponderTables();
     const { ensureAutomationAdminTables } = await import("./modules/messaging/automation-admin");
