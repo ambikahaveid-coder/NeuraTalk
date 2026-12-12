@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 import '../app_variant.dart';
 import '../theme/app_theme.dart';
 
-/// The NeuraTalk "N + voice bars" mark (assets/brand/logo_mark.svg rendered to PNG).
+/// The NeuraTalk mark: blue ribbon "N" over two silver pills with voice bars
+/// (assets/brand/logo_mark.svg rendered to PNG; source in docs/brand/).
 class NeuraMark extends StatelessWidget {
   final double height;
   const NeuraMark({super.key, this.height = 40});
 
   @override
   Widget build(BuildContext context) {
-    // The artwork is 132 x 100.
+    // The artwork is square.
     return Image.asset(
       'assets/brand/logo_mark.png',
       height: height,
-      width: height * 1.32,
+      width: height,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       semanticLabel: 'NeuraTalk',
@@ -21,7 +22,7 @@ class NeuraMark extends StatelessWidget {
   }
 }
 
-/// Mark + "NeuraTalk" wordmark, optionally with the "CONNECT BEYOND LIMITS" tagline.
+/// Mark + "NeuraTalk" wordmark, optionally with the "AI COMMUNICATION PLATFORM" tagline.
 /// Use [onDark] on navy backgrounds so "Neura" turns white.
 class NeuraLogo extends StatelessWidget {
   final double size;
@@ -47,7 +48,7 @@ class NeuraLogo extends StatelessWidget {
         if (tagline) ...[
           SizedBox(height: size * 0.18),
           Text(
-            isBusinessApp ? 'BUSINESS' : 'CONNECT BEYOND LIMITS',
+            isBusinessApp ? 'BUSINESS' : 'AI COMMUNICATION PLATFORM',
             style: TextStyle(
               color: onDark ? AppColors.onAccent.withValues(alpha: 0.75) : AppColors.textSecondary,
               fontSize: (size * 0.32).clamp(9, 16).toDouble(),
@@ -71,38 +72,41 @@ class BrandSplash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: AppColors.navy,
+    // Light: white fading to Ice Blue. Dark: night slate. Matches the Android
+    // launch splash so there is no colour jump when Flutter takes over.
+    final dark = AppColors.isDark;
+    return Scaffold(
+      backgroundColor: AppColors.background,
       body: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, 0.9),
-            radius: 1.1,
-            colors: [Color(0xFF1B3A8C), AppColors.navy],
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark ? [AppColors.background, AppColors.backgroundMid] : const [Colors.white, AppColors.iceBlue],
           ),
         ),
         child: SafeArea(
           child: Column(
             children: [
-              Spacer(flex: 3),
-              Center(child: NeuraLogo(size: 40, onDark: true, tagline: true, vertical: true)),
-              Spacer(flex: 3),
+              const Spacer(flex: 3),
+              Center(child: NeuraLogo(size: 40, onDark: dark, tagline: true, vertical: true)),
+              const Spacer(flex: 3),
               Text(
-                'Real-time AI communication\nfor a borderless world.',
+                'Talk · Translate · Call · Work\nwith AI',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 15, height: 1.5),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 15, height: 1.5, fontWeight: FontWeight.w500),
               ),
-              SizedBox(height: 28),
+              const SizedBox(height: 28),
               SizedBox(
                 width: 120,
                 child: LinearProgressIndicator(
                   minHeight: 3,
-                  color: AppColors.tealLight,
-                  backgroundColor: Color(0x33FFFFFF),
-                  borderRadius: BorderRadius.all(Radius.circular(2)),
+                  color: AppColors.cyan,
+                  backgroundColor: AppColors.border,
+                  borderRadius: const BorderRadius.all(Radius.circular(2)),
                 ),
               ),
-              SizedBox(height: 40),
+              const SizedBox(height: 40),
             ],
           ),
         ),

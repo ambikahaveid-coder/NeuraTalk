@@ -18,6 +18,8 @@ import '../services/call_readiness.dart';
 import '../widgets/chat_extras.dart';
 import 'linked_devices_screen.dart';
 import '../services/passkeys.dart';
+import '../utils/phone_format.dart';
+import '../widgets/nt_ui.dart';
 import 'assistant_screen.dart';
 
 /// "More" tab — Settings (brand mockup 12).
@@ -72,7 +74,12 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
-              child: Text('Settings', style: TextStyle(color: AppColors.ink, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+              child: Text('Me', style: TextStyle(color: AppColors.ink, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+            ),
+            _ProfileCard(user: user, onTap: () => _go(context, const ProfileScreen())),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              child: Text('SETTINGS', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
             ),
             for (var i = 0; i < rows.length; i++) ...[
               ListTile(
@@ -80,8 +87,8 @@ class SettingsScreen extends StatelessWidget {
                 leading: Container(
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.border), color: AppColors.background),
-                  child: Icon(rows[i].icon, color: AppColors.ink, size: 22),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), color: AppColors.blueTint),
+                  child: Icon(rows[i].icon, color: AppColors.cyan, size: 22),
                 ),
                 title: Text(rows[i].title, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
                 subtitle: Text(rows[i].subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
@@ -177,4 +184,48 @@ class _Row {
   final String subtitle;
   final VoidCallback onTap;
   const _Row(this.icon, this.title, this.subtitle, this.onTap);
+}
+
+/// Your photo, name and number at the top of Me; opens your profile.
+class _ProfileCard extends StatelessWidget {
+  final Map<String, dynamic>? user;
+  final VoidCallback onTap;
+  const _ProfileCard({required this.user, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final contact = user?['phone'] != null ? prettyPhone(user?['phone']) : (user?['email'] ?? '').toString();
+    final username = (user?['displayName'] ?? user?['username'] ?? '').toString();
+    final name = username.isNotEmpty && username != contact ? username : 'Add your name';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(gradient: AppColors.aiCardGradient, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+          child: InkWell(
+            key: const Key('me-profile-card'),
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                NtAvatar(name: name == 'Add your name' ? contact : name, avatarUrl: user?['avatarUrl'] as String?, size: 60),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 3),
+                    Text(contact, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 14.5)),
+                  ]),
+                ),
+                Text('Profile', style: TextStyle(color: AppColors.isDark ? AppColors.cyan : AppColors.cyanDark, fontSize: 14.5, fontWeight: FontWeight.w600)),
+                Icon(Icons.chevron_right, color: AppColors.isDark ? AppColors.cyan : AppColors.cyanDark),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

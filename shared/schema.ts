@@ -568,6 +568,9 @@ export const personalChatThreads = pgTable("personal_chat_threads", {
   participantBArchived: boolean("participant_b_archived").notNull().default(false),
   participantAMuted: boolean("participant_a_muted").notNull().default(false),
   participantBMuted: boolean("participant_b_muted").notNull().default(false),
+  // "Favourites" chat filter, per viewer (added by ensurePersonalChatFavoriteColumns).
+  participantAFavorite: boolean("participant_a_favorite").notNull().default(false),
+  participantBFavorite: boolean("participant_b_favorite").notNull().default(false),
   // Disappearing messages -- shared per-thread (not per-viewer, unlike the
   // fields above): null/0 = off, otherwise seconds until a new message
   // auto-expires. Applied at send time to compute each message's expiresAt.

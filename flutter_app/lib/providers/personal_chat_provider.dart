@@ -412,11 +412,12 @@ class PersonalChatProvider extends ChangeNotifier {
   /// Pin/archive/mute are per-viewer (server/personal-chat-routes.ts's
   /// PATCH .../state) -- updates the local thread list optimistically so
   /// the list re-sorts/re-filters immediately.
-  Future<void> updateThreadState(int threadId, {bool? pinned, bool? archived, bool? muted}) async {
+  Future<void> updateThreadState(int threadId, {bool? pinned, bool? archived, bool? muted, bool? favorite}) async {
     await ApiService.patch('/api/personal-chats/$threadId/state', {
       if (pinned != null) 'pinned': pinned,
       if (archived != null) 'archived': archived,
       if (muted != null) 'muted': muted,
+      if (favorite != null) 'favorite': favorite,
     });
     final idx = threads.indexWhere((t) => t['id'] == threadId);
     if (idx != -1) {
@@ -425,6 +426,7 @@ class PersonalChatProvider extends ChangeNotifier {
         if (pinned != null) 'isPinned': pinned,
         if (archived != null) 'isArchived': archived,
         if (muted != null) 'isMuted': muted,
+        if (favorite != null) 'isFavorite': favorite,
       };
       notifyListeners();
     }

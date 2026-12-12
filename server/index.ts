@@ -507,6 +507,8 @@ app.use((req, res, next) => {
     await ensureCallLinksTable();
     const { ensureChatEventTables } = await import("./modules/chat/events");
     await ensureChatEventTables();
+    const { ensurePersonalChatFavoriteColumns } = await import("./personal-chat-routes");
+    await ensurePersonalChatFavoriteColumns();
     const { ensurePasskeyTables } = await import("./modules/auth/passkeys");
     await ensurePasskeyTables();
     const { dropUnusedEmptyTables } = await import("./modules/admin/unused-tables");

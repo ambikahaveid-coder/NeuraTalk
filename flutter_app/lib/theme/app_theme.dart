@@ -24,37 +24,43 @@ class _Palette {
   });
 }
 
+// NeuraTalk design tokens (Dec 2026 brand): Primary Blue #2788F5, Light Blue
+// #B9E0FF, Ice Blue #EAF5FF, Surface Gray #F3F6FA, Slate Gray #7B8CA3,
+// Primary Text #26364B, White.
+// Contrast on white: ink 12.3:1, textSecondary 6.0:1, textMuted 4.5:1.
+// Primary Blue is 3.5:1 -- fine for buttons, icons and large text; small
+// blue text should use accentDark (4.8:1).
 const _light = _Palette(
   background: Color(0xFFFFFFFF),
-  backgroundMid: Color(0xFFF6F8FC),
+  backgroundMid: Color(0xFFF3F6FA),
   surface: Color(0xFFFFFFFF),
-  surfaceElevated: Color(0xFFF1F4F9),
-  border: Color(0xFFE3E8F0),
-  borderBright: Color(0xFFCBD3E1),
-  accent: Color(0xFF1E66F5),
-  accentDark: Color(0xFF1550D0),
-  blueTint: Color(0xFFEAF1FF),
-  ink: Color(0xFF0F172A),
-  textSecondary: Color(0xFF475569),
-  textMuted: Color(0xFF64748B),
+  surfaceElevated: Color(0xFFF3F6FA),
+  border: Color(0xFFE3EAF2),
+  borderBright: Color(0xFFC9D5E3),
+  accent: Color(0xFF2788F5),
+  accentDark: Color(0xFF1A6FDB),
+  blueTint: Color(0xFFEAF5FF),
+  ink: Color(0xFF26364B),
+  textSecondary: Color(0xFF52647C),
+  textMuted: Color(0xFF66788F),
 );
 
-// Dark mode keeps the brand navy family instead of neutral grey, so it still
-// feels like NeuraTalk. Accent is lifted a step so links and icons keep 4.5:1
-// contrast on the dark surfaces.
+// Dark mode is its own night-slate palette (built from Primary Text #26364B),
+// not an inverted light theme. Accent is lifted so blue text keeps 6:1+ on
+// every dark surface.
 const _dark = _Palette(
-  background: Color(0xFF0A1128),
-  backgroundMid: Color(0xFF0D1632),
-  surface: Color(0xFF111C3B),
-  surfaceElevated: Color(0xFF17244A),
-  border: Color(0xFF223159),
-  borderBright: Color(0xFF34477A),
-  accent: Color(0xFF4F8DFF),
-  accentDark: Color(0xFF3B78F0),
-  blueTint: Color(0xFF1A326B),
-  ink: Color(0xFFF1F5FF),
-  textSecondary: Color(0xFFB4C0DA),
-  textMuted: Color(0xFF8A98B8),
+  background: Color(0xFF0F1724),
+  backgroundMid: Color(0xFF131D2C),
+  surface: Color(0xFF172233),
+  surfaceElevated: Color(0xFF1E2B3F),
+  border: Color(0xFF263549),
+  borderBright: Color(0xFF35475F),
+  accent: Color(0xFF4DA3FF),
+  accentDark: Color(0xFF2788F5),
+  blueTint: Color(0xFF16314F),
+  ink: Color(0xFFEEF4FB),
+  textSecondary: Color(0xFFB3C1D3),
+  textMuted: Color(0xFF8D9DB2),
 );
 
 /// NeuraTalk colours. Most tokens follow light/dark mode (they are getters,
@@ -93,22 +99,32 @@ class AppColors {
   static Color get textMuted => _p.textMuted;
 
   // Same in both modes.
-  static const Color tealLight = Color(0xFF2AA8FF);
-  /// Brand navy — splash, home, call screen, profile header, app icon.
-  static const Color navy = Color(0xFF0B1530);
-  static const Color navySoft = Color(0xFF16244A);
+  static const Color tealLight = Color(0xFF5DB4FF);
+  /// Brand tokens that look the same in both modes.
+  static const Color primaryBlue = Color(0xFF2788F5);
+  static const Color lightBlue = Color(0xFFB9E0FF);
+  static const Color iceBlue = Color(0xFFEAF5FF);
+  static const Color slate = Color(0xFF7B8CA3);
+  /// Night slate — call screen and other always-dark surfaces.
+  static const Color navy = Color(0xFF0F1E35);
+  static const Color navySoft = Color(0xFF1A2C47);
   static const Color onAccent = Color(0xFFFFFFFF);
   static const Color green = Color(0xFF16A34A);
   static const Color red = Color(0xFFE11D48);
   static const Color orange = Color(0xFFEA580C);
   static const Color purple = Color(0xFF6D4AFF);
 
-  /// Logo gradient (sky → brand blue → indigo).
+  /// Logo ribbon gradient (sky → Primary Blue → deep blue).
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2AA8FF), Color(0xFF1E66F5), Color(0xFF4338CA)],
+    colors: [Color(0xFF5DB4FF), Color(0xFF2788F5), Color(0xFF1667D8)],
   );
+
+  /// Soft Ice Blue card fill used for the Neura AI card and highlights.
+  static LinearGradient get aiCardGradient => isDark
+      ? const LinearGradient(colors: [Color(0xFF16314F), Color(0xFF172233)])
+      : const LinearGradient(colors: [Color(0xFFEAF5FF), Color(0xFFF6FAFF)]);
 }
 
 /// The user's Appearance choice (Light / Dark / System), saved on the device.
@@ -196,6 +212,9 @@ class AppTheme {
 
   static ThemeData _build(_Palette p, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
+    // Small blue text (links, text buttons) uses the deeper blue on light
+    // backgrounds so it reads at 4.8:1.
+    final link = isDark ? p.accent : p.accentDark;
     TextStyle t(double size, FontWeight weight, Color color) =>
         TextStyle(fontFamily: 'Inter', fontSize: size, fontWeight: weight, color: color);
     return ThemeData(
@@ -291,14 +310,14 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: p.accent,
+          foregroundColor: link,
           side: BorderSide(color: p.borderBright),
           textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: p.accent,
+          foregroundColor: link,
           textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),

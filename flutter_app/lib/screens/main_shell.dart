@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/personal_chat_provider.dart';
 import '../theme/app_theme.dart';
-import 'home_screen.dart';
+import 'ai_hub_screen.dart';
 import 'human_chat_list_screen.dart';
 import 'calls_screen.dart';
 import 'updates_screen.dart';
@@ -24,20 +24,17 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
-  // A messenger opens on its conversations; Home stays one tap away.
-  int _index = 1;
-  final Set<int> _visited = {0, 1};
+  // Chats | Calls | AI | Updates | Me -- a messenger opens on its conversations.
+  int _index = 0;
+  final Set<int> _visited = {0};
 
-  late final List<Widget> _screens = [
-    HomeScreen(onOpenTab: (i) => setState(() {
-      _index = i;
-      _visited.add(i);
-    })),
-    const HumanChatListScreen(),
-    // Built on first visit, so opening the app doesn't load updates first.
-    const _LazyTab(index: 2, child: UpdatesScreen()),
-    const CallsScreen(),
-    const SettingsScreen(),
+  late final List<Widget> _screens = const [
+    HumanChatListScreen(),
+    CallsScreen(),
+    // Built on first visit, so opening the app loads chats first.
+    _LazyTab(index: 2, child: AiHubScreen()),
+    _LazyTab(index: 3, child: UpdatesScreen()),
+    SettingsScreen(),
   ];
 
   @override
@@ -129,15 +126,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               _visited.add(i);
             }),
             destinations: [
-              const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
               NavigationDestination(
-                icon: _withUnread(unread, const Icon(Icons.chat_bubble_outline)),
-                selectedIcon: _withUnread(unread, const Icon(Icons.chat_bubble)),
+                icon: _withUnread(unread, const Icon(Icons.chat_bubble_outline_rounded)),
+                selectedIcon: _withUnread(unread, const Icon(Icons.chat_bubble_rounded)),
                 label: 'Chats',
               ),
-              const NavigationDestination(icon: Icon(Icons.amp_stories_outlined), selectedIcon: Icon(Icons.amp_stories), label: 'Updates'),
               const NavigationDestination(icon: Icon(Icons.call_outlined), selectedIcon: Icon(Icons.call), label: 'Calls'),
-              const NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more_horiz), label: 'More'),
+              const NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'AI'),
+              // Status updates and channels.
+              const NavigationDestination(icon: Icon(Icons.podcasts_outlined), selectedIcon: Icon(Icons.podcasts), label: 'Updates'),
+              const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Me'),
             ],
           ),
         ),

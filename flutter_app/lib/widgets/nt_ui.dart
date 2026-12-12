@@ -89,7 +89,7 @@ class NtAvatar extends StatelessWidget {
   final bool openOnTap;
   const NtAvatar({super.key, required this.name, this.avatarUrl, this.size = 48, this.online = false, this.openOnTap = false});
 
-  static const _palette = [Color(0xFF1E66F5), Color(0xFF16A34A), Color(0xFFEA580C), Color(0xFF7C3AED), Color(0xFF0891B2), Color(0xFFDB2777)];
+  static const _palette = [Color(0xFF2788F5), Color(0xFF16A34A), Color(0xFFEA580C), Color(0xFF7C3AED), Color(0xFF0891B2), Color(0xFFDB2777)];
 
   @override
   Widget build(BuildContext context) {

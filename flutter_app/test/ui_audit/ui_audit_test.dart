@@ -28,6 +28,7 @@ import 'package:neuratalk/widgets/chat_event.dart';
 import 'package:neuratalk/services/passkeys.dart';
 import 'package:neuratalk/screens/updates_screen.dart';
 import 'package:neuratalk/screens/settings_screen.dart';
+import 'package:neuratalk/screens/ai_hub_screen.dart';
 import 'package:neuratalk/screens/wallet_screen.dart';
 import 'package:neuratalk/screens/login_screen.dart';
 import 'package:neuratalk/screens/onboarding_screen.dart';
@@ -181,6 +182,7 @@ void main() {
     'calls': (const Scaffold(body: CallsScreen()), kiran, kiranMe),
     'updates': (const Scaffold(body: UpdatesScreen()), kiran, kiranMe),
     'settings': (const SettingsScreen(), kiran, kiranMe),
+    'ai_hub': (const AiHubScreen(), kiran, kiranMe),
     'wallet': (const WalletScreen(), kiran, kiranMe),
     'login': (const LoginScreen(), kiran, kiranMe),
     'onboarding': (const OnboardingScreen(), kiran, kiranMe),

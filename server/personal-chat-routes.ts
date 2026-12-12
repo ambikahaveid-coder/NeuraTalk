@@ -19,7 +19,14 @@ import { translateChatText } from "./translation/chat-translate";
 import { mayTranslateChatFor, recordChatTranslations } from "./ai-chat-usage";
 import { publishPersonalChatEvent, subscribeToPersonalChatEvents } from "./modules/messaging/realtime";
 import { getRedisClient, isRedisReady } from "./redis";
-import { contactInputSchema, contactMetadata, extrasForViewer, extrasPreview, lastSeenShared, pollInputSchema, pollMetadata, readReceiptsShared } from "./chat-extras";
+import { contactInputSchema, contactMetadata, extrasForViewer, extrasPreview, lastSeenShared, pollInputSchema, pollMetadata, privacyOf, readReceiptsShared } from "./chat-extras";
+import { lastMessageTick, ONLINE_WINDOW_MS } from "./chat-list-rules";
+
+/** Adds the per-viewer "favourite" flags (startup; never drops anything). */
+export async function ensurePersonalChatFavoriteColumns(): Promise<void> {
+  await db.execute(sql`ALTER TABLE personal_chat_threads ADD COLUMN IF NOT EXISTS participant_a_favorite boolean NOT NULL DEFAULT false`);
+  await db.execute(sql`ALTER TABLE personal_chat_threads ADD COLUMN IF NOT EXISTS participant_b_favorite boolean NOT NULL DEFAULT false`);
+}
 
 const router = Router();
 
@@ -526,9 +533,29 @@ router.get("/api/personal-chats", requireAuth, async (req: AuthedRequest, res: R
     const unreadMessages = await db.select().from(personalChatMessages)
       .where(inArray(personalChatMessages.threadId, threads.map((thread) => thread.id)));
 
+    // Online dot + last-message ticks follow the same privacy rules as the
+    // chat itself: online only when both share "last seen", blue ticks only
+    // when both share read receipts.
+    const privacy = await privacyOf([viewerId, ...peerIds]);
+    const viewerShares = privacy.get(viewerId) ?? { lastSeen: "everyone", readReceipts: true };
+    const lastActive = new Map<number, number | null>();
+    await Promise.all(peerIds.map(async (id) => { lastActive.set(id, await getLastActiveAt(id)); }));
+    const now = Date.now();
+
     const formatted = threads.map((thread) => {
       const context = getViewerContext(thread, viewerId);
       const peer = peerById.get(context.peerUserId);
+      const peerShares = privacy.get(context.peerUserId) ?? { lastSeen: "everyone", readReceipts: true };
+      const clearedAt = context.isParticipantA ? thread.participantAClearedAt : thread.participantBClearedAt;
+      let latest: typeof unreadMessages[number] | undefined;
+      for (const m of unreadMessages) {
+        if (m.threadId !== thread.id) continue;
+        if (clearedAt && m.createdAt && m.createdAt <= clearedAt) continue;
+        if (!latest || (m.createdAt?.getTime() ?? 0) > (latest.createdAt?.getTime() ?? 0)) latest = m;
+      }
+      const active = lastActive.get(context.peerUserId) ?? null;
+      const isOnline = viewerShares.lastSeen !== "nobody" && peerShares.lastSeen !== "nobody"
+        && active != null && now - active < ONLINE_WINDOW_MS;
       const matchingContact = viewerContacts.find((contact) => {
         const identifier = String(contact.identifier || "").trim();
         return identifier === peer?.username
@@ -549,7 +576,10 @@ router.get("/api/personal-chats", requireAuth, async (req: AuthedRequest, res: R
         isPinned: context.isParticipantA ? thread.participantAPinned : thread.participantBPinned,
         isArchived: context.isParticipantA ? thread.participantAArchived : thread.participantBArchived,
         isMuted: context.isParticipantA ? thread.participantAMuted : thread.participantBMuted,
+        isFavorite: (context.isParticipantA ? thread.participantAFavorite : thread.participantBFavorite) || matchingContact?.isFavorite === true,
         unreadCount,
+        lastMessageTick: lastMessageTick(latest, viewerId, viewerShares.readReceipts && peerShares.readReceipts),
+        peerOnline: isOnline,
         peer: {
           id: peer?.id,
           username: peer?.username || matchingContact?.name || "Unknown user",
@@ -1501,9 +1531,10 @@ const threadStateSchema = z.object({
   pinned: z.boolean().optional(),
   archived: z.boolean().optional(),
   muted: z.boolean().optional(),
+  favorite: z.boolean().optional(),
 });
 
-// Pin/archive/mute -- per-viewer, mirrors clear chat's isolation.
+// Pin/archive/mute/favourite -- per-viewer, mirrors clear chat's isolation.
 router.patch("/api/personal-chats/:threadId/state", requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
     const viewerId = req.user!.id;
@@ -1524,6 +1555,7 @@ router.patch("/api/personal-chats/:threadId/state", requireAuth, async (req: Aut
     if (input.pinned !== undefined) setValues[isA ? "participantAPinned" : "participantBPinned"] = input.pinned;
     if (input.archived !== undefined) setValues[isA ? "participantAArchived" : "participantBArchived"] = input.archived;
     if (input.muted !== undefined) setValues[isA ? "participantAMuted" : "participantBMuted"] = input.muted;
+    if (input.favorite !== undefined) setValues[isA ? "participantAFavorite" : "participantBFavorite"] = input.favorite;
 
     await db.update(personalChatThreads).set(setValues).where(eq(personalChatThreads.id, threadId));
 

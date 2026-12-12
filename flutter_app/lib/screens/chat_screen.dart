@@ -11,7 +11,10 @@ import '../widgets/brand_logo.dart';
 ///   GET  /api/conversations                → past conversations
 ///   GET  /api/conversations/:id            → { ..., messages }
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  const ChatScreen({super.key, this.initialPrompt});
+
+  /// Asked straight away (from "Ask Neura AI or Search" on Chats).
+  final String? initialPrompt;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -27,7 +30,7 @@ class _Action {
 }
 
 const _actions = [
-  _Action(Icons.translate, Color(0xFF1E66F5), 'Translate', 'Into any of 20 languages', 'Translate this into Telugu: '),
+  _Action(Icons.translate, Color(0xFF2788F5), 'Translate', 'Into any of 20 languages', 'Translate this into Telugu: '),
   _Action(Icons.reply, Color(0xFF16A34A), 'Draft a reply', 'Paste a message, get a good answer', 'Write a short, polite reply to this message: '),
   _Action(Icons.tune, Color(0xFF7C3AED), 'Rewrite or change tone', 'More polite, formal or friendly', 'Rewrite this to sound polite and professional: '),
   _Action(Icons.lightbulb_outline, Color(0xFFEA580C), 'Explain a message', 'What does it really mean?', 'Explain what this message means, in simple words: '),
@@ -47,6 +50,13 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<Map<String, String>> _messages = [];
   int? _conversationId;
   bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final first = widget.initialPrompt?.trim() ?? '';
+    if (first.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _send(first); });
+  }
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
