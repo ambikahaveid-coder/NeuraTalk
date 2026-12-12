@@ -1569,6 +1569,50 @@ router.patch("/api/personal-chats/:threadId/state", requireAuth, async (req: Aut
   }
 });
 
+const translatePreviewSchema = z.object({ text: z.string().trim().min(1).max(2000) });
+
+// "What will they read?" -- translates a draft into the other person's
+// language with the same translator the real message uses. Nothing is sent
+// or stored; it counts as one AI translation (same quota as sending).
+router.post("/api/personal-chats/:threadId/translate-preview", requireAuth, personalChatSendLimiter, async (req: AuthedRequest, res: Response) => {
+  try {
+    const viewerId = req.user!.id;
+    const threadId = Number(req.params.threadId);
+    if (!Number.isFinite(threadId)) return res.status(400).json({ error: "Invalid chat thread." });
+    const parsed = translatePreviewSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Type a message first." });
+
+    const [thread] = await db.select().from(personalChatThreads).where(eq(personalChatThreads.id, threadId));
+    if (!thread) return res.status(404).json({ error: "Chat thread not found." });
+    if (thread.participantAUserId !== viewerId && thread.participantBUserId !== viewerId) {
+      return res.status(403).json({ error: "Access denied." });
+    }
+    const context = getViewerContext(thread, viewerId);
+    const [me] = await db.select({ consentTranslation: users.consentTranslation, consentTimestamp: users.consentTimestamp })
+      .from(users).where(eq(users.id, viewerId));
+    if (isTranslationConsentDenied(me?.consentTranslation, me?.consentTimestamp)) {
+      return res.status(403).json({ error: "Translation is turned off in your privacy settings." });
+    }
+
+    const text = parsed.data.text;
+    const from = normalizeLanguage(await detectLanguage(text, [context.viewerLanguage, context.peerLanguage].filter(Boolean)));
+    const to = normalizeLanguage(context.peerLanguage);
+    if (from === to) return res.json({ language: to, translation: text, same: true });
+    if (!(await mayTranslateChatFor(viewerId))) {
+      return res.status(402).json({ error: "Your AI translation minutes are used up. Messages still send, without translation." });
+    }
+    const translation = await translatePersonalText(text, from, to);
+    // Unchanged = nothing to translate, or every provider failed. Either way
+    // the real message would arrive as written, so say that and do not charge.
+    const unchanged = translation.trim() === text;
+    if (!unchanged) void recordChatTranslations(viewerId, 1);
+    res.json({ language: to, translation, same: unchanged });
+  } catch (error) {
+    console.error("[PersonalChat] translate preview failed:", error);
+    res.status(500).json({ error: "Couldn't translate right now. Try again." });
+  }
+});
+
 router.post("/api/personal-chats/:threadId/seen", requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
     const viewerId = req.user!.id;

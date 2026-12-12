@@ -336,3 +336,13 @@ class AppTheme {
     );
   }
 }
+
+/// Chat bubble fills shared by 1:1, group and business chats.
+class ChatBubbleColors {
+  /// My messages: soft Light Blue (dark: deep blue).
+  static Color get own => AppColors.isDark ? const Color(0xFF1B3A5E) : const Color(0xFFD6EBFF);
+  /// The translation card under a message: Ice Blue.
+  static Color get translation => AppColors.isDark ? const Color(0xFF16314F) : AppColors.iceBlue;
+  /// Soft lift for the other person's white bubbles (light mode only).
+  static const List<BoxShadow> shadow = [BoxShadow(color: Color(0x14274B7A), blurRadius: 10, offset: Offset(0, 2))];
+}

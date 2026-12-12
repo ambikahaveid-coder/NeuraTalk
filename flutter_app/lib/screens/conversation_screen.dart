@@ -984,9 +984,17 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
     final on = provider.isTranslationOn(_threadId);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 4, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
       decoration: BoxDecoration(color: AppColors.background, border: Border(bottom: BorderSide(color: AppColors.border))),
       child: Row(children: [
+        // NeuraTalk's translation mark: blue tile with the translate glyph.
+        Container(
+          width: 30,
+          height: 30,
+          margin: const EdgeInsets.only(right: 6),
+          decoration: BoxDecoration(color: on && !same ? AppColors.cyan : AppColors.surfaceElevated, borderRadius: BorderRadius.circular(9)),
+          child: Icon(Icons.translate, size: 18, color: on && !same ? AppColors.onAccent : AppColors.textMuted),
+        ),
         // Shrinks on narrow phones / large text instead of pushing the
         // Translate switch off the screen.
         Flexible(
@@ -1017,9 +1025,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.translate, size: 16, color: on ? AppColors.cyan : AppColors.textMuted),
-                  const SizedBox(width: 4),
-                  Text('Translate', style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
+                  Text('Live', style: TextStyle(color: on ? AppColors.ink : AppColors.textSecondary, fontSize: 13.5, fontWeight: FontWeight.w700)),
                   // Sized to what it shows (Transform.scale kept the full-size width).
                   SizedBox(
                     height: 28,
@@ -1068,15 +1074,22 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
           onTap: () => _openContactInfo(provider, displayName, avatarUrl),
           child: Row(
             children: [
-              NtAvatar(name: displayName, avatarUrl: avatarUrl, size: 40, online: provider.peerRecentlyActive),
+              NtAvatar(name: displayName, avatarUrl: avatarUrl, size: 44),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(displayName, style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-                    Text(_presenceLabel(provider), style: TextStyle(color: provider.peerTyping ? AppColors.cyan : AppColors.textSecondary, fontSize: 12.5)),
+                    Text(displayName, style: TextStyle(color: AppColors.ink, fontSize: 17.5, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+                    if (!provider.peerTyping && provider.peerRecentlyActive)
+                      Row(children: [
+                        Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
+                        const SizedBox(width: 5),
+                        Text('Online', style: TextStyle(color: AppColors.isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D), fontSize: 13, fontWeight: FontWeight.w600)),
+                      ])
+                    else if (_presenceLabel(provider).isNotEmpty)
+                      Text(_presenceLabel(provider), style: TextStyle(color: provider.peerTyping ? AppColors.cyanDark : AppColors.textSecondary, fontSize: 13)),
                   ],
                 ),
               ),
@@ -1094,19 +1107,19 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
           IconButton(
             icon: _calling
                 ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan))
-                : Icon(Icons.call_outlined, color: AppColors.cyan),
+                : Icon(Icons.call_outlined, color: AppColors.ink),
             tooltip: 'Voice call',
             onPressed: _calling ? null : () => _startCall(video: false),
           ),
           IconButton(
             icon: _calling
                 ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan))
-                : Icon(Icons.videocam_outlined, color: AppColors.cyan),
+                : Icon(Icons.videocam_outlined, color: AppColors.ink),
             tooltip: 'Video call',
             onPressed: _calling ? null : () => _startCall(video: true),
           ),
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, color: AppColors.textSecondary),
+            icon: Icon(Icons.more_vert, color: AppColors.ink),
             color: AppColors.surface,
             onSelected: (value) {
               switch (value) {
@@ -1333,23 +1346,65 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
     );
   }
 
-  Widget _inputBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.border)),
+  /// "What will they read?" -- the draft in the other person's language,
+  /// from the same translator the real message uses. Nothing is sent.
+  Future<void> _previewTranslation() async {
+    final text = _msgCtrl.text.trim();
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Type a message first, then tap translate to see what they will read.')));
+      return;
+    }
+    final peerLang = _peerLanguage(context.read<PersonalChatProvider>());
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheet) => _TranslatePreviewSheet(
+        future: ApiService.post('/api/personal-chats/$_threadId/translate-preview', {'text': text}).then((r) => Map<String, dynamic>.from(r as Map)),
+        original: text,
+        language: Languages.name(peerLang),
+        onSend: () {
+          Navigator.pop(sheet);
+          _send();
+        },
       ),
+    );
+  }
+
+  Widget _inputBar() {
+    final provider = context.read<PersonalChatProvider>();
+    final mine = _myLanguage(provider), theirs = _peerLanguage(provider);
+    final translated = provider.isTranslationOn(_threadId) && mine != null && theirs != null && Languages.of(mine).code != Languages.of(theirs).code;
+    Widget circle({required IconData icon, required Color bg, required Color fg, required String label, VoidCallback? onTap, Key? key}) => Semantics(
+          button: true,
+          label: label,
+          child: Material(
+            key: key,
+            color: bg,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(width: 46, height: 46, child: Icon(icon, color: fg, size: 22)),
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+      decoration: BoxDecoration(color: AppColors.background, border: Border(top: BorderSide(color: AppColors.border))),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          IconButton(
+            key: const Key('chat-attach'),
+            tooltip: 'Attach photo, video, document, location…',
+            icon: Icon(Icons.add, color: AppColors.ink, size: 28),
+            onPressed: _uploading ? null : _showAttachMenu,
+          ),
           Expanded(
             child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.backgroundMid,
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: AppColors.border),
-              ),
+              decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(26)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -1371,7 +1426,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                       },
                       onChanged: (text) => context.read<PersonalChatProvider>().onTextChanged(_threadId, text),
                       decoration: InputDecoration(
-                        hintText: 'Message',
+                        hintText: 'Message…',
                         hintMaxLines: 1,
                         hintStyle: TextStyle(color: AppColors.textMuted),
                         border: InputBorder.none,
@@ -1379,49 +1434,45 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                         focusedBorder: InputBorder.none,
                         filled: false,
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(vertical: 11),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 13),
                       ),
                       onSubmitted: (_) => _send(),
                     ),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Attach',
-                    icon: Icon(Icons.attach_file, color: AppColors.textMuted),
-                    onPressed: _uploading ? null : _showAttachMenu,
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Photo',
-                    icon: Icon(Icons.photo_camera_outlined, color: AppColors.textMuted),
-                    onPressed: _uploading ? null : () => _capture(video: false),
-                  ),
+                  if (translated)
+                    IconButton(
+                      key: const Key('chat-translate-preview'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'See what they will read',
+                      icon: Icon(Icons.translate, color: AppColors.cyan),
+                      onPressed: _previewTranslation,
+                    )
+                  else
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Photo',
+                      icon: Icon(Icons.photo_camera_outlined, color: AppColors.textMuted),
+                      onPressed: _uploading ? null : () => _capture(video: false),
+                    ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _msgCtrl,
             builder: (_, value, __) {
               final hasText = value.text.trim().isNotEmpty;
-              return GestureDetector(
-                onTap: hasText
-                    ? _send
-                    : _uploading
-                        ? null
-                        : (_recording ? () => _stopRecordingAndSend(cancel: false) : _startRecording),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: _recording ? AppColors.red : AppColors.cyan, shape: BoxShape.circle),
-                  child: Icon(
-                    hasText ? Icons.send : (_recording ? Icons.stop : Icons.mic),
-                    color: AppColors.onAccent,
-                    size: 22,
-                    semanticLabel: hasText ? 'Send' : (_recording ? 'Stop recording' : 'Record voice message'),
-                  ),
-                ),
+              if (hasText) {
+                return circle(key: const Key('chat-send'), icon: Icons.send_rounded, bg: AppColors.cyan, fg: AppColors.onAccent, label: 'Send', onTap: _send);
+              }
+              return circle(
+                key: const Key('chat-mic'),
+                icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                bg: _recording ? AppColors.red : AppColors.cyan,
+                fg: AppColors.onAccent,
+                label: _recording ? 'Stop recording and send' : 'Record voice message',
+                onTap: _uploading ? null : (_recording ? () => _stopRecordingAndSend(cancel: false) : _startRecording),
               );
             },
           ),
@@ -1593,10 +1644,12 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
     if (!isOwn) {
       final shown = m['displayContent']?.toString() ?? original;
       final translated = m['showingTranslated'] == true && shown != original;
+      // What they wrote stays on top; the translation sits in its own card
+      // underneath -- never silently replacing the original.
       return (
-        primary: shown,
-        secondary: translated ? original : null,
-        secondaryLabel: translated ? 'Original · ${Languages.name(originalLang)}' : null,
+        primary: translated ? original : shown,
+        secondary: translated ? shown : null,
+        secondaryLabel: translated ? 'Translated (${Languages.name(m['displayLanguage']?.toString() ?? widget.myLanguage)})' : null,
         listenText: shown,
         listenLang: translated ? (m['displayLanguage']?.toString() ?? widget.myLanguage ?? originalLang) : originalLang,
       );
@@ -1608,7 +1661,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
     return (
       primary: original,
       secondary: hasTheirs ? theirs : null,
-      secondaryLabel: hasTheirs ? 'They read · ${Languages.name(peer)}' : null,
+      secondaryLabel: hasTheirs ? 'They read (${Languages.name(peer)})' : null,
       listenText: hasTheirs ? theirs : original,
       listenLang: hasTheirs ? peer! : originalLang,
     );
@@ -1664,7 +1717,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
                 : Container(
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: isOwn ? AppColors.blueTint : AppColors.surface,
+                      color: isOwn ? ChatBubbleColors.own : AppColors.surface,
                       borderRadius: BorderRadius.circular(17),
                       border: isOwn ? null : Border.all(color: AppColors.border),
                     ),
@@ -1689,17 +1742,23 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
       );
     }
 
+    final hasCard = hasText && texts.secondary != null;
+    // Time sits at the bottom right. Only plain text: cards and media size themselves.
+    final plainText = hasText && !isVoice && firstLinkIn(texts.primary) == null;
+    Widget fit(Widget child) => plainText ? IntrinsicWidth(child: child) : child;
     return Align(
       alignment: isOwn ? Alignment.centerRight : Alignment.centerLeft,
       child: _withReactions(isOwn, GestureDetector(
         onLongPress: widget.onLongPress,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(crossAxisAlignment: isOwn ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          margin: EdgeInsets.only(top: 4, bottom: hasCard ? 3 : 4),
           padding: isMedia ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 10, 14, 8),
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
           decoration: BoxDecoration(
-            color: isOwn ? AppColors.blueTint : AppColors.surface,
-            border: isOwn ? null : Border.all(color: AppColors.border),
+            color: isOwn ? ChatBubbleColors.own : AppColors.surface,
+            border: isOwn || !AppColors.isDark ? null : Border.all(color: AppColors.border),
+            boxShadow: isOwn || AppColors.isDark ? null : ChatBubbleColors.shadow,
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(18),
               topRight: const Radius.circular(18),
@@ -1707,7 +1766,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
               bottomRight: Radius.circular(isOwn ? 6 : 18),
             ),
           ),
-          child: Column(
+          child: fit(Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1773,22 +1832,52 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
                 if (isVoice) const SizedBox(height: 8),
                 Text(texts.primary, style: TextStyle(color: fg, fontSize: 16, height: 1.35)),
                 if (firstLinkIn(texts.primary) != null) LinkPreviewCard(url: firstLinkIn(texts.primary)!),
-                if (texts.secondary != null) ...[
-                  const SizedBox(height: 6),
-                  Text(texts.secondaryLabel!, style: TextStyle(color: AppColors.cyan, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
-                  const SizedBox(height: 2),
-                  Text(texts.secondary!, style: TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.35)),
-                ],
               ],
               if (isMedia) const SizedBox(height: 4),
               Padding(
                 padding: isMedia ? const EdgeInsets.symmetric(horizontal: 8) : EdgeInsets.zero,
-                child: _footer(isOwn, status, hasText ? texts : null),
+                // With a translation card, "Listen" moves to the card (it reads the translation).
+                child: plainText
+                    ? Align(alignment: Alignment.centerRight, child: _footer(isOwn, status, hasCard ? null : texts))
+                    : _footer(isOwn, status, hasText && !hasCard ? texts : null),
               ),
             ],
-          ),
+          )),
         ),
+        if (hasCard) _translationCard(texts),
+        ]),
       )),
+    );
+  }
+
+  /// The translation, in its own Ice Blue card under the original message.
+  Widget _translationCard(({String primary, String? secondary, String? secondaryLabel, String listenText, String listenLang}) texts) {
+    return Container(
+      key: const Key('translation-card'),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+      decoration: BoxDecoration(
+        color: ChatBubbleColors.translation,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.isDark ? AppColors.border : AppColors.lightBlue.withValues(alpha: 0.55)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(6)),
+            child: const Icon(Icons.translate, size: 14, color: AppColors.onAccent),
+          ),
+          const SizedBox(width: 8),
+          Flexible(child: Text(texts.secondaryLabel!, style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600))),
+        ]),
+        const SizedBox(height: 6),
+        Text(texts.secondary!, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
+        const SizedBox(height: 4),
+        NtListenButton(text: texts.listenText, language: texts.listenLang),
+      ]),
     );
   }
 
@@ -1870,35 +1959,120 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
   }
 
   Widget _voicePlayer(String attachmentUrl, String? duration) {
-    const bars = <double>[6, 12, 18, 10, 22, 14, 8, 20, 26, 16, 10, 22, 12, 8, 18, 24, 12, 16, 8, 14];
+    // A fixed, per-message bar pattern (the audio isn't analysed); playback,
+    // pause and duration are real.
+    final seed = attachmentUrl.hashCode.abs();
+    final bars = [for (var i = 0; i < 26; i++) 6.0 + ((seed >> (i % 16)) + i * 7) % 20];
+    final on = AppColors.cyan;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Material(
-        color: AppColors.cyan,
+        color: on,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: () => _toggleVoicePlayback(attachmentUrl),
           child: SizedBox(
-            width: 42,
-            height: 42,
-            child: Icon(_playing ? Icons.pause : Icons.play_arrow, color: AppColors.onAccent, size: 26,
+            width: 46,
+            height: 46,
+            child: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: AppColors.onAccent, size: 30,
                 semanticLabel: _playing ? 'Pause voice message' : 'Play voice message'),
           ),
         ),
       ),
       const SizedBox(width: 10),
-      for (final h in bars)
-        Container(
-          width: 3,
-          height: h,
-          margin: const EdgeInsets.symmetric(horizontal: 1.2),
-          decoration: BoxDecoration(
-            color: (_playing ? AppColors.cyan : AppColors.textMuted).withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(2),
-          ),
+      // Shrinks on narrow phones instead of overflowing the bubble.
+      Flexible(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final h in bars)
+              Container(
+                width: 2.6,
+                height: h,
+                margin: const EdgeInsets.symmetric(horizontal: 1.1),
+                decoration: BoxDecoration(color: on.withValues(alpha: _playing ? 1 : 0.7), borderRadius: BorderRadius.circular(2)),
+              ),
+          ]),
         ),
+      ),
       const SizedBox(width: 10),
-      Text(duration ?? '', style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
+      Text(duration ?? '', style: TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w600)),
     ]);
+  }
+}
+
+/// Sheet for "See what they will read": loading, the translation, or a clear error.
+class _TranslatePreviewSheet extends StatelessWidget {
+  final Future<Map<String, dynamic>> future;
+  final String original;
+  final String language;
+  final VoidCallback onSend;
+  const _TranslatePreviewSheet({required this.future, required this.original, required this.language, required this.onSend});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        child: FutureBuilder<Map<String, dynamic>>(
+          future: future,
+          builder: (context, snap) {
+            final waiting = snap.connectionState != ConnectionState.done;
+            final error = snap.error;
+            final data = snap.data;
+            return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.borderBright, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 16),
+              Row(children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(9)),
+                  child: const Icon(Icons.translate, size: 18, color: AppColors.onAccent),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text('They will read ($language)', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700))),
+              ]),
+              const SizedBox(height: 14),
+              Text('You wrote', style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(original, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: ChatBubbleColors.translation, borderRadius: BorderRadius.circular(16)),
+                child: waiting
+                    ? Row(children: [
+                        SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan)),
+                        const SizedBox(width: 10),
+                        Text('Translating…', style: TextStyle(color: AppColors.textSecondary, fontSize: 15)),
+                      ])
+                    : error != null
+                        ? Text(error is ApiException ? error.message : "Couldn't translate right now. Try again.",
+                            key: const Key('translate-preview-error'), style: const TextStyle(color: AppColors.red, fontSize: 15, height: 1.35))
+                        : Text(
+                            data?['same'] == true || data?['translation'] == original ? 'They read exactly what you wrote.' : (data?['translation']?.toString() ?? ''),
+                            key: const Key('translate-preview-text'),
+                            style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35),
+                          ),
+              ),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Edit'))),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onSend,
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: const Text('Send'),
+                  ),
+                ),
+              ]),
+            ]);
+          },
+        ),
+      ),
+    );
   }
 }
