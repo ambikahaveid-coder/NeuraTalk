@@ -1262,6 +1262,10 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
     final tick = ours ? _ticks[m['deliveryToCustomer']] : null;
     final shownText = translated != null && !showOriginal ? translated : original;
     final link = attachments.isEmpty ? firstLinkIn(shownText) : null;
+    // Which teammate sent it (only the team sees this, like a shared inbox).
+    final sentBy = m['sentBy'] is Map ? m['sentBy'] as Map : null;
+    final myId = context.read<AuthProvider>().user?['id'];
+    final agent = sentBy == null ? null : (sentBy['userId'] == myId ? 'You' : sentBy['name']?.toString());
     return Align(
       alignment: ours ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
@@ -1354,7 +1358,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
                   style: TextStyle(color: AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w600)),
             ),
           Text(
-            [if (m['editedAt'] != null) 'Edited', _time(m['createdAt']), if (tick != null) tick].join(' · '),
+            [if (ours && agent != null) agent, if (m['editedAt'] != null) 'Edited', _time(m['createdAt']), if (tick != null) tick].join(' · '),
             style: TextStyle(color: tick == 'Not delivered' ? AppColors.orange : AppColors.textMuted, fontSize: 11),
           ),
         ]),

@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/nt_ui.dart';
 import 'business_account.dart';
+import 'business_invoices_screen.dart';
 
 String _rs(num paise, {int digits = 2}) {
   final v = paise / 100;
@@ -247,6 +248,25 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
             trailing: const Icon(Icons.chevron_right),
           ),
       ],
+      if (partner == null)
+        _card(
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: InkWell(
+            onTap: () {
+              final account = context.read<BusinessAccount>();
+              Navigator.push(context, MaterialPageRoute(builder: (_) => ChangeNotifierProvider<BusinessAccount>.value(value: account, child: const BusinessInvoicesScreen())));
+            },
+            child: Row(children: [
+              Icon(Icons.receipt_long_outlined, color: AppColors.cyan),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('GST invoices', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                Text('An invoice for every confirmed payment. Add your GSTIN here.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+              ])),
+              const Icon(Icons.chevron_right),
+            ]),
+          ),
+        ),
       if (requests.isNotEmpty) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),

@@ -1428,6 +1428,7 @@ function CompanyMessagingHealth({ companyId, health, tiers }: { companyId: numbe
       )}
       <CompanyPolicyActions companyId={companyId} restricted={Boolean(health?.restriction)} notices={health?.notices ?? []} />
       <CompanyTemplateLimit companyId={companyId} />
+      <CompanyTemplateQuality companyId={companyId} />
     </div>
   );
 }
@@ -1491,6 +1492,48 @@ function CompanyTemplateLimit({ companyId }: { companyId: number }) {
         aria-label="New template limit" data-testid={`input-template-limit-${companyId}`} />
       <Button size="sm" variant="outline" className="h-7 text-xs" disabled={save.isPending || !value || !Number.isSafeInteger(n) || n < 1} onClick={() => save.mutate(n)} data-testid={`button-template-limit-${companyId}`}>Set</Button>
       {l.custom && <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={save.isPending} onClick={() => save.mutate(null)} data-testid={`button-template-limit-reset-${companyId}`}>Use standard</Button>}
+    </div>
+  );
+}
+
+/** Templates NeuraTalk paused or turned off for poor quality; super admin can turn one back on. */
+function CompanyTemplateQuality({ companyId }: { companyId: number }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const key = ["/api/admin/companies", companyId, "template-quality"];
+  const q = useQuery<{ templates: Array<{ templateId: number; name: string | null; status: "active" | "paused" | "disabled"; quality: string; pausedUntil: string | null; pauseCount: number }> }>({
+    queryKey: key,
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/companies/${companyId}/template-quality`, { headers: { Authorization: `Bearer ${getAuthToken()}` } });
+      if (!res.ok) throw new Error("Could not load");
+      return res.json();
+    },
+  });
+  const reenable = useMutation({
+    mutationFn: async (templateId: number) => {
+      const res = await fetch(`/api/admin/templates/${templateId}/reenable`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken()}` }, body: "{}" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Could not turn it on");
+      return json;
+    },
+    onSuccess: () => { toast({ title: "Template turned back on", description: "Its quality rating starts fresh. The business was told." }); queryClient.invalidateQueries({ queryKey: key }); },
+    onError: (e: Error) => toast({ title: "Couldn't turn it on", description: e.message, variant: "destructive" }),
+  });
+  const stopped = (q.data?.templates ?? []).filter((t) => t.status !== "active");
+  if (stopped.length === 0) return null;
+  return (
+    <div className="space-y-1 text-xs" data-testid={`template-quality-admin-${companyId}`}>
+      <p className="text-muted-foreground">Templates stopped for low quality:</p>
+      {stopped.map((t) => (
+        <div key={t.templateId} className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{t.name ?? `Template #${t.templateId}`}</span>
+          <Badge variant={t.status === "disabled" ? "destructive" : "outline"}>{t.status === "disabled" ? "Turned off" : `Paused${t.pausedUntil ? ` until ${new Date(t.pausedUntil).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}`}</Badge>
+          <span className="text-muted-foreground">paused {t.pauseCount}×</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={reenable.isPending}
+            onClick={() => { if (confirm(`Turn "${t.name ?? t.templateId}" back on? Do this only after checking the business fixed the problem.`)) reenable.mutate(t.templateId); }}
+            data-testid={`button-reenable-${t.templateId}`}>Turn back on</Button>
+        </div>
+      ))}
     </div>
   );
 }

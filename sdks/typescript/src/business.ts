@@ -145,6 +145,16 @@ export class BusinessClient {
   withdrawNameChange() { return this.me("DELETE", "/name-review"); }
   /** Blue tick: status, the eligibility checklist and the latest request. */
   verification() { return this.me("GET", "/verification"); }
+  /** GST tax invoices for your payments to NeuraTalk. */
+  listInvoices() { return this.me("GET", "/invoices"); }
+  /** A 15-minute link to open / print one invoice. */
+  invoiceLink(invoiceId: number) { return this.me("GET", `/invoices/${invoiceId}/link`); }
+  taxDetails() { return this.me("GET", "/tax-details"); }
+  /** GSTIN (optional), legal name, billing address, state code; used on new invoices. */
+  setTaxDetails(input: { gstin?: string | null; legalName: string; address: string; stateCode?: string | null }) { return this.me("PUT", "/tax-details", input); }
+  /** Last 50 deliveries of a webhook; onlyFailed for failed / gave up. */
+  webhookDeliveries(webhookId: number, onlyFailed = false) { return this.me("GET", `/webhooks/${webhookId}/deliveries${onlyFailed ? "?status=failed" : ""}`); }
+  retryWebhookDelivery(webhookId: number, deliveryId: number) { return this.me("POST", `/webhooks/${webhookId}/deliveries/${deliveryId}/retry`, {}); }
   /** Groups (verified businesses): up to 8 customers join with the invite link; you can't add people yourself. */
   listGroups() { return this.me("GET", "/groups"); }
   createGroup(input: { subject: string; description?: string; joinApprovalMode?: "auto_approve" | "approval_required" }) { return this.me("POST", "/groups", input); }

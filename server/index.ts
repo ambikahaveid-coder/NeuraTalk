@@ -493,6 +493,8 @@ app.use((req, res, next) => {
     await ensureTemplateLimitColumns();
     const { ensureNameReviewTable } = await import("./modules/business-profile/name-review");
     await ensureNameReviewTable();
+    const { ensureTaxInvoiceColumns } = await import("./modules/billing/tax-invoices");
+    await ensureTaxInvoiceColumns();
     const { ensureAutoResponderTables } = await import("./modules/messaging/auto-responders");
     await ensureAutoResponderTables();
     const { ensureAutomationAdminTables } = await import("./modules/messaging/automation-admin");

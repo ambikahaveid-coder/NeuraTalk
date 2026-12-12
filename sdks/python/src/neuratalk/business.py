@@ -179,6 +179,27 @@ class BusinessClient:
     def withdraw_name_change(self) -> Any:
         return self.me("DELETE", "/name-review")
 
+    def list_invoices(self) -> Any:
+        """GST tax invoices for your payments to NeuraTalk."""
+        return self.me("GET", "/invoices")
+
+    def invoice_link(self, invoice_id: int) -> Any:
+        """A 15-minute link to open / print one invoice."""
+        return self.me("GET", f"/invoices/{invoice_id}/link")
+
+    def tax_details(self) -> Any:
+        return self.me("GET", "/tax-details")
+
+    def set_tax_details(self, legal_name: str, address: str, gstin: Optional[str] = None, state_code: Optional[str] = None) -> Any:
+        """Used on new invoices. The state comes from the GSTIN when one is given."""
+        return self.me("PUT", "/tax-details", {"gstin": gstin, "legalName": legal_name, "address": address, "stateCode": state_code})
+
+    def webhook_deliveries(self, webhook_id: int, only_failed: bool = False) -> Any:
+        return self.me("GET", f"/webhooks/{webhook_id}/deliveries" + ("?status=failed" if only_failed else ""))
+
+    def retry_webhook_delivery(self, webhook_id: int, delivery_id: int) -> Any:
+        return self.me("POST", f"/webhooks/{webhook_id}/deliveries/{delivery_id}/retry", {})
+
     def verification(self) -> Any:
         """Blue tick: status, the eligibility checklist and the latest request."""
         return self.me("GET", "/verification")

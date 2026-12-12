@@ -29,6 +29,7 @@ import 'package:neuratalk/screens/login_screen.dart';
 import 'package:neuratalk/screens/onboarding_screen.dart';
 import 'package:neuratalk/business/business_shell.dart';
 import 'package:neuratalk/business/business_account.dart';
+import 'package:neuratalk/business/business_invoices_screen.dart';
 import 'package:neuratalk/business/business_catalog_screen.dart';
 import 'package:neuratalk/business/business_groups_screen.dart';
 import 'package:neuratalk/business/business_tools_screen.dart';
@@ -260,6 +261,12 @@ void main() {
         {'templateId': 2, 'versionId': 2, 'name': 'Order ready', 'category': 'utility', 'status': 'pending', 'content': 'Hi {{name}}, your order {{order}} is packed.', 'buttons': []},
       ]},
       '$base/appeals': {'success': true, 'appeals': [], 'appealable': {'policy': [], 'templates': []}, 'rejectedTemplates': []},
+      '$base/tax-details': {'success': true, 'details': {'gstin': '37AAGCS1234K1Z3', 'legalName': 'Sri Lakshmi Sarees Pvt Ltd', 'address': '4-12 Main Road, Guntur 522001', 'stateCode': '37'},
+        'states': {'36': 'Telangana', '37': 'Andhra Pradesh', '29': 'Karnataka'}},
+      '$base/invoices': {'success': true, 'invoices': [
+        {'id': 2, 'number': 'NT/2627/00042', 'type': 'tax_invoice', 'date': now, 'totalPaise': 118000, 'taxPaise': 18000, 'taxablePaise': 100000},
+        {'id': 1, 'number': 'NT/2627/00007', 'type': 'tax_invoice', 'date': '2026-10-02T06:30:00Z', 'totalPaise': 59000, 'taxPaise': 9000, 'taxablePaise': 50000},
+      ]},
     };
     final account = BusinessAccount(org)..business = {'id': org, 'name': 'Sri Lakshmi Sarees', 'category': 'Clothing & fashion', 'description': 'Silk sarees since 1990',
       'nameReview': {'id': 3, 'oldName': 'Sri Lakshmi Sarees', 'newName': 'Lakshmi Silks Guntur', 'status': 'pending', 'submittedAt': now, 'decidedAt': null, 'reason': null}};
@@ -267,6 +274,7 @@ void main() {
     screens['bprofile_pending'] = (withAccount(const BusinessProfileScreen()), data, bizMe);
     screens['bverify_checklist'] = (withAccount(const BusinessVerificationScreen()), data, bizMe);
     screens['btemplates_full'] = (withAccount(const BusinessBroadcastsScreen(initialTab: 1)), data, bizMe);
+    screens['binvoices'] = (withAccount(const BusinessInvoicesScreen()), data, bizMe);
   }
   if (Platform.environment['STORE'] == '1') {
     final account = BusinessAccount(ids['orgId'] as int);

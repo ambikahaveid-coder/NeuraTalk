@@ -14,4 +14,6 @@ export function registerWebhookRoutes(app: Express): void {
   app.patch("/api/admin/orgs/:orgId/webhooks/:webhookId", requireAuth, ctrl.toggleWebhook);
   app.put("/api/admin/orgs/:orgId/webhooks/:webhookId", requireAuth, ctrl.updateWebhook);
   app.post("/api/admin/orgs/:orgId/webhooks/:webhookId/rotate", requireAuth, ctrl.rotateWebhook);
+  app.get("/api/admin/orgs/:orgId/webhooks/:webhookId/deliveries", requireAuth, ctrl.listDeliveries);
+  app.post("/api/admin/orgs/:orgId/webhooks/:webhookId/deliveries/:deliveryId/retry", requireAuth, ctrl.retryDelivery);
 }

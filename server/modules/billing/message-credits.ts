@@ -23,6 +23,7 @@ import { createAuditLog } from "../../audit";
 import { logger } from "../../observability";
 import { getMessagePrices, getMessagePricesFor } from "../messaging/pricing";
 import { partnerContextForBusiness, paymentReferenceInUse } from "../partners/partners";
+import { issueTopUpInvoiceQuietly } from "./tax-invoices";
 
 const rows = <T>(r: unknown) => (r as { rows: T[] }).rows;
 const INSTRUCTIONS_KEY = "business_payment_instructions";
@@ -396,7 +397,8 @@ export function registerMessageCreditRoutes(app: Express): void {
     if (r.kind === "plan" && r.plan_id) {
       try {
         const plan = await activatePlanForBusiness(r.business_id, r.plan_id, req.user!.id, r.payment_reference);
-        return res.json({ success: true, request: presentRequest(r), plan });
+        const invoice = await issueTopUpInvoiceQuietly(r.id);
+        return res.json({ success: true, request: presentRequest(r), plan, invoice });
       } catch (error) {
         await db.execute(sql`UPDATE business_recharge_requests SET status = 'pending', decided_by = NULL, decided_at = NULL WHERE id = ${r.id}`);
         logger.error("MessageCredits", "plan activation failed", error instanceof Error ? error : new Error(String(error)));
@@ -408,7 +410,8 @@ export function registerMessageCreditRoutes(app: Express): void {
         organizationId: r.business_id, amountPaise: r.credit_paise, type: "wallet_credit", actorUserId: req.user!.id,
         description: `Message credits: payment ${r.payment_reference} (${r.method}), paid ${rupees(r.price_paise)}, credit ${rupees(r.credit_paise)}`,
       });
-      res.json({ success: true, request: presentRequest(r), balancePaise: account.walletBalancePaise });
+      const invoice = await issueTopUpInvoiceQuietly(r.id);
+      res.json({ success: true, request: presentRequest(r), balancePaise: account.walletBalancePaise, invoice });
     } catch (error) {
       await db.execute(sql`UPDATE business_recharge_requests SET status = 'pending', decided_by = NULL, decided_at = NULL WHERE id = ${r.id}`);
       logger.error("MessageCredits", "credit failed", error instanceof Error ? error : new Error(String(error)));

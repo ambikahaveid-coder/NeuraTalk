@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { BrandMark } from "@/components/BrandMark";
 import { getAuthToken, useAuth } from "@/hooks/use-auth";
+import TaxInvoicesCard from "./TaxInvoicesCard";
 
 /**
  * Message credits: balance, this business's prices, packs, and buying credit
@@ -348,6 +349,8 @@ export default function MessageCreditsSection({ base }: { base: string }) {
           )}
         </CardContent>
       </Card>
+
+      {isAdmin && <TaxInvoicesCard base={base} />}
     </div>
   );
 }

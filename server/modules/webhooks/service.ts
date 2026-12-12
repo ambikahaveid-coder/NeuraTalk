@@ -2,7 +2,7 @@ import { randomBytes, createHmac, timingSafeEqual } from "crypto";
 import { lookup as dnsLookup } from "dns/promises";
 import { isIP } from "net";
 import { request as httpsRequest } from "node:https";
-import { eq, and, lte, or, isNull } from "drizzle-orm";
+import { eq, and, lte, or, isNull, inArray, desc, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   webhookEndpoints,
@@ -498,4 +498,40 @@ export function startWebhookRetryScheduler(): void {
     });
   }, 5 * 60_000); // every 5 minutes — matches the shortest retry delay tier
   logger.info("Webhooks", "Webhook retry scheduler initialized (5min interval)");
+}
+
+/** Business dashboard: recent deliveries for one webhook (newest first), optionally only failed ones. */
+export async function listWebhookDeliveries(orgId: number, webhookId: number, onlyFailed: boolean) {
+  const [endpoint] = await db.select({ id: webhookEndpoints.id }).from(webhookEndpoints)
+    .where(and(eq(webhookEndpoints.id, webhookId), eq(webhookEndpoints.organizationId, orgId)));
+  if (!endpoint) return null;
+  const conds = [eq(webhookDeliveries.webhookEndpointId, webhookId)];
+  if (onlyFailed) conds.push(inArray(webhookDeliveries.status, [WEBHOOK_DELIVERY_STATUS.FAILED, WEBHOOK_DELIVERY_STATUS.EXHAUSTED]));
+  const list = await db.select({
+    id: webhookDeliveries.id, eventType: webhookDeliveries.eventType, status: webhookDeliveries.status, attempts: webhookDeliveries.attempts,
+    lastResponseCode: webhookDeliveries.lastResponseCode, lastError: webhookDeliveries.lastError, createdAt: webhookDeliveries.createdAt,
+    lastAttemptAt: webhookDeliveries.lastAttemptAt, nextRetryAt: webhookDeliveries.nextRetryAt, deliveredAt: webhookDeliveries.deliveredAt,
+  }).from(webhookDeliveries).where(and(...conds)).orderBy(desc(webhookDeliveries.id)).limit(50);
+  const [counts] = (await db.execute(sql`
+    SELECT count(*) FILTER (WHERE status = 'delivered')::int AS delivered,
+           count(*) FILTER (WHERE status IN ('failed', 'exhausted'))::int AS failed,
+           count(*) FILTER (WHERE status = 'pending')::int AS pending
+    FROM webhook_deliveries WHERE webhook_endpoint_id = ${webhookId} AND created_at > now() - interval '7 days'`) as unknown as { rows: Array<{ delivered: number; failed: number; pending: number }> }).rows;
+  return { deliveries: list, last7d: counts ?? { delivered: 0, failed: 0, pending: 0 } };
+}
+
+/** Business dashboard: send one failed delivery again right now. */
+export async function retryWebhookDeliveryNow(orgId: number, webhookId: number, deliveryId: number): Promise<{ status: string; lastResponseCode: number | null; lastError: string | null } | "not_found" | "not_failed" | "webhook_off"> {
+  const [endpoint] = await db.select().from(webhookEndpoints)
+    .where(and(eq(webhookEndpoints.id, webhookId), eq(webhookEndpoints.organizationId, orgId)));
+  if (!endpoint) return "not_found";
+  const [delivery] = await db.select().from(webhookDeliveries)
+    .where(and(eq(webhookDeliveries.id, deliveryId), eq(webhookDeliveries.webhookEndpointId, webhookId)));
+  if (!delivery) return "not_found";
+  if (delivery.status !== WEBHOOK_DELIVERY_STATUS.FAILED && delivery.status !== WEBHOOK_DELIVERY_STATUS.EXHAUSTED) return "not_failed";
+  if (!endpoint.isActive) return "webhook_off";
+  await attemptDelivery(delivery, endpoint);
+  const [after] = await db.select({ status: webhookDeliveries.status, lastResponseCode: webhookDeliveries.lastResponseCode, lastError: webhookDeliveries.lastError })
+    .from(webhookDeliveries).where(eq(webhookDeliveries.id, deliveryId));
+  return after;
 }

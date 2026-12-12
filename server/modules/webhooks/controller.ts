@@ -12,6 +12,8 @@ import {
   updateWebhookEndpoint,
   rotateWebhookSecret,
   isValidWebhookEventType,
+  listWebhookDeliveries,
+  retryWebhookDeliveryNow,
 } from "./service";
 
 function getUser(req: Request): AuthenticatedUser {
@@ -161,4 +163,26 @@ export async function toggleWebhook(req: Request, res: Response) {
   if (!updated) return res.status(404).json({ success: false, error: "Webhook not found" });
   await AuditHelpers.logSettingsChange(user.id, "webhook_endpoint_toggle", null, { orgId, webhookId, isActive: parsed.data.isActive });
   return res.json({ success: true });
+}
+
+export async function listDeliveries(req: Request, res: Response) {
+  const user = getUser(req);
+  const orgId = Number(req.params.orgId), webhookId = Number(req.params.webhookId);
+  if (!Number.isSafeInteger(orgId) || !Number.isSafeInteger(webhookId)) return badRequest(res, "Invalid id");
+  if (!isOrgAdmin(user, orgId)) return forbidden(res);
+  const result = await listWebhookDeliveries(orgId, webhookId, req.query.status === "failed");
+  if (!result) return res.status(404).json({ success: false, error: "Webhook not found" });
+  return res.json({ success: true, ...result });
+}
+
+export async function retryDelivery(req: Request, res: Response) {
+  const user = getUser(req);
+  const orgId = Number(req.params.orgId), webhookId = Number(req.params.webhookId), deliveryId = Number(req.params.deliveryId);
+  if (![orgId, webhookId, deliveryId].every((n) => Number.isSafeInteger(n) && n > 0)) return badRequest(res, "Invalid id");
+  if (!isOrgAdmin(user, orgId)) return forbidden(res);
+  const r = await retryWebhookDeliveryNow(orgId, webhookId, deliveryId);
+  if (r === "not_found") return res.status(404).json({ success: false, error: "Delivery not found" });
+  if (r === "not_failed") return res.status(409).json({ success: false, error: "This one was already delivered or is still being sent." });
+  if (r === "webhook_off") return res.status(409).json({ success: false, error: "Turn the webhook on first." });
+  return res.json({ success: true, delivery: r, delivered: r.status === "delivered" });
 }

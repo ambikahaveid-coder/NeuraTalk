@@ -104,6 +104,8 @@ interface MessageRow {
   category?: string;
   /** How far a business-sent message got with the customer (ticks). */
   deliveryToCustomer?: string | null;
+  /** The teammate who sent it (business side only). */
+  sentBy?: { userId: number; name: string } | null;
   messageType?: string;
   /** The customer's message in my language; the original stays in `content`. */
   translatedContent?: string | null;
@@ -789,6 +791,11 @@ export default function BusinessInboxPanel({ businessId }: { businessId: number 
                           <p className="font-semibold text-primary">{quotedMine ? "You" : selectedConversation?.customerName || "Customer"}</p>
                           <p className="text-muted-foreground line-clamp-2">{message.replyTo.content || "Photo or file"}</p>
                         </div>
+                      ) : null}
+                      {isMine && message.sentBy ? (
+                        <span className="self-end text-[11px] font-medium text-muted-foreground -mb-0.5" data-testid={`message-agent-${message.id}`}>
+                          {message.sentBy.userId === user?.id ? "You" : message.sentBy.name}
+                        </span>
                       ) : null}
                       <ChatMessage
                         role={isMine ? "user" : "assistant"}

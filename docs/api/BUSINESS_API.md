@@ -269,6 +269,22 @@ Like WhatsApp's display name review, a new business name is checked before custo
 
 If any item is missing, the request fails with `400 NOT_ELIGIBLE`.
 
+## GST invoices
+
+Every payment NeuraTalk confirms (credit or plan) gets a GST tax invoice automatically. The price you paid
+already includes GST; the invoice splits it into taxable value + CGST/SGST (same state as NeuraTalk) or IGST
+(other state). Numbers look like `NT/2627/00001`: at most 16 characters, a new series every April.
+
+- `PUT /api/v1/me/tax-details` `{ gstin, legalName, address, stateCode }`: add your GSTIN to claim input tax
+  credit. The GSTIN's check digit is verified. New invoices use these details; issued ones never change.
+- `GET /api/v1/me/invoices`, then `GET /api/v1/me/invoices/:id/link` for a 15-minute link to open or print it.
+
+## Webhook deliveries
+
+`GET /api/v1/me/webhooks/:id/deliveries?status=failed` lists failed and given-up deliveries with the HTTP code
+and error. `POST /api/v1/me/webhooks/:id/deliveries/:deliveryId/retry` sends one again immediately.
+`POST /api/v1/me/webhooks/:id/rotate` makes a new signing secret (the old one stops working at once).
+
 ## SDKs
 
 TypeScript/JavaScript (`sdks/typescript`, `BusinessClient`) and Python (`sdks/python`, `BusinessClient`) wrap these endpoints, with retries and typed errors:

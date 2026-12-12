@@ -618,7 +618,7 @@ async function withDeliveryStatus(
 }
 
 export interface ListMessagesResult {
-  messages: Array<MessageWithDelivery & { reactions: Record<string, string> }>;
+  messages: Array<MessageWithDelivery & { reactions: Record<string, string>; sentBy?: { userId: number; name: string } | null }>;
   total: number;
   limit: number;
   offset: number;
@@ -657,10 +657,27 @@ export async function listMessages(
         .from(messagingMessages).where(inArray(messagingMessages.id, quotedIds))
     : [];
   const quotedById = new Map(quoted.map((q) => [q.id, q]));
+  // Which teammate sent each reply (business side only, like a shared team
+  // inbox; customers never see agent names).
+  const agentByParticipant = new Map<number, { userId: number; name: string }>();
+  const senderIds = Array.from(new Set(rows.map((r) => r.senderParticipantId)));
+  if (senderIds.length) {
+    try {
+      const agents = ((await db.execute(sql`
+        SELECT p.id AS participant_id, u.id AS user_id, u.display_name, u.username
+        FROM messaging_participants p JOIN users u ON u.id = p.participant_id
+        WHERE p.id = ANY(${pgIntArray(senderIds)}::int[]) AND p.participant_type = ${MESSAGING_PARTICIPANT_TYPE.USER} AND p.role = 'agent'`)) as unknown as { rows?: Array<{ participant_id: number; user_id: number; display_name: string | null; username: string | null }> }).rows ?? [];
+      for (const a of agents) agentByParticipant.set(Number(a.participant_id), { userId: Number(a.user_id), name: (a.display_name || a.username || "Team member").trim() });
+    } catch (error) {
+      // A missing name must never break the chat.
+      logger.warn("Messaging", `agent names skipped: ${String(error)}`);
+    }
+  }
   const messages = withReactions.map((m) => {
     const q = m.replyToMessageId != null ? quotedById.get(m.replyToMessageId) : undefined;
     return {
       ...m,
+      sentBy: agentByParticipant.get(m.senderParticipantId) ?? null,
       replyTo: q
         ? { id: q.id, content: q.deletedAt ? "Message deleted" : q.content.slice(0, 200), messageType: q.messageType, senderParticipantId: q.senderParticipantId }
         : null,
@@ -1026,7 +1043,9 @@ export async function listUserInitiatedMessages(
     logger.warn("Messaging", `expiry filter skipped: ${String(error)}`);
   }
   // Only the customer's own view ever shows a live in-app OTP code.
-  const messages = await revealInAppOtpCodes(dropped.size ? result.messages.filter((m) => !dropped.has(m.id)) : result.messages);
+  // Which team member replied is for the business's own inbox only; the customer sees the business.
+  const visible = (dropped.size ? result.messages.filter((m) => !dropped.has(m.id)) : result.messages).map(({ sentBy: _sentBy, ...m }) => m);
+  const messages = await revealInAppOtpCodes(visible);
   return { ...result, messages, viewerParticipantId: viewerParticipant?.id ?? null };
 }
 

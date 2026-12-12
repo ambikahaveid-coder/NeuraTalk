@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { getAuthToken } from "@/hooks/use-auth";
+import { TaxInvoicesAdminCard } from "./TaxInvoicesAdminCard";
 
 type Req = { id: number; businessId: number; businessName: string; kind?: string; planName?: string | null; pricePaise: number; creditPaise: number; method: string; paymentReference: string; note: string | null; status: string; requestedBy: string | number; decisionNote: string | null; createdAt: string; decidedAt: string | null };
 type Pack = { id: number; name: string; pricePaise: number; creditPaise: number; bonusPaise: number; isActive: boolean; displayOrder: number };
@@ -47,7 +48,7 @@ export function MessageCreditsAdminSection() {
   const [pack, setPack] = useState<{ id?: number; name: string; price: string; credit: string; isActive: boolean } | null>(null);
   const [rate, setRate] = useState({ orgId: "", marketing: "", utility: "", otp: "", low: "" });
 
-  const approve = useMutation({ mutationFn: (id: number) => call("POST", `/api/admin/message-credits/requests/${id}/approve`, {}), onSuccess: () => { toast({ title: "Payment confirmed. Credit added." }); refresh(); }, onError: fail });
+  const approve = useMutation({ mutationFn: (id: number) => call("POST", `/api/admin/message-credits/requests/${id}/approve`, {}), onSuccess: () => { toast({ title: "Payment confirmed. Credit added.", description: "A GST invoice was issued (see GST invoices below)." }); refresh(); qc.invalidateQueries({ queryKey: ["/api/admin/tax-invoices"] }); }, onError: fail });
   const reject = useMutation({ mutationFn: () => call("POST", `/api/admin/message-credits/requests/${rejecting!.id}/reject`, { reason: rejecting!.reason }), onSuccess: () => { toast({ title: "Marked as not confirmed" }); setRejecting(null); refresh(); }, onError: fail });
   const savePayment = useMutation({ mutationFn: () => call("PUT", "/api/admin/message-credits/payment-details", payment), onSuccess: () => { toast({ title: "Payment details saved" }); setPayment(null); refresh(); }, onError: fail });
   const savePack = useMutation({
@@ -219,6 +220,8 @@ export function MessageCreditsAdminSection() {
           </CardContent>
         </Card>
       )}
+
+      <TaxInvoicesAdminCard />
     </div>
   );
 }

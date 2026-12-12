@@ -1540,17 +1540,80 @@ function MessageWebhooksCard() {
         {hooks.length > 0 && (
           <div className="space-y-2">
             {hooks.map((h) => (
-              <div key={h.id} className="flex flex-wrap items-center gap-2 rounded border p-2 text-sm">
-                <code className="break-all">{h.url}</code>
-                <Badge variant={h.isActive ? "default" : "outline"}>{h.isActive ? "On" : "Off"}</Badge>
-                <span className="text-xs text-muted-foreground">{(h.subscribedEvents ?? []).length} events</span>
-                <Button size="sm" variant="ghost" className="ml-auto text-destructive" onClick={() => remove.mutate(h.id)}>Remove</Button>
-              </div>
+              <WebhookRow key={h.id} orgId={orgId!} hook={h} onRemove={() => remove.mutate(h.id)}
+                onSecret={(sec) => { setSecret(sec); toast({ title: "New signing secret", description: "Copy it now and update your server. The old secret stops working now." }); }}
+                onChanged={() => queryClient.invalidateQueries({ queryKey: key })} />
             ))}
           </div>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+type WebhookDelivery = { id: number; eventType: string; status: string; attempts: number; lastResponseCode: number | null; lastError: string | null; createdAt: string; nextRetryAt: string | null; deliveredAt: string | null };
+
+/** One webhook: on/off, new secret, and its recent deliveries (failed ones can be sent again). */
+function WebhookRow({ orgId, hook, onRemove, onSecret, onChanged }: {
+  orgId: number; hook: { id: number; url: string; subscribedEvents: string[]; isActive: boolean };
+  onRemove: () => void; onSecret: (secret: string) => void; onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [onlyFailed, setOnlyFailed] = useState(true);
+  const base = `/api/admin/orgs/${orgId}/webhooks/${hook.id}`;
+  const req = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(path, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken()}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error || "Something went wrong");
+    return json;
+  };
+  const deliveries = useQuery<{ deliveries: WebhookDelivery[]; last7d: { delivered: number; failed: number; pending: number } }>({
+    queryKey: [base, "deliveries", onlyFailed],
+    queryFn: () => req("GET", `${base}/deliveries${onlyFailed ? "?status=failed" : ""}`),
+  });
+  const toggle = useMutation({ mutationFn: () => req("PATCH", base, { isActive: !hook.isActive }), onSuccess: onChanged, onError: (e: Error) => toast({ title: e.message, variant: "destructive" }) });
+  const rotate = useMutation({ mutationFn: () => req("POST", `${base}/rotate`, {}), onSuccess: (r) => onSecret(r.secret), onError: (e: Error) => toast({ title: e.message, variant: "destructive" }) });
+  const retry = useMutation({
+    mutationFn: (id: number) => req("POST", `${base}/deliveries/${id}/retry`, {}),
+    onSuccess: (r) => { toast({ title: r.delivered ? "Delivered" : "Still failing", description: r.delivered ? undefined : (r.delivery?.lastError ?? `HTTP ${r.delivery?.lastResponseCode ?? "?"}`), variant: r.delivered ? undefined : "destructive" }); deliveries.refetch(); },
+    onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
+  });
+  const s7 = deliveries.data?.last7d;
+  const list = deliveries.data?.deliveries ?? [];
+  return (
+    <div className="rounded border p-2 text-sm space-y-2" data-testid={`webhook-row-${hook.id}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="break-all">{hook.url}</code>
+        <Badge variant={hook.isActive ? "default" : "outline"}>{hook.isActive ? "On" : "Off"}</Badge>
+        <span className="text-xs text-muted-foreground">{(hook.subscribedEvents ?? []).length} events</span>
+        {s7 && <span className={`text-xs ${s7.failed > 0 ? "text-destructive" : "text-muted-foreground"}`} data-testid={`webhook-health-${hook.id}`}>7 days: {s7.delivered} delivered · {s7.failed} failed</span>}
+        <div className="ml-auto flex flex-wrap gap-1">
+          <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)} data-testid={`button-webhook-deliveries-${hook.id}`}>{open ? "Hide" : "Deliveries"}</Button>
+          <Button size="sm" variant="ghost" onClick={() => toggle.mutate()} disabled={toggle.isPending}>{hook.isActive ? "Turn off" : "Turn on"}</Button>
+          <Button size="sm" variant="ghost" disabled={rotate.isPending} data-testid={`button-webhook-rotate-${hook.id}`}
+            onClick={() => { if (confirm("Make a new signing secret? The old one stops working immediately, so update your server right after.")) rotate.mutate(); }}>New secret</Button>
+          <Button size="sm" variant="ghost" className="text-destructive" onClick={onRemove}>Remove</Button>
+        </div>
+      </div>
+      {open && (
+        <div className="space-y-2 border-t pt-2">
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={onlyFailed} onChange={(e) => setOnlyFailed(e.target.checked)} /> Only failed</label>
+          {list.length === 0 ? <p className="text-xs text-muted-foreground">{onlyFailed ? "No failed deliveries." : "Nothing sent yet."}</p> : list.map((d) => (
+            <div key={d.id} className="flex flex-wrap items-center gap-2 text-xs" data-testid={`delivery-${d.id}`}>
+              <code>{d.eventType}</code>
+              <Badge variant={d.status === "delivered" ? "secondary" : d.status === "pending" ? "outline" : "destructive"}>{d.status === "exhausted" ? "gave up" : d.status}</Badge>
+              <span className="text-muted-foreground">{new Date(d.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · {d.attempts} tries</span>
+              {d.status !== "delivered" && (d.lastError || d.lastResponseCode) && <span className="text-destructive break-all">{d.lastError && /^HTTP \d+$/.test(d.lastError) ? d.lastError : [d.lastResponseCode ? `HTTP ${d.lastResponseCode}` : "", d.lastError ?? ""].filter(Boolean).join(" · ")}</span>}
+              {d.status === "failed" && d.nextRetryAt && <span className="text-muted-foreground">next try {new Date(d.nextRetryAt).toLocaleTimeString("en-IN", { timeStyle: "short" })}</span>}
+              {(d.status === "failed" || d.status === "exhausted") && (
+                <Button size="sm" variant="outline" className="h-6 text-xs" disabled={retry.isPending || !hook.isActive} onClick={() => retry.mutate(d.id)} data-testid={`button-retry-${d.id}`}>Send again</Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

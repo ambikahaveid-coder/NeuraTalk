@@ -117,6 +117,10 @@ export const ROUTES: Rule[] = [
   R("GET", "/account", "Business account summary"),
   R("GET", "/messaging-stats", "Sent, delivered, read and received in the last 30 days"),
   R("GET", "/credits", "Wallet balance, plan, prices and spending (read-only)"),
+  R("GET", "/invoices", "GST tax invoices for your payments to NeuraTalk (newest first)"),
+  R("GET", "/invoices/:id/link", "A 15-minute link to open / print an invoice (no login needed for that link)"),
+  R("GET", "/tax-details", "Your GSTIN, legal name, billing address and state used on new invoices"),
+  R("PUT", "/tax-details", "Set GST details: { gstin?: string|null, legalName, address, stateCode? } (state comes from the GSTIN when given)"),
   // Account health and policy enforcement (like WhatsApp's account_update + Business Support Home)
   R("GET", "/messaging/health", "Quality rating, daily limit, restriction / lock / disable in force (with until), strikes and notices"),
   R("GET", "/appeals", "Your review requests, and which rejected templates / NeuraTalk decisions you can still ask to review"),
@@ -128,6 +132,8 @@ export const ROUTES: Rule[] = [
   R("PATCH", "/webhooks/:id", "Turn a webhook on or off", ORG),
   R("DELETE", "/webhooks/:id", "Remove a webhook", ORG),
   R("POST", "/webhooks/:id/rotate", "New signing secret for a webhook", ORG),
+  R("GET", "/webhooks/:id/deliveries", "Last 50 deliveries for a webhook (?status=failed for failed / gave up only) and 7-day counts", ORG),
+  R("POST", "/webhooks/:id/deliveries/:deliveryId/retry", "Send a failed delivery again now; says whether it got through", ORG),
   // Media: get an upload address, PUT the file there, then send it as an attachment
   R("POST", "/media", "Get an address to upload a photo/video/document/voice file", "/api/uploads/request-url"),
 ];
