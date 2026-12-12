@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import '../widgets/location_share.dart';
+import '../widgets/chat_event.dart';
 import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:path_provider/path_provider.dart';
@@ -30,6 +31,7 @@ import '../widgets/chat_lock.dart';
 import '../widgets/chat_wallpaper.dart';
 import '../widgets/p2p_payment.dart';
 import 'private_chat_screen.dart';
+import '../services/live_location.dart';
 
 /// Real 1:1 conversation with another NeuraTalk user — server/personal-
 /// chat-routes.ts. Separate from the NEURA AI assistant screen/data.
@@ -709,6 +711,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
               item(Icons.videocam, 'Video', const Color(0xFFEA580C), () => _capture(video: true)),
               item(Icons.insert_drive_file, 'Document', const Color(0xFF2563EB), _pickDocuments),
               item(Icons.location_on, 'Location', const Color(0xFF16A34A), _shareCurrentLocation),
+              item(Icons.event, 'Event', const Color(0xFFDC2626), _createEvent),
               item(Icons.poll_outlined, 'Poll', const Color(0xFF0891B2), _sendPoll),
               item(Icons.emoji_emotions_outlined, 'Sticker', const Color(0xFFCA8A04), _sendSticker),
               item(Icons.person_outline, 'Contact', const Color(0xFF0D9488), _sendContact),
@@ -718,6 +721,11 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
         ),
       ),
     );
+  }
+
+  Future<void> _createEvent() async {
+    final provider = context.read<PersonalChatProvider>();
+    if (await showEventSheet(context, threadId: _threadId)) await provider.openThread(_threadId);
   }
 
   Future<void> _shareCurrentLocation() async {
@@ -730,6 +738,10 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
         attachmentUrl: 'geo:$lat,$lng',
         attachmentTitle: address ?? 'Shared location',
       );
+      _scrollToBottom();
+    }, onShareLive: (lat, lng, accuracy, minutes) async {
+      await LiveLocationService.instance.start(threadId: _threadId, lat: lat, lng: lng, accuracy: accuracy, minutes: minutes);
+      await provider.openThread(_threadId);
       _scrollToBottom();
     });
   }
@@ -1617,7 +1629,8 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
     final isViewOnce = message['viewOnce'] == true && !isDeleted;
     final poll = !isDeleted && message['poll'] is Map ? Map<String, dynamic>.from(message['poll'] as Map) : null;
     final contact = !isDeleted && message['contact'] is Map ? Map<String, dynamic>.from(message['contact'] as Map) : null;
-    final hasText = !isDeleted && poll == null && contact == null && (messageType == 'text' || (isVoice && message['voiceTranscribed'] == true));
+    final Object? eventId = isDeleted ? null : (message['metadata'] is Map ? (message['metadata'] as Map)['eventId'] : null);
+    final hasText = !isDeleted && poll == null && contact == null && eventId is! int && (messageType == 'text' || (isVoice && message['voiceTranscribed'] == true));
     final texts = _texts();
     final fg = AppColors.textPrimary;
     final isMedia = (messageType == 'attachment' || messageType == 'file' || messageType == 'location') && attachmentUrl != null;
@@ -1738,6 +1751,8 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
                 PollCard(poll: poll, question: texts.primary.isNotEmpty ? texts.primary : null, apiBase: widget.apiBase, messageId: message['id'] is int ? message['id'] as int : null, onVoted: widget.onChanged)
               else if (contact != null)
                 ContactCardView(contact: contact, myUserId: widget.myUserId, onMessage: widget.onOpenChat)
+              else if (eventId is int)
+                EventCard(eventId: eventId, fallbackText: texts.primary)
               else if (!isDeleted && (message['metadata'] as Map?)?['payment'] is Map)
                 P2pPaymentCard(payment: (message['metadata'] as Map)['payment'] as Map, myUserId: widget.myUserId, onChanged: widget.onChanged)
               else if (messageType == 'attachment' && attachmentUrl != null)
@@ -1746,6 +1761,8 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
                 ChatVideoAttachment(objectPath: attachmentUrl, name: attachmentTitle ?? 'video.mp4', size: attachmentSize)
               else if (messageType == 'file' && attachmentUrl != null)
                 ChatFileAttachment(objectPath: attachmentUrl, name: attachmentTitle ?? 'file', size: attachmentSize, mime: attachmentMime)
+              else if (messageType == 'location' && (message['metadata'] as Map?)?['liveLocationId'] is int)
+                LiveLocationBubble(liveId: (message['metadata'] as Map)['liveLocationId'] as int, initialGeo: attachmentUrl)
               else if (messageType == 'location' && attachmentUrl != null)
                 ChatLocationAttachment(geo: attachmentUrl, title: attachmentTitle)
               else if (isVoice)

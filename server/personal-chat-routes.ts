@@ -354,6 +354,14 @@ async function resolveRecipientUser(currentUserId: number, payload: z.infer<type
 
   const identifier = String(payload.identifier || "").trim();
   if (!identifier) return null;
+  // "@username" → that person (exact match only).
+  if (identifier.startsWith("@")) {
+    const { userByHandle } = await import("./modules/chat/handles");
+    const found = await userByHandle(identifier);
+    if (!found || found.id === currentUserId) return null;
+    const [recipient] = await db.select().from(users).where(eq(users.id, found.id));
+    return recipient ?? null;
+  }
 
   const normalizedPhone = normalizePhoneNumber(identifier);
   const candidates = await db.select().from(users).where(or(

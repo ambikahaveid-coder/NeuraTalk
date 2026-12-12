@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
-  ArrowLeft, Check, CheckCheck, CircleDashed, Clock, CreditCard, Download, FileText, Globe2, LayoutDashboard, Loader2, LogOut,
+  ArrowLeft, CalendarDays, Check, CheckCheck, CircleDashed, Clock, CreditCard, Download, FileText, Globe2, LayoutDashboard, Loader2, LogOut,
   MapPin, MessageCircle, Moon, Paperclip, Phone, Radio, Search, Send, Settings, Sun, Users, UsersRound, Video,
 } from "lucide-react";
 import { getAuthToken, requestSessionCheck, useAuth } from "@/hooks/use-auth";
@@ -106,6 +106,9 @@ type Msg = {
   poll?: WebPoll | null; contact?: WebContact | null; viewOnce?: boolean; viewOnceOpened?: boolean; isDeleted?: boolean;
   /** Written by an AI assistant (labelled, IT Rules 2026). */
   assistant?: boolean;
+  /** Live location share id (the pin moves while it runs). */
+  liveLocationId?: number | null;
+  eventId?: number | null;
 };
 
 // ---------------------------------------------------------------- page
@@ -345,6 +348,8 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
         text: m.displayContent ?? m.originalContent ?? "", original: m.displayContent !== m.originalContent ? m.originalContent : null,
         senderName: m.sender?.username ?? null, attachmentUrl: m.attachmentUrl, attachmentTitle: m.attachmentTitle, attachmentMime: m.attachmentMime,
         attachmentSize: m.attachmentSize, poll: m.poll, contact: m.contact, viewOnce: m.viewOnce, viewOnceOpened: m.viewOnceOpened,
+        liveLocationId: typeof (m.liveLocationId ?? m.metadata?.liveLocationId) === "number" ? (m.liveLocationId ?? m.metadata.liveLocationId) : null,
+        eventId: typeof (m.eventId ?? m.metadata?.eventId) === "number" ? (m.eventId ?? m.metadata.eventId) : null,
       }));
     }
     return (detail.data.messages ?? []).map((m: any) => ({
@@ -353,6 +358,8 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
       attachmentUrl: m.attachmentUrl, attachmentTitle: m.attachmentTitle, attachmentMime: m.attachmentMime, attachmentSize: m.attachmentSize,
       poll: m.poll, contact: m.contact, viewOnce: m.viewOnce, viewOnceOpened: m.viewOnceOpened, isDeleted: m.isDeleted,
       assistant: m.metadata?.assistant === true,
+      liveLocationId: typeof m.metadata?.liveLocationId === "number" ? m.metadata.liveLocationId : null,
+      eventId: typeof m.metadata?.eventId === "number" ? m.metadata.eventId : null,
     }));
   }, [detail.data, isGroup, user?.id]);
 
@@ -484,9 +491,85 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
   );
 }
 
+/** Live location: refreshes every 15 s while it runs; "Live until 3:45 pm" or "ended". */
+function WebLiveLocation({ id }: { id: number }) {
+  const q = useQuery<{ live: { lat: number; lng: number; active: boolean; secondsLeft: number; secondsSinceUpdate: number } }>({
+    queryKey: ["web", "live", id], queryFn: () => api(`/api/live-locations/${id}`),
+    refetchInterval: (query) => (query.state.data?.live?.active === false ? false : 15_000),
+  });
+  const l = q.data?.live;
+  if (!l) return <p className="flex items-center gap-1 text-muted-foreground"><MapPin className="w-4 h-4" />Live location</p>;
+  const until = new Date(Date.now() + l.secondsLeft * 1000).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  const mins = Math.floor((l.secondsSinceUpdate ?? 0) / 60);
+  return (
+    <a className="block" href={`https://www.google.com/maps?q=${l.lat},${l.lng}`} target="_blank" rel="noreferrer" data-testid={`web-live-${id}`}>
+      <span className={cn("flex items-center gap-1 font-medium", l.active ? "text-green-600 dark:text-green-400" : "text-muted-foreground")}>
+        <MapPin className="w-4 h-4" />{l.active ? `Live until ${until}` : "Live location ended"}
+      </span>
+      <span className="block text-xs text-muted-foreground">{mins < 1 ? "Updated just now" : `Updated ${mins} min ago`} · open in Google Maps</span>
+    </a>
+  );
+}
+
+type WebEventData = {
+  id: number; title: string; description: string | null; location: string | null; startsAt: string; endsAt: string | null;
+  canceled: boolean; past: boolean; myResponse: string | null; counts: { going: number; maybe: number; not_going: number };
+  callLink: { url: string; token: string; callType: string } | null;
+};
+
+const fmtEventTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+/** A chat event: details, Going / Maybe / Can't go, and its call link. */
+function WebEvent({ id, fallback }: { id: number; fallback: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const q = useQuery<{ event: WebEventData }>({ queryKey: ["web", "event", id], queryFn: () => api(`/api/chat-events/${id}`) });
+  const e = q.data?.event;
+  if (!e) return <p className="whitespace-pre-wrap break-words">{fallback}</p>;
+  async function answer(response: string) {
+    setBusy(true);
+    try {
+      const r = await api<{ event: WebEventData }>(`/api/chat-events/${id}/rsvp`, { method: "PUT", body: JSON.stringify({ response: e!.myResponse === response ? "none" : response }) });
+      qc.setQueryData(["web", "event", id], r);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const open = !e.canceled && !e.past;
+  return (
+    <div className="min-w-[230px] max-w-[300px] space-y-1" data-testid={`web-event-${id}`}>
+      <p className={cn("flex items-center gap-1 text-xs font-medium", e.canceled ? "text-destructive" : "text-muted-foreground")}>
+        <CalendarDays className="w-4 h-4" />{e.canceled ? "Canceled event" : e.past ? "Past event" : "Event"}
+      </p>
+      <p className={cn("font-semibold", e.canceled && "line-through")}>{e.title}</p>
+      <p className="text-sm text-muted-foreground">{fmtEventTime(e.startsAt)}{e.endsAt ? ` – ${fmtEventTime(e.endsAt)}` : ""}</p>
+      {e.location && <p className="text-sm text-muted-foreground flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{e.location}</p>}
+      {e.description && <p className="text-sm whitespace-pre-wrap">{e.description}</p>}
+      {e.callLink && open && (
+        <a className="inline-flex items-center gap-1 text-sm text-primary underline" href={`/call/${e.callLink.token}`} data-testid={`web-event-call-${id}`}>
+          {e.callLink.callType === "video" ? <Video className="w-4 h-4" /> : <Phone className="w-4 h-4" />}Join call
+        </a>
+      )}
+      <p className="text-sm text-primary font-medium" data-testid={`web-event-count-${id}`}>{e.counts.going} going{e.counts.maybe ? ` · ${e.counts.maybe} maybe` : ""}</p>
+      {open && (
+        <div className="flex gap-1 pt-1">
+          {([["going", "Going"], ["maybe", "Maybe"], ["not_going", "Can't go"]] as const).map(([v, label]) => (
+            <button key={v} type="button" disabled={busy} onClick={() => void answer(v)} data-testid={`web-rsvp-${v}-${id}`}
+              className={cn("flex-1 rounded-md border px-2 py-1 text-xs", e.myResponse === v ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground")}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Body({ m }: { m: Msg }) {
   if (m.isDeleted) return <p className="italic text-muted-foreground">This message was deleted</p>;
   const type = m.messageType;
+  if (type === "location" && m.liveLocationId) return <WebLiveLocation id={m.liveLocationId} />;
+  if (m.eventId) return <WebEvent id={m.eventId} fallback={m.text} />;
   if (type === "location" && m.attachmentUrl?.startsWith("geo:")) {
     const [lat, lng] = m.attachmentUrl.slice(4).split(",");
     return <a className="flex items-center gap-1 text-primary underline" href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer"><MapPin className="w-4 h-4" />{m.attachmentTitle || "Location"}</a>;

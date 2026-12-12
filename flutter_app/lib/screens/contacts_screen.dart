@@ -13,6 +13,7 @@ import 'conversation_screen.dart';
 import 'call_screen.dart';
 import 'user_discovery_screen.dart';
 import '../utils/phone_format.dart';
+import '../widgets/handle_widgets.dart';
 
 /// Privacy-preserving contacts sync: reads the device address book locally,
 /// sends ONLY phone numbers to the server (never names/photos/emails --
@@ -234,10 +235,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   border: NtSearch.border(AppColors.border),
                   enabledBorder: NtSearch.border(AppColors.border),
                   focusedBorder: NtSearch.border(AppColors.cyan, 1.5),
-                  hintText: 'Search contacts...',
+                  hintText: 'Search contacts or @username',
                 ),
               ),
             ),
+            if (_query.trim().startsWith('@') && _query.trim().length >= 4)
+              FindByHandleTile(query: _query, onMessage: (id) => _openChat({'id': id})),
             Expanded(
               child: _loading
                   ? Center(child: CircularProgressIndicator(color: AppColors.cyan))

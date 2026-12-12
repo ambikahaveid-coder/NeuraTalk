@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import '../main.dart' show navigatorKey;
 import '../screens/chat_parity_screens.dart';
+import '../screens/call_links_screen.dart';
 
 /// Opens the join sheet when the app is launched (or brought back) from a
 /// group invite link: https://neuratalk.in/g/<code> or neuratalk://g/<code>.
@@ -24,9 +25,15 @@ class InviteLinks {
   }
 
   void _open(String link) {
-    final code = inviteCodeFrom(link);
     final context = navigatorKey.currentContext;
-    if (code == null || context == null) return;
+    if (context == null) return;
+    final callToken = callLinkTokenFrom(link);
+    if (callToken != null) {
+      showCallLink(context, callToken);
+      return;
+    }
+    final code = inviteCodeFrom(link);
+    if (code == null) return;
     showGroupInvite(context, code);
   }
 }

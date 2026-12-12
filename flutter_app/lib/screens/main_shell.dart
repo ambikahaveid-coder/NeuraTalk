@@ -13,6 +13,7 @@ import '../services/voice_consent.dart';
 import '../services/invite_links.dart';
 import '../widgets/chat_wallpaper.dart';
 import '../services/sim_binding.dart';
+import '../services/live_location.dart';
 import '../providers/auth_provider.dart';
 
 class MainShell extends StatefulWidget {
@@ -45,6 +46,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // SIM binding: is this number's SIM still in the phone? (at start, on resume, at least daily)
     SimBinding.instance.start();
+    // Live location shares that were running before the app closed keep going.
+    LiveLocationService.instance.resume();
     // Chat wallpapers are kept on the server, the same on every device.
     WallpaperStore.instance.load(force: true);
     // A group invite link that opened the app (neuratalk.in/g/… or neuratalk://g/…).

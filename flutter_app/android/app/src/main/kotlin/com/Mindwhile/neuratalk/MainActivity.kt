@@ -15,12 +15,14 @@ class MainActivity : FlutterActivity() {
     private var linksChannel: MethodChannel? = null
     private var initialLink: String? = null
 
-    /** Only group invite links are handed to the app. */
+    /** Only group invite links and call links are handed to the app. */
     private fun inviteLinkOf(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_VIEW) return null
         val uri = intent.data ?: return null
-        val ok = (uri.scheme == "neuratalk" && uri.host == "g") ||
-            (uri.scheme == "https" && (uri.host == "neuratalk.in" || uri.host == "www.neuratalk.in") && (uri.path ?: "").startsWith("/g/"))
+        val path = uri.path ?: ""
+        val ok = (uri.scheme == "neuratalk" && (uri.host == "g" || uri.host == "call")) ||
+            (uri.scheme == "https" && (uri.host == "neuratalk.in" || uri.host == "www.neuratalk.in") &&
+                (path.startsWith("/g/") || path.startsWith("/call/")))
         return if (ok) uri.toString() else null
     }
 

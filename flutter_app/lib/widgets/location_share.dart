@@ -48,18 +48,20 @@ Future<void> openInMaps(BuildContext context, double lat, double lng) async {
 Future<void> showShareLocationSheet(
   BuildContext context, {
   required Future<void> Function(double lat, double lng, String? address) onSend,
+  Future<void> Function(double lat, double lng, double accuracy, int minutes)? onShareLive,
 }) {
   return showModalBottomSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => _ShareLocationSheet(onSend: onSend),
+    builder: (_) => _ShareLocationSheet(onSend: onSend, onShareLive: onShareLive),
   );
 }
 
 class _ShareLocationSheet extends StatefulWidget {
   final Future<void> Function(double lat, double lng, String? address) onSend;
-  const _ShareLocationSheet({required this.onSend});
+  final Future<void> Function(double lat, double lng, double accuracy, int minutes)? onShareLive;
+  const _ShareLocationSheet({required this.onSend, this.onShareLive});
 
   @override
   State<_ShareLocationSheet> createState() => _ShareLocationSheetState();
@@ -71,6 +73,22 @@ class _ShareLocationSheetState extends State<_ShareLocationSheet> {
   String? _error;
   bool _openSettings = false;
   bool _sending = false;
+  bool _pickLive = false;
+
+  Future<void> _shareLive(int minutes) async {
+    final pos = _pos;
+    if (pos == null || widget.onShareLive == null) return;
+    setState(() => _sending = true);
+    try {
+      await widget.onShareLive!(pos.latitude, pos.longitude, pos.accuracy, minutes);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -187,6 +205,35 @@ class _ShareLocationSheetState extends State<_ShareLocationSheet> {
                   : const Icon(Icons.send_rounded, size: 20),
               label: const Text('Send current location'),
             ),
+            if (widget.onShareLive != null) ...[
+              const SizedBox(height: 10),
+              if (!_pickLive)
+                OutlinedButton.icon(
+                  key: const Key('button-live-location'),
+                  onPressed: pos == null || _sending ? null : () => setState(() => _pickLive = true),
+                  icon: const Icon(Icons.share_location, size: 20),
+                  label: const Text('Share live location'),
+                )
+              else ...[
+                Text('Share live location for', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  for (final (m, label) in const [(15, '15 min'), (60, '1 hour'), (480, '8 hours')]) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        key: Key('button-live-$m'),
+                        onPressed: _sending ? null : () => _shareLive(m),
+                        child: Text(label),
+                      ),
+                    ),
+                    if (m != 480) const SizedBox(width: 8),
+                  ],
+                ]),
+                const SizedBox(height: 6),
+                Text('People in this chat see where you are as you move. Stop any time.',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+              ],
+            ],
           ],
         ]),
       ),

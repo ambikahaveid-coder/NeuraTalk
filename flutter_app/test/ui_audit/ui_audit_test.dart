@@ -23,6 +23,8 @@ import 'package:neuratalk/screens/main_shell.dart';
 import 'package:neuratalk/screens/conversation_screen.dart';
 import 'package:neuratalk/screens/group_conversation_screen.dart';
 import 'package:neuratalk/screens/calls_screen.dart';
+import 'package:neuratalk/screens/call_links_screen.dart';
+import 'package:neuratalk/widgets/chat_event.dart';
 import 'package:neuratalk/screens/updates_screen.dart';
 import 'package:neuratalk/screens/settings_screen.dart';
 import 'package:neuratalk/screens/wallet_screen.dart';
@@ -183,6 +185,33 @@ void main() {
     'onboarding': (const OnboardingScreen(), kiran, kiranMe),
     'business': (const BusinessShell(), biz, bizMe),
   };
+  // Batch 4: call links list and a group event card with answers and a call.
+  {
+    final soon = DateTime.now().toUtc().add(const Duration(days: 2));
+    String iso(DateTime d) => d.toIso8601String();
+    final linksData = {
+      ...kiran,
+      '/api/me/call-links': {'success': true, 'links': [
+        {'id': 3, 'token': 'QPhy5ZLywjdQ5mrB', 'url': 'https://neuratalk.in/call/QPhy5ZLywjdQ5mrB', 'callType': 'video', 'title': 'Team sync', 'usable': true, 'inCall': true, 'turnedOff': false, 'expiresAt': iso(soon.add(const Duration(days: 28)))},
+        {'id': 2, 'token': 'UXPkg3f0zfmmPe55', 'url': 'https://neuratalk.in/call/UXPkg3f0zfmmPe55', 'callType': 'voice', 'title': null, 'usable': true, 'inCall': false, 'turnedOff': false, 'expiresAt': iso(soon.add(const Duration(days: 20)))},
+        {'id': 1, 'token': 'I5BKiFtDJTNxJQ4V', 'url': 'https://neuratalk.in/call/I5BKiFtDJTNxJQ4V', 'callType': 'voice', 'title': null, 'usable': false, 'inCall': false, 'turnedOff': true, 'expiresAt': iso(soon)},
+      ]},
+      '/api/chat-events/9': {'event': {
+        'id': 9, 'title': 'Diwali dinner', 'description': 'Bring sweets! We start with the puja at 7.', 'location': "Asha's terrace, Banjara Hills",
+        'startsAt': iso(soon), 'endsAt': iso(soon.add(const Duration(hours: 3))),
+        'callLink': {'url': 'https://neuratalk.in/call/UXPkg3f0zfmmPe55', 'token': 'UXPkg3f0zfmmPe55', 'callType': 'video'},
+        'createdBy': {'id': 1, 'name': 'Asha'}, 'mine': false, 'canEdit': false, 'canCancel': true, 'canceled': false, 'past': false,
+        'myResponse': 'going', 'counts': {'going': 6, 'maybe': 2, 'not_going': 1},
+        'going': [{'userId': 1, 'name': 'Asha'}], 'maybe': [],
+      }},
+    };
+    screens['call_links'] = (const CallLinksScreen(), linksData, kiranMe);
+    screens['event_card'] = (Scaffold(body: Center(child: Builder(builder: (_) => Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
+      child: const EventCard(eventId: 9, fallbackText: 'Event: Diwali dinner'),
+    )))), linksData, kiranMe);
+  }
   // Business groups (Tools → Groups): list, chat, info, with real-shaped data.
   {
     final org = ids['orgId'] as int;

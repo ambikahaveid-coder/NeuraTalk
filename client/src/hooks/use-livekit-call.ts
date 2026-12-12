@@ -577,6 +577,32 @@ export function useLiveKitCall() {
     }
   }, [incomingCall, connectToRoom, markCallAnswered, teardownMediaState]);
 
+  /** Join a group call we already hold a room pass for (call links). */
+  const joinPreparedCall = useCallback(async (prepared: {
+    callId: string; livekitUrl?: string | null; livekitToken: string; callType: CallType;
+  }): Promise<void> => {
+    try {
+      preferredLanguagesRef.current = {};
+      translationSettingsRef.current = { enabled: true, mode: "voice" };
+      activeMarkedRef.current = false;
+      setError(null);
+      setStatus("connecting");
+      setCallId(prepared.callId);
+      setSession(null);
+      setIsVideoOn(prepared.callType === "video");
+      const room = await connectToRoom(prepared.livekitUrl, prepared.livekitToken, prepared.callType, prepared.callId);
+      await announceTranslationMode(room, "voice");
+      await markCallAnswered(prepared.callId);
+      setStatus("active");
+    } catch (e: any) {
+      roomRef.current?.disconnect();
+      roomRef.current = null;
+      teardownMediaState();
+      setError(e?.message ?? "Couldn't join the call");
+      setStatus("error");
+    }
+  }, [connectToRoom, markCallAnswered, teardownMediaState]);
+
   const rejectIncomingCall = useCallback(async (): Promise<void> => {
     if (!incomingCall) return;
     try {
@@ -910,6 +936,7 @@ export function useLiveKitCall() {
     remoteAudioRef,
     startCall,
     acceptIncomingCall,
+    joinPreparedCall,
     rejectIncomingCall,
     endCall,
     toggleMute,

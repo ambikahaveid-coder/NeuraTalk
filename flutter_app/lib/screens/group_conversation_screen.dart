@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../services/media_store.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import '../widgets/attachment_picker.dart';
+import '../widgets/chat_event.dart';
 import '../widgets/location_share.dart';
 import '../widgets/chat_attachments.dart';
 import '../widgets/nt_ui.dart';
@@ -21,6 +22,7 @@ import '../widgets/chat_extras.dart';
 import '../widgets/chat_lock.dart';
 import '../widgets/chat_wallpaper.dart';
 import 'conversation_screen.dart';
+import '../services/live_location.dart';
 
 /// Real group conversation -- server/group-chats.ts. Polls for new messages
 /// (that backend has no SSE stream, unlike 1:1 chat).
@@ -328,10 +330,19 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
     }
   }
 
+  Future<void> _createEvent() async {
+    final provider = context.read<GroupChatProvider>();
+    if (await showEventSheet(context, groupId: widget.groupId)) await provider.refresh(widget.groupId);
+  }
+
   Future<void> _shareLocation() async {
     final provider = context.read<GroupChatProvider>();
     await showShareLocationSheet(context, onSend: (lat, lng, address) async {
       await provider.sendLocation(widget.groupId, lat, lng, address);
+      _scrollToBottom();
+    }, onShareLive: (lat, lng, accuracy, minutes) async {
+      await LiveLocationService.instance.start(groupId: widget.groupId, lat: lat, lng: lng, accuracy: accuracy, minutes: minutes);
+      await provider.refresh(widget.groupId);
       _scrollToBottom();
     });
   }
@@ -348,7 +359,7 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
 
   Future<void> _attach() async {
     if (_uploadLabel != null) return;
-    final files = await AttachmentPicker.show(context, onLocation: _shareLocation);
+    final files = await AttachmentPicker.show(context, onLocation: _shareLocation, onEvent: _createEvent);
     for (var i = 0; i < files.length; i++) {
       if (!mounted) return;
       final (file, name) = files[i];
@@ -876,6 +887,10 @@ class _GroupMessageBubble extends StatelessWidget {
           PollCard(poll: poll, question: shown.isNotEmpty ? shown : null, apiBase: apiBase, messageId: message['id'] is int && message['_pending'] != true ? message['id'] as int : null, onVoted: onChanged)
         else if (contact != null)
           ContactCardView(contact: contact, myUserId: myUserId, onMessage: onOpenChat)
+        else if (_extraId(message, 'eventId') != null)
+          EventCard(eventId: _extraId(message, 'eventId')!, fallbackText: shown)
+        else if (messageType == 'location' && _extraId(message, 'liveLocationId') != null)
+          LiveLocationBubble(liveId: _extraId(message, 'liveLocationId')!, initialGeo: attachmentUrl)
         else if (attachmentUrl != null && messageType == 'location')
           ChatLocationAttachment(geo: attachmentUrl, title: message['attachmentTitle']?.toString())
         else if (attachmentUrl != null && messageType == 'attachment')
@@ -940,4 +955,14 @@ class _GroupMessageBubble extends StatelessWidget {
     const palette = [Color(0xFF1E66F5), Color(0xFF16A34A), Color(0xFFEA580C), Color(0xFF7C3AED), Color(0xFF0891B2), Color(0xFFDB2777)];
     return palette[name.trim().hashCode.abs() % palette.length];
   }
+}
+
+/// An id saved in a message's details: top-level right after sending, inside
+/// `metadata` when the chat is loaded again.
+int? _extraId(Map<String, dynamic> message, String key) {
+  final top = message[key];
+  if (top is int) return top;
+  final meta = message['metadata'];
+  if (meta is Map && meta[key] is int) return meta[key] as int;
+  return null;
 }

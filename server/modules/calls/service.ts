@@ -393,6 +393,8 @@ export interface InitiateConferenceParams {
   participantIds: string[];
   title?: string;
   callType?: "voice" | "video";
+  roomSize?: number;
+  extraMetadata?: Record<string, unknown>;
 }
 
 export async function initiateConference(params: InitiateConferenceParams) {
@@ -403,6 +405,8 @@ export async function initiateConference(params: InitiateConferenceParams) {
     participantIds: params.participantIds,
     title: params.title,
     callType,
+    roomSize: params.roomSize,
+    extraMetadata: params.extraMetadata,
   });
 
   for (const pid of params.participantIds) {
@@ -423,7 +427,7 @@ export async function initiateConference(params: InitiateConferenceParams) {
   return result;
 }
 
-export { countOthersInRoom } from "./smart-router";
+export { countOthersInRoom, addConferenceParticipant } from "./smart-router";
 
 export async function endCallById(callId: string, reason?: string) {
   return await routerEndCall(callId, reason);

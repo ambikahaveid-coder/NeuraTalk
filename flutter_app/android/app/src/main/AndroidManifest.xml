@@ -31,6 +31,8 @@
     <!-- Keep the microphone/camera working during a call when the phone is
          locked or another app is open (OngoingCallService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Live location keeps sending while the screen is off (foreground service, "Sharing live location" notification). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <!-- Screen share in calls (the person agrees each time in Android's own dialog). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
@@ -60,12 +62,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Group invite links: neuratalk://g/<code> (from the website's "Open in app") -->
+            <!-- Group invite + call links: neuratalk://g/<code>, neuratalk://call/<token> (from the website's "Open in app") -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="neuratalk" android:host="g"/>
+                <data android:scheme="neuratalk" android:host="call"/>
             </intent-filter>
             <!-- …and https://neuratalk.in/g/<code> (opens the app once Android verifies the site) -->
             <intent-filter android:autoVerify="true">
@@ -73,6 +76,7 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="neuratalk.in" android:pathPrefix="/g/"/>
+                <data android:scheme="https" android:host="neuratalk.in" android:pathPrefix="/call/"/>
             </intent-filter>
         </activity>
         <service

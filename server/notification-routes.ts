@@ -31,6 +31,7 @@ const NOTIFICATION_TYPES = [
   "subscription_expiry",
   "wallet_low",
   "system",
+  "chat_event",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

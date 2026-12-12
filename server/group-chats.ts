@@ -487,7 +487,7 @@ export async function sendGroupMessage(
   sender: { id: number; preferredLanguage?: string | null },
   groupId: number,
   body: any,
-  opts: { sentByAgent?: { id: number; name: string | null }; attachmentOwnerId?: number } = {},
+  opts: { sentByAgent?: { id: number; name: string | null }; attachmentOwnerId?: number; extraMetadata?: Record<string, unknown> } = {},
 ): Promise<{ status: number; body: unknown }> {
     const senderId = sender.id;
     const { messageType, originalLanguage, replyToId, attachmentUrl, attachmentTitle, attachmentSize, attachmentMime } = body;
@@ -621,6 +621,7 @@ export async function sendGroupMessage(
           : {}),
         ...(mentions.length > 0 ? { mentions } : {}),
         ...extraMeta,
+        ...(opts.extraMetadata ?? {}),
         // Which team member wrote it (shown to the business only).
         ...(opts.sentByAgent ? { sentByAgent: opts.sentByAgent } : {}),
       },

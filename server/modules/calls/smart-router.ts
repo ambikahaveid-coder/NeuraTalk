@@ -1662,6 +1662,8 @@ export async function initiateConference(params: {
   participantIds: string[];
   title?: string;
   callType?: "voice" | "video";
+  roomSize?: number;
+  extraMetadata?: Record<string, unknown>;
 }): Promise<CallInitiateResponse & { participantTokens: Record<string, string> }> {
   const activeCallKey = `user:active_call:${params.hostId}`;
   const callId = `conf_${randomUUID()}`;
@@ -1690,6 +1692,8 @@ async function initiateConferenceLocked(
     participantIds: string[];
     title?: string;
     callType?: "voice" | "video";
+    roomSize?: number;
+    extraMetadata?: Record<string, unknown>;
   },
   callId: string,
 ): Promise<CallInitiateResponse & { participantTokens: Record<string, string> }> {
@@ -1739,7 +1743,7 @@ async function initiateConferenceLocked(
   // Created on join by LiveKit anyway; don't make the group wait ~2 s for the API.
   createCallRoom({
     callId,
-    maxParticipants: params.participantIds.length + 5,
+    maxParticipants: Math.max(params.participantIds.length + 5, params.roomSize ?? 0),
     emptyTimeoutSec: 300,
     metadata: { type: "conference", hostId: params.hostId, title: params.title, callType },
   }).catch((error) => logger.warn("SmartCallRouter", `background room create failed for ${callId}: ${String(error)}`));
@@ -1813,6 +1817,8 @@ async function initiateConferenceLocked(
       participantIds: params.participantIds,
       participantOrganizations,
       title: params.title ?? null,
+      translationActive: conferenceTranslationActive,
+      ...(params.extraMetadata ?? {}),
     },
   });
   const createdConference = await getSmartCall(callId);
@@ -2101,6 +2107,46 @@ export async function resolveCalleeForTransfer(identifier: string): Promise<{
   phoneNumber?: string;
 }> {
   return resolveCallee(identifier);
+}
+
+/**
+ * Lets one more person into a group call that is still going (used by call
+ * links). Adds them to the call's people list, so they can hang up / see the
+ * call, and gives them their own room pass. Null when the call has ended.
+ */
+export async function addConferenceParticipant(callId: string, userId: string): Promise<{
+  callId: string;
+  livekitUrl?: string;
+  livekitToken: string;
+  callType: "voice" | "video";
+  title: string | null;
+} | null> {
+  const record = await getSmartCall(callId);
+  if (!record || record.joinMethod !== "conference") return null;
+  const state = normalizeSmartCallState(record.status);
+  if (!state || !isActiveSmartCallState(state)) return null;
+  const user = Number.isFinite(Number(userId)) ? await storage.getUser(Number(userId)) : undefined;
+  const language = String((user as any)?.preferredLanguage || "auto").toLowerCase();
+  await mutateSmartCall(callId, (current) => {
+    const ids = Array.isArray(current.metadata?.participantIds) ? (current.metadata!.participantIds as string[]) : [];
+    if (ids.includes(userId) || current.callerId === userId) return current;
+    return { ...current, metadata: { ...(current.metadata || {}), participantIds: [...ids, userId] } };
+  });
+  await setParticipantLanguagePreference(callId, userId, language);
+  const token = await issueAccessToken(callId, {
+    userId,
+    displayName: (user as any)?.displayName?.trim() || (user as any)?.username || userId,
+    language,
+    translationMode: record.metadata?.translationActive ? "voice" : "off",
+    role: "caller",
+  });
+  return {
+    callId,
+    livekitUrl: process.env.LIVEKIT_URL,
+    livekitToken: token,
+    callType: record.callType === "video" ? "video" : "voice",
+    title: (record.metadata?.title as string | null) ?? null,
+  };
 }
 
 /** Returns true when callId is a smart-call and its state is currently active/ringing/answered */

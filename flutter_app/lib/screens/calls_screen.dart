@@ -7,6 +7,7 @@ import '../services/call_service.dart';
 import 'call_screen.dart';
 import 'transcript_history_screen.dart';
 import 'face_to_face_screen.dart';
+import 'call_links_screen.dart';
 import 'transcript_detail_screen.dart';
 import '../services/contact_resolver.dart';
 import '../widgets/nt_ui.dart';
@@ -109,6 +110,21 @@ class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStat
     );
   }
 
+  Widget _callLinkTile() {
+    return ListTile(
+      key: const Key('tile-call-links'),
+      contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      leading: CircleAvatar(
+        radius: 24,
+        backgroundColor: AppColors.cyan.withValues(alpha: 0.12),
+        child: Icon(Icons.link, color: AppColors.cyan),
+      ),
+      title: Text('Create call link', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+      subtitle: Text('Share a link for your NeuraTalk call', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CallLinksScreen())),
+    );
+  }
+
   Widget _faceToFaceCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -197,7 +213,7 @@ class _CallsScreenState extends State<CallsScreen> with SingleTickerProviderStat
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 96),
-        children: [if (showFaceToFace) _faceToFaceCard(), content],
+        children: [if (showFaceToFace) ...[_callLinkTile(), _faceToFaceCard()], content],
       ),
     );
   }

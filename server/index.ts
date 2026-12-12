@@ -499,6 +499,14 @@ app.use((req, res, next) => {
     await ensureGrievanceColumns();
     const { ensureSimBindingTable } = await import("./modules/compliance/sim-binding");
     await ensureSimBindingTable();
+    const { ensureLiveLocationTable } = await import("./modules/chat/live-location");
+    await ensureLiveLocationTable();
+    const { ensureHandleColumns } = await import("./modules/chat/handles");
+    await ensureHandleColumns();
+    const { ensureCallLinksTable } = await import("./modules/calls/call-links");
+    await ensureCallLinksTable();
+    const { ensureChatEventTables } = await import("./modules/chat/events");
+    await ensureChatEventTables();
     const { dropUnusedEmptyTables } = await import("./modules/admin/unused-tables");
     await dropUnusedEmptyTables();
     const { ensureAutoResponderTables } = await import("./modules/messaging/auto-responders");
