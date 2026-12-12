@@ -17,6 +17,7 @@ import 'package:neuratalk/providers/group_chat_provider.dart';
 import 'package:neuratalk/providers/personal_chat_provider.dart';
 import 'package:neuratalk/services/api_service.dart';
 import 'package:neuratalk/services/call_service.dart';
+import 'package:neuratalk/services/sim_binding.dart';
 import 'package:neuratalk/theme/app_theme.dart';
 import 'package:neuratalk/screens/main_shell.dart';
 import 'package:neuratalk/screens/conversation_screen.dart';
@@ -164,6 +165,14 @@ void main() {
 
   final screens = <String, (Widget, Map<String, dynamic>, Map<String, dynamic>)>{
     'chats': (const MainShell(), kiran, kiranMe),
+    'sim_banner': (Builder(builder: (_) {
+      SimBinding.instance
+        ..status = 'sim_changed'
+        ..action = 'block'
+        ..permission = true
+        ..message = "Your SIM changed. Put your NeuraTalk number's SIM back in, or sign in again to link the new one.";
+      return Scaffold(body: Column(children: [SimBindingBanner(onSignInAgain: () {}), const Expanded(child: CallsScreen())]));
+    }), kiran, kiranMe),
     'conversation': (ConversationScreen(thread: thread1), kiran, kiranMe),
     'group': (GroupConversationScreen(groupId: ids['groupId'] as int), kiran, kiranMe),
     'calls': (const Scaffold(body: CallsScreen()), kiran, kiranMe),

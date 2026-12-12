@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express";
+import { requireSimLinked } from "./modules/compliance/sim-binding";
 import { db } from "./db";
 import { groupChats, groupChatMembers, groupChatMessages, users } from "@shared/schema";
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
@@ -667,7 +668,7 @@ export async function sendGroupMessage(
     });
 }
 
-router.post("/api/group-chats/:groupId/messages", requireAuth, groupChatSendLimiter, async (req: Request, res: Response) => {
+router.post("/api/group-chats/:groupId/messages", requireAuth, requireSimLinked, groupChatSendLimiter, async (req: Request, res: Response) => {
   try {
     const groupId = parseInt(req.params.groupId);
     if (!Number.isSafeInteger(groupId) || groupId <= 0) return res.status(400).json({ error: "Invalid group" });

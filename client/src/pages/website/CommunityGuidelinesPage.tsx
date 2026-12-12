@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { LegalPage } from "./LegalPage";
-import { MINIMUM_AGE, POLICIES_UPDATED, URGENT_REMOVAL_HOURS } from "./site-facts";
+import { IMPERSONATION_REMOVAL_HOURS, MINIMUM_AGE, POLICIES_UPDATED, URGENT_REMOVAL_HOURS } from "./site-facts";
 
 /** What nobody may do on NeuraTalk: people, groups, status, businesses. Part of the Terms. */
 export default function CommunityGuidelinesPage() {
@@ -76,8 +76,8 @@ export default function CommunityGuidelinesPage() {
         <li>In the app: open the chat → menu → <strong>Report</strong>, or tap and hold a message. You can also block the person; they won't be
           able to call or message you.</li>
         <li>On the web: the <Link href="/report-abuse">Report Abuse</Link> page.</li>
-        <li>Complaints about intimate images or impersonation of you are acted on within {URGENT_REMOVAL_HOURS} hours of receiving them, as
-          Indian law requires. Other complaints follow the timelines on our <Link href="/grievance">Grievance</Link> page.</li>
+        <li>Complaints about intimate images or a deepfake of you are acted on within {URGENT_REMOVAL_HOURS} hours, and impersonation within{" "}
+          {IMPERSONATION_REMOVAL_HOURS} hours, as Indian law requires. Other complaints follow the timelines on our <Link href="/grievance">Grievance</Link> page.</li>
       </ul>
       <p>
         Calls and normal chats on NeuraTalk are processed on our servers for translation and are <strong>not</strong> end-to-end encrypted

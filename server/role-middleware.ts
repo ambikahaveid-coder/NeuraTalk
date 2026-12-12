@@ -368,6 +368,10 @@ export async function createSession(
 
     logger.debug("Session", `Session created for user ${userId}`);
     alertNewBrowserSignIn(userId, userAgent);
+    if (isBrowserAgent(userAgent)) {
+      // Before the new token is handed out, so the limit holds the moment login returns.
+      await import("./modules/compliance/sim-binding").then((m) => m.enforceLinkedDeviceLimit(userId)).catch(() => undefined);
+    }
     return token;
   } catch (error) {
     logger.error("Session", "Failed to create session", error as Error);
@@ -420,6 +424,12 @@ export async function getSessionDetails(
         requestedTenantSlug: options.requestedTenantSlug,
       });
       return null;
+    }
+
+    // Risk-based logout (DoT directions): linked browser logins can be given a maximum age.
+    if (isBrowserAgent(session.userAgent)) {
+      const { expireOldLinkedSession } = await import("./modules/compliance/sim-binding");
+      if (await expireOldLinkedSession(session.id, session.userAgent).catch(() => false)) return null;
     }
 
     // Keep the window this session was created with (long for app users,
@@ -552,6 +562,8 @@ export async function loadUser(
       next();
       return;
     }
+    // Which login this request came on (SIM re-linking needs a fresh one).
+    (req as Request & { authSession?: { id: number; createdAt: Date | null } }).authSession = { id: session.id, createdAt: session.createdAt ?? null };
 
     const user = await db.query.users.findFirst({
       where: eq(users.id, session.userId),

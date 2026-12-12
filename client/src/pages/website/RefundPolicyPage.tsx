@@ -56,7 +56,7 @@ export default function RefundPolicyPage() {
 
           <h2>5. If you disagree</h2>
           <p>
-            Write to our Grievance Officer at {COMPANY.email}; we acknowledge within 24 hours and aim to resolve within 15 days. You can also
+            Write to our Grievance Officer at {COMPANY.email}; we acknowledge within 24 hours and resolve within 7 days. You can also
             approach a consumer commission under the Consumer Protection Act, 2019, or your bank for a chargeback.
           </p>
           <p>See also our <Link href="/cancellation-policy">Cancellation Policy</Link> and <Link href="/terms">Terms of Service</Link>.</p>

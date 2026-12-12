@@ -172,7 +172,7 @@ export default function PrivacyPage() {
             <p className="font-semibold">Grievance Officer, {COMPANY.legalName}</p>
             <p>{COMPANY.address}</p>
             <p>Email: {COMPANY.email} (subject "Privacy" or "Grievance") · Phone: {COMPANY.phone}</p>
-            <p>We acknowledge within 24 hours and aim to resolve within 15 days.</p>
+            <p>We acknowledge within 24 hours and resolve within 7 days (requests to see, correct or delete your data: within 15 days).</p>
           </div>
           <p className="text-sm">See also: <Link href="/terms">Terms of Service</Link> · <Link href="/data-retention">Data Retention</Link> · <Link href="/cookie-policy">Cookie Policy</Link></p>
         </div>

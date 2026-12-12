@@ -60,7 +60,7 @@ export const CALL_TEXT_RETENTION_DAYS = 30;
 export const LEGAL_UPDATED = "1 November 2026";
 
 /** Last full review of the policies (database moved to India, free AI minutes, pay-first billing). */
-export const POLICIES_UPDATED = "14 November 2026";
+export const POLICIES_UPDATED = "12 December 2026";
 
 /** Minimum age to use NeuraTalk (Terms, Privacy, Age policy). */
 export const MINIMUM_AGE = 18;
@@ -68,8 +68,16 @@ export const MINIMUM_AGE = 18;
 /** server/modules/campaigns/frequency.ts DEFAULT_CUSTOMER_MARKETING_CAP_PER_DAY */
 export const MARKETING_CAP_PER_DAY = 3;
 
-/** Grievance timelines we commit to (IT Rules 2021 and DPDP Act). */
+/**
+ * Grievance timelines: IT Rules 2021 as amended by the IT Amendment Rules 2026 (in force 20 Feb 2026).
+ * Must match server/modules/compliance/grievance-rules.ts LEGAL_MAX. Complaints get a number at once
+ * (that is the acknowledgement), so GRIEVANCE_ACK_HOURS is a ceiling for emails we receive by hand.
+ */
 export const GRIEVANCE_ACK_HOURS = 24;
-export const GRIEVANCE_RESOLVE_DAYS = 15;
-/** IT Rules 2021 r.3(2)(b): content showing a person's private area or impersonating them, removed within 24 hours of a complaint. */
-export const URGENT_REMOVAL_HOURS = 24;
+export const GRIEVANCE_RESOLVE_DAYS = 7;
+/** Intimate images, sexual content or a deepfake of a person, and child sexual abuse material: removed within 2 hours of a complaint. */
+export const URGENT_REMOVAL_HOURS = 2;
+/** Impersonation and other urgent removal requests. */
+export const IMPERSONATION_REMOVAL_HOURS = 36;
+/** A court order or a lawful government direction. */
+export const GOVERNMENT_ORDER_HOURS = 3;

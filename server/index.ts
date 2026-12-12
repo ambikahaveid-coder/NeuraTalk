@@ -495,6 +495,10 @@ app.use((req, res, next) => {
     await ensureNameReviewTable();
     const { ensureTaxInvoiceColumns } = await import("./modules/billing/tax-invoices");
     await ensureTaxInvoiceColumns();
+    const { ensureGrievanceColumns } = await import("./modules/compliance/grievances");
+    await ensureGrievanceColumns();
+    const { ensureSimBindingTable } = await import("./modules/compliance/sim-binding");
+    await ensureSimBindingTable();
     const { ensureAutoResponderTables } = await import("./modules/messaging/auto-responders");
     await ensureAutoResponderTables();
     const { ensureAutomationAdminTables } = await import("./modules/messaging/automation-admin");
@@ -604,6 +608,8 @@ app.use((req, res, next) => {
   await runStartupPhase("webhook retry scheduler", async () => {
     const { startWebhookRetryScheduler } = await import("./modules/webhooks/service");
     startWebhookRetryScheduler();
+    const { startGrievanceScheduler } = await import("./modules/compliance/grievances");
+    startGrievanceScheduler();
   }, { optional: true, skip: isStartupSubsystemDisabled("cleanup_scheduler") });
 
   await runStartupPhase("campaign scheduler", async () => {

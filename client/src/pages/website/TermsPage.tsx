@@ -199,8 +199,8 @@ export default function TermsPage() {
             <li>Please talk to us first — most problems are solved quickly. If a dispute isn't resolved within 30 days, it will go to arbitration in
               Guntur, Andhra Pradesh, under the Arbitration and Conciliation Act, 1996, in English — unless the law gives you the right to go to a
               consumer commission.</li>
-            <li>Grievance Officer: write to {COMPANY.email} with "Grievance" in the subject. We acknowledge within 24 hours and aim to resolve within
-              15 days, as the Information Technology Rules, 2021 require. Details are on the <Link href="/grievance">Grievance</Link> page.</li>
+            <li>Grievance Officer: write to {COMPANY.email} with "Grievance" in the subject. We acknowledge within 24 hours and resolve within
+              7 days, as the Information Technology Rules (as amended in 2026) require. Details are on the <Link href="/grievance">Grievance</Link> page.</li>
           </ul>
 
           <h2>16. The rest</h2>

@@ -38,13 +38,16 @@ import { BusinessGroupsAdminSection } from "./admin/BusinessGroupsAdminSection";
 import { AppealsAdminSection } from "./admin/AppealsAdminSection";
 import { NameReviewsAdminSection } from "./admin/NameReviewsAdminSection";
 import { PenLine as NameReviewIcon } from "lucide-react";
+import { Gavel, Smartphone as SimIcon } from "lucide-react";
 import { AssistantAdminSection } from "./admin/AssistantAdminSection";
 import { MessageCreditsAdminSection } from "./admin/MessageCreditsAdminSection";
+import { GrievancesAdminSection } from "./admin/GrievancesAdminSection";
+import { SimBindingAdminSection } from "./admin/SimBindingAdminSection";
 import { PartnersAdminSection } from "./admin/PartnersAdminSection";
 import { LogoWithIcon } from "@/components/Logo";
 import { QUALITY_LABEL, NOTICE_LABEL, rupees, type AccountHealth, type PolicyNotice } from "@/lib/account-health";
 
-type Section = "overview" | "companies" | "users" | "billing" | "analytics" | "calls" | "languages" | "integrations" | "feature-flags" | "legal" | "support" | "health" | "sla" | "abuse" | "voices" | "payments" | "audit" | "settings" | "compliance" | "platform-settings" | "webhooks" | "tenants" | "diagnostics" | "communication-api" | "locations" | "phone-lines" | "bots-api" | "business-ads" | "business-groups" | "appeals" | "name-reviews" | "ai-assistant" | "message-credits" | "partners";
+type Section = "overview" | "companies" | "users" | "billing" | "analytics" | "calls" | "languages" | "integrations" | "feature-flags" | "legal" | "support" | "health" | "sla" | "abuse" | "voices" | "payments" | "audit" | "settings" | "compliance" | "platform-settings" | "webhooks" | "tenants" | "diagnostics" | "communication-api" | "locations" | "phone-lines" | "bots-api" | "business-ads" | "business-groups" | "appeals" | "name-reviews" | "ai-assistant" | "message-credits" | "partners" | "grievances" | "sim-binding";
 
 const menuItems: { id: Section; label: string; icon: React.ReactNode; group?: string }[] = [
   { id: "overview", label: "Overview", icon: <LayoutDashboard className="w-4 h-4" />, group: "Dashboard" },
@@ -78,6 +81,8 @@ const menuItems: { id: Section; label: string; icon: React.ReactNode; group?: st
   { id: "diagnostics", label: "Diagnostics", icon: <HeartPulse className="w-4 h-4" />, group: "System" },
   { id: "compliance", label: "Compliance", icon: <Shield className="w-4 h-4" />, group: "System" },
   { id: "abuse", label: "Abuse Reports", icon: <Shield className="w-4 h-4" />, group: "System" },
+  { id: "grievances", label: "Grievances", icon: <Gavel className="w-4 h-4" />, group: "System" },
+  { id: "sim-binding", label: "SIM binding", icon: <SimIcon className="w-4 h-4" />, group: "System" },
   { id: "voices", label: "Voice Clones", icon: <Users className="w-4 h-4" />, group: "System" },
   { id: "audit", label: "Audit Logs", icon: <History className="w-4 h-4" />, group: "System" },
   { id: "settings", label: "Settings", icon: <Settings className="w-4 h-4" />, group: "System" },
@@ -176,7 +181,7 @@ export default function SuperAdminDashboard() {
               <div className="min-w-0">
               <h1 className="text-2xl font-bold" data-testid="text-admin-section-title">{activeItem?.label ?? "Overview"}</h1>
               <p className="text-sm text-muted-foreground">
-                {{ overview: "Platform overview and quick actions", companies: "Manage B2B company accounts", tenants: "Per-tenant database isolation, security policy & health", users: "Manage platform users & role assignments", billing: "Revenue plans, subscriptions & invoices", payments: "Payment gateway configuration", analytics: "Platform metrics, charts & reports", calls: "View all call logs & quality metrics", languages: "Manage supported translation languages", integrations: "Enterprise API keys & third-party configs", webhooks: "Per-company webhook endpoints", "communication-api": "Communication API sessions & pricing", "phone-lines": "Exotel line, incoming calls and business numbers", "bots-api": "Company auto-reply bots and API sending: usage and pause", "business-ads": "Review click-to-chat ads before customers see them", "business-groups": "Groups businesses run with customers: suspend or clear", appeals: "Businesses asking you to review a rejected template or an account decision", "name-reviews": "Business display name changes waiting for your review", "ai-assistant": "AI assistant plans, subscriptions and payments","message-credits": "Confirm business payments for credit and plans, packs and special rates", partners: "Resellers selling NeuraTalk Business under their own brand", locations: "Countries, states, cities & pincodes", "feature-flags": "Toggle platform features & rollout control", "platform-settings": "Generic platform key/value configuration", legal: "Legal documents, privacy policy & terms", support: "Support contacts & help resources", health: "Real-time system health & service status", sla: "Availability, latency & throughput SLAs", diagnostics: "Active translator bots & live pipeline test", compliance: "Backup jobs & data residency policies", abuse: "Review and act on user-submitted reports", voices: "Voices people recorded for translated calls", audit: "System activity and audit trail", settings: "Platform-wide configuration" }[activeSection]}
+                {{ overview: "Platform overview and quick actions", companies: "Manage B2B company accounts", tenants: "Per-tenant database isolation, security policy & health", users: "Manage platform users & role assignments", billing: "Revenue plans, subscriptions & invoices", payments: "Payment gateway configuration", analytics: "Platform metrics, charts & reports", calls: "View all call logs & quality metrics", languages: "Manage supported translation languages", integrations: "Enterprise API keys & third-party configs", webhooks: "Per-company webhook endpoints", "communication-api": "Communication API sessions & pricing", "phone-lines": "Exotel line, incoming calls and business numbers", "bots-api": "Company auto-reply bots and API sending: usage and pause", "business-ads": "Review click-to-chat ads before customers see them", "business-groups": "Groups businesses run with customers: suspend or clear", appeals: "Businesses asking you to review a rejected template or an account decision", "name-reviews": "Business display name changes waiting for your review", "ai-assistant": "AI assistant plans, subscriptions and payments","message-credits": "Confirm business payments for credit and plans, packs and special rates", partners: "Resellers selling NeuraTalk Business under their own brand", locations: "Countries, states, cities & pincodes", "feature-flags": "Toggle platform features & rollout control", "platform-settings": "Generic platform key/value configuration", legal: "Legal documents, privacy policy & terms", support: "Support contacts & help resources", health: "Real-time system health & service status", sla: "Availability, latency & throughput SLAs", diagnostics: "Active translator bots & live pipeline test", compliance: "Backup jobs & data residency policies", abuse: "Review and act on user-submitted reports", grievances: "Complaints with their legal deadlines, court / government orders", "sim-binding": "SIM checks and browser logins (DoT telecom rules)", voices: "Voices people recorded for translated calls", audit: "System activity and audit trail", settings: "Platform-wide configuration" }[activeSection]}
               </p>
               </div>
             </div>
@@ -227,6 +232,8 @@ export default function SuperAdminDashboard() {
           {activeSection === "diagnostics" && <DiagnosticsSection />}
           {activeSection === "compliance" && <ComplianceSection />}
           {activeSection === "abuse" && <AbuseReportsSection />}
+          {activeSection === "grievances" && <GrievancesAdminSection />}
+          {activeSection === "sim-binding" && <SimBindingAdminSection />}
           {activeSection === "voices" && <VoiceClonesSection />}
           {activeSection === "payments" && <PaymentGatewaysSection />}
           {activeSection === "platform-settings" && <PlatformSettingsSection />}

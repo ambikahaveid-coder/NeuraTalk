@@ -856,7 +856,9 @@ export function registerProductionRoutes(app: Express): void {
         status: "pending",
       }).returning({ id: abuseReports.id });
       logger.info("ProductionRoutes", "Public abuse report submitted", { reportId: report.id, category: parsed.data.category });
-      res.json({ success: true, reportId: report.id });
+      const { stampGrievance } = await import("./modules/compliance/grievances");
+      const g = await stampGrievance(report.id, parsed.data.category, `${parsed.data.description} ${parsed.data.evidence ?? ""}`, { reporterEmail: parsed.data.reporterEmail || null });
+      res.json({ success: true, reportId: report.id, ticketRef: g?.ticketRef ?? null, dueBy: g?.dueAt ?? null, type: g?.label ?? null });
     } catch (err) {
       logger.error("ProductionRoutes", "Public abuse report failed", err as Error);
       res.status(500).json({ success: false, message: "Could not send the report. Please email us instead." });
@@ -894,10 +896,14 @@ export function registerProductionRoutes(app: Express): void {
         category: input.category,
       });
       
+      const { stampGrievance } = await import("./modules/compliance/grievances");
+      const g = await stampGrievance(report.id, input.category, input.description);
       res.json({
         success: true,
-        message: "Thank you for your report. We will review it shortly.",
+        message: g ? `Complaint ${g.ticketRef} received. We'll act on it by ${g.dueAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}.` : "Thank you for your report. We will review it shortly.",
         reportId: report.id,
+        ticketRef: g?.ticketRef ?? null,
+        dueBy: g?.dueAt ?? null,
       });
     } catch (err) {
       if (err instanceof z.ZodError) {

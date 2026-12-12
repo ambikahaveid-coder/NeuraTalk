@@ -117,6 +117,8 @@ import { registerBusinessVerificationRoutes } from "./modules/business-verificat
 import { registerNameReviewRoutes } from "./modules/business-profile/name-review";
 import { registerTemplateLimitRoutes } from "./modules/templates/limits";
 import { registerTaxInvoiceRoutes } from "./modules/billing/tax-invoices";
+import { registerGrievanceRoutes } from "./modules/compliance/grievances";
+import { registerSimBindingRoutes } from "./modules/compliance/sim-binding";
 import { registerMarketingRoutes } from "./modules/marketing/routes";
 import { registerEnterpriseHubRoutes } from "./modules/enterprise-hub/routes";
 import { registerEnterpriseAIOverlayRoutes } from "./enterprise/routes";
@@ -277,6 +279,8 @@ export async function registerRoutes(
   registerNameReviewRoutes(app);
   registerTemplateLimitRoutes(app);
   registerTaxInvoiceRoutes(app);
+  registerGrievanceRoutes(app);
+  registerSimBindingRoutes(app);
   registerMarketingRoutes(app); console.log("[Routes] ✓ Business marketing reporting routes (Phase 8B-R0)");
   registerEnterpriseHubRoutes(app); console.log("[Routes] ✓ Enterprise Hub routes (existing number integration)");
   registerEnterpriseAIOverlayRoutes(app); console.log("[Routes] ✓ Enterprise AI Overlay routes (sessions, SIP health, agent assist)");

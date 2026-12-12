@@ -122,7 +122,7 @@ export default function LegalNoticePage() {
             <p><strong>Name:</strong> Grievance Officer, Mindwhile IT Solutions Pvt Ltd</p>
             <p><strong>Email:</strong> support@mindwhile.com</p>
             <p><strong>Address:</strong> 4th Floor, Mayuri Tech Park, Mangalagiri, Guntur, AP 522503</p>
-            <p><strong>Response Time:</strong> Complaints acknowledged within 24 hours; resolved within 15 days</p>
+            <p><strong>Response Time:</strong> Complaints acknowledged at once (complaint number) or within 24 hours by email; resolved within 7 days</p>
           </div>
 
           <h2>9. Data Protection Officer</h2>

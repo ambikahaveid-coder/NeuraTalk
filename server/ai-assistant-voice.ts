@@ -297,6 +297,7 @@ class AssistantCall {
     });
     room.on(RoomEvent.Disconnected, () => void this.finish("room closed", false));
     await room.connect(url, await at.toJwt(), { autoSubscribe: true, dynacast: false });
+    void import("./modules/compliance/ai-label").then((m) => m.labelSyntheticParticipant(room.localParticipant, { ai_role: "assistant" })).catch(() => undefined);
     if (Array.from(room.remoteParticipants.values()).some((p) => p.identity === String(this.input.calleeUserId))) {
       throw new Error("OWNER_ALREADY_IN_CALL");
     }

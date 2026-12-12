@@ -544,6 +544,8 @@ class LiveKitRealtimeTranslatorBot {
       dynacast: true,
     });
     logger.info("TranslatorBot", `[translator-diag] LiveKit CONNECT RESOLVED`, { callId: this.callId });
+    // Machine-readable "this voice is AI-generated" (IT Rules 2026), fire-and-forget.
+    void import("./modules/compliance/ai-label").then((m) => m.labelSyntheticParticipant(room.localParticipant, { ai_role: "translator" })).catch(() => undefined);
 
     // Stopped while still connecting (startup timeout, call ended): leave at
     // once. Otherwise a closed bot sits in the room looking present while

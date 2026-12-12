@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import { requireSimLinked } from "../compliance/sim-binding";
 import { loadUser, requireAnyPermission, requireAuth, requireSuperAdmin } from "../../role-middleware";
 import { requireActiveSubscription, requireBusinessBillingForCalls, warnLowBalance } from "../../usage-enforcement";
 import { PERMISSIONS } from "@shared/schema";
@@ -24,6 +25,7 @@ export function registerCallsRoutes(app: Express): void {
     "/api/calls/create",
     loadUser,
     requireAuth,
+    requireSimLinked,
     requireCallAccess,
     requireBusinessBillingForCalls,
     warnLowBalance,

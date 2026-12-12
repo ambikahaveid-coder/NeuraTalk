@@ -12,6 +12,8 @@ import '../services/call_readiness.dart';
 import '../services/voice_consent.dart';
 import '../services/invite_links.dart';
 import '../widgets/chat_wallpaper.dart';
+import '../services/sim_binding.dart';
+import '../providers/auth_provider.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -20,7 +22,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   // A messenger opens on its conversations; Home stays one tap away.
   int _index = 1;
   final Set<int> _visited = {0, 1};
@@ -40,6 +42,9 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // SIM binding: is this number's SIM still in the phone? (at start, on resume, at least daily)
+    SimBinding.instance.start();
     // Chat wallpapers are kept on the server, the same on every device.
     WallpaperStore.instance.load(force: true);
     // A group invite link that opened the app (neuratalk.in/g/… or neuratalk://g/…).
@@ -62,15 +67,32 @@ class _MainShellState extends State<MainShell> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    SimBinding.instance.stop();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) SimBinding.instance.onResume();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final selected = AppColors.cyan;
     final unselected = AppColors.textSecondary;
     final unread = context.select<PersonalChatProvider, int>((p) => p.totalUnread);
     return Scaffold(
-      body: _VisitedTabs(
-        visited: _visited,
-        child: IndexedStack(index: _index, children: _screens),
-      ),
+      body: Column(children: [
+        SimBindingBanner(onSignInAgain: () => context.read<AuthProvider>().logout()),
+        Expanded(
+          child: _VisitedTabs(
+            visited: _visited,
+            child: IndexedStack(index: _index, children: _screens),
+          ),
+        ),
+      ]),
       bottomNavigationBar: NavigationBarTheme(
         data: NavigationBarThemeData(
           backgroundColor: AppColors.background,

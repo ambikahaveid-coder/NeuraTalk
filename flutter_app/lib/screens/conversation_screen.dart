@@ -123,8 +123,19 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
   }
 
   Future<void> _showReportDialog() async {
-    const categories = ['harassment', 'spam', 'fraud', 'inappropriate', 'other'];
-    String selected = categories.first;
+    // Values the server understands; intimate images / deepfakes go on a 2-hour clock, impersonation 36 hours.
+    const categories = {
+      'harassment': 'Harassment or threats',
+      'spam': 'Spam',
+      'fraud': 'Fraud or scam',
+      'impersonation': 'Pretending to be me / someone else',
+      'intimate_images': 'Intimate or sexual images of me',
+      'deepfake': 'Deepfake or fake AI voice of me',
+      'child_sexual_abuse': 'Child abuse material',
+      'inappropriate': 'Something else inappropriate',
+      'other': 'Other',
+    };
+    String selected = categories.keys.first;
     final descCtrl = TextEditingController();
 
     final submitted = await showDialog<bool>(
@@ -141,7 +152,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                 value: selected,
                 dropdownColor: AppColors.surface,
                 isExpanded: true,
-                items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: TextStyle(color: AppColors.ink)))).toList(),
+                items: categories.entries.map((c) => DropdownMenuItem(value: c.key, child: Text(c.value, style: TextStyle(color: AppColors.ink)))).toList(),
                 onChanged: (v) => setDialogState(() => selected = v ?? selected),
               ),
               const SizedBox(height: 12),
@@ -170,13 +181,19 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
     if (submitted != true || !mounted) return;
     final peerId = _peerId;
     try {
-      await ApiService.post('/api/abuse/report', {
+      final res = await ApiService.post('/api/abuse/report', {
         'reportedUserId': peerId,
         'reportedEntityType': 'user',
         'category': selected,
         if (descCtrl.text.trim().isNotEmpty) 'description': descCtrl.text.trim(),
       });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report submitted. Thank you.')));
+      final ref = res['ticketRef'];
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(ref != null ? '${res['message'] ?? 'Complaint received.'} Keep this number: $ref' : 'Report submitted. Thank you.'),
+        ));
+      }
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not submit report.')));
     }

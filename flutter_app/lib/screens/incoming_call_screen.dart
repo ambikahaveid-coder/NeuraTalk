@@ -270,7 +270,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                           style: TextStyle(color: AppColors.onAccent, fontWeight: FontWeight.w600)),
                     )
                   else
-                    const LiveBadge(onDark: true, label: 'Live translation on'),
+                    const LiveBadge(onDark: true, label: 'Live translation on · AI voice'),
                   const Spacer(flex: 3),
                   // Busy? The AI assistant answers, says it is your assistant, and takes the message.
                   if (!session.isGroup && !_assistantTalking)

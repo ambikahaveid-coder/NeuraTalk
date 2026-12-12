@@ -104,6 +104,8 @@ type Msg = {
   text: string; original?: string | null; senderName?: string | null;
   attachmentUrl?: string | null; attachmentTitle?: string | null; attachmentMime?: string | null; attachmentSize?: number | null;
   poll?: WebPoll | null; contact?: WebContact | null; viewOnce?: boolean; viewOnceOpened?: boolean; isDeleted?: boolean;
+  /** Written by an AI assistant (labelled, IT Rules 2026). */
+  assistant?: boolean;
 };
 
 // ---------------------------------------------------------------- page
@@ -350,6 +352,7 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
       text: m.displayContent ?? m.originalContent ?? "", original: m.showingTranslated ? m.originalContent : null,
       attachmentUrl: m.attachmentUrl, attachmentTitle: m.attachmentTitle, attachmentMime: m.attachmentMime, attachmentSize: m.attachmentSize,
       poll: m.poll, contact: m.contact, viewOnce: m.viewOnce, viewOnceOpened: m.viewOnceOpened, isDeleted: m.isDeleted,
+      assistant: m.metadata?.assistant === true,
     }));
   }, [detail.data, isGroup, user?.id]);
 
@@ -440,6 +443,7 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
                 ) : (
                   <div className={cn("max-w-[70%] rounded-lg px-2.5 pt-1.5 pb-1 shadow-sm text-sm", m.isOwn ? "bg-primary/15 dark:bg-primary/25 rounded-tr-none" : "bg-background rounded-tl-none")} data-testid={`web-msg-${key}`}>
                     {showName && <p className="text-xs font-semibold text-primary">{m.senderName}</p>}
+                    {m.assistant && !m.isDeleted && <p className="text-[11px] font-semibold text-primary" data-testid={`web-msg-ai-${key}`}>{m.isOwn ? "Sent by your AI assistant" : "AI assistant"}</p>}
                     <Body m={m} />
                     {m.original && !m.isDeleted && (
                       <button type="button" className="block text-[11px] text-primary mt-0.5" onClick={() => setShowOriginal((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; })}>

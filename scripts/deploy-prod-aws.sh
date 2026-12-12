@@ -63,6 +63,21 @@ c.environment=(c.environment||[]).filter(e=>!["ENABLE_STARTUP_SEEDING","APP_BASE
 c.environment.push({name:"ENABLE_STARTUP_SEEDING",value:"true"},{name:"APP_BASE_URL",value:"https://neuratalk.in"});
 fs.writeFileSync("td.json",JSON.stringify(td));' "$IMAGE"
 NEW=$(aws ecs register-task-definition --cli-input-json file://td.json --query taskDefinition.taskDefinitionArn --output text)
+
+# CERT-In (April 2022 directions): ICT logs must be kept for at least 180 days, inside India.
+# Keep the server log group for 365 days; never shorten a longer setting. Non-fatal if the deploy role lacks rights.
+LOG_GROUP=$(node -e 'const td=JSON.parse(require("fs").readFileSync("td.json","utf8"));process.stdout.write(td.containerDefinitions[0].logConfiguration?.options?.["awslogs-group"]||"")')
+if [ -n "$LOG_GROUP" ]; then
+  KEEP=$(aws logs describe-log-groups --log-group-name-prefix "$LOG_GROUP" \
+    --query "logGroups[?logGroupName=='$LOG_GROUP'].retentionInDays | [0]" --output text 2>/dev/null || echo "unknown")
+  if [ "$KEEP" = "None" ] || [ "$KEEP" = "unknown" ] || [ "$KEEP" -ge 180 ] 2>/dev/null; then
+    echo "    Log group $LOG_GROUP keeps logs: ${KEEP/None/forever} days"
+  else
+    aws logs put-retention-policy --log-group-name "$LOG_GROUP" --retention-in-days 365 \
+      && echo "    Log group $LOG_GROUP retention raised from $KEEP to 365 days (CERT-In)" \
+      || echo "::warning::Could not set 365-day retention on $LOG_GROUP — set it by hand (CERT-In needs 180 days)"
+  fi
+fi
 rm -f td.json
 echo "    $NEW  (previous: $CUR)"
 

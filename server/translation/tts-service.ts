@@ -37,6 +37,9 @@ export function buildTtsReadyEvent(input: TtsReadyEventInput) {
     deliveryMode: input.deliveryMode || "session_injected",
     replaceOriginalVoice: input.replaceOriginalVoice === true,
     translationMode: input.translationMode,
+    // Synthetic audio label (IT Rules 2026): the listener's app shows "AI voice".
+    synthetic: true,
+    aiLabel: "AI-generated voice",
   };
 }
 

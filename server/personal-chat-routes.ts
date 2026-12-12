@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { requireSimLinked } from "./modules/compliance/sim-binding";
 import { publicName } from "./user-display";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -872,7 +873,7 @@ export function sendPersonalMessage(user: AuthedRequest["user"], threadId: numbe
   return runHandler((req, res) => sendMessageHandler(req, res, extraMetadata), user, { threadId: String(threadId) }, body);
 }
 
-router.post("/api/personal-chats/:threadId/messages", requireAuth, personalChatSendLimiter, (req: AuthedRequest, res: Response) => sendMessageHandler(req, res));
+router.post("/api/personal-chats/:threadId/messages", requireAuth, requireSimLinked, personalChatSendLimiter, (req: AuthedRequest, res: Response) => sendMessageHandler(req, res));
 
 async function sendMessageHandler(req: AuthedRequest, res: Response, serverMetadata: Record<string, unknown> = {}) {
   try {

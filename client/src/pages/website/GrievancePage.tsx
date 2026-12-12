@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { LegalPage } from "./LegalPage";
-import { COMPANY, GRIEVANCE_ACK_HOURS, GRIEVANCE_RESOLVE_DAYS, POLICIES_UPDATED, URGENT_REMOVAL_HOURS } from "./site-facts";
+import { COMPANY, GRIEVANCE_ACK_HOURS, GRIEVANCE_RESOLVE_DAYS, POLICIES_UPDATED, URGENT_REMOVAL_HOURS, IMPERSONATION_REMOVAL_HOURS, GOVERNMENT_ORDER_HOURS } from "./site-facts";
 
 /** Grievance redressal (IT Rules 2021, DPDP Act 2023, Consumer Protection E-Commerce Rules 2020). */
 export default function GrievancePage() {
@@ -28,9 +28,11 @@ export default function GrievancePage() {
           <tr><th className="border p-2 text-left">Step</th><th className="border p-2 text-left">Our commitment</th></tr>
         </thead>
         <tbody>
-          <tr><td className="border p-2">Acknowledge your complaint</td><td className="border p-2">Within {GRIEVANCE_ACK_HOURS} hours</td></tr>
+          <tr><td className="border p-2">Acknowledge your complaint</td><td className="border p-2">At once in the app or on the Report Abuse page (you get a complaint number like GRV-2612-000123); within {GRIEVANCE_ACK_HOURS} hours for email</td></tr>
           <tr><td className="border p-2">Resolve it</td><td className="border p-2">Within {GRIEVANCE_RESOLVE_DAYS} days</td></tr>
-          <tr><td className="border p-2">Remove intimate images shared without consent, or content impersonating you</td><td className="border p-2">Within {URGENT_REMOVAL_HOURS} hours of your complaint</td></tr>
+          <tr><td className="border p-2">Remove intimate or sexual images of you, a deepfake of you, or child sexual abuse material</td><td className="border p-2">Within {URGENT_REMOVAL_HOURS} hours of your complaint</td></tr>
+          <tr><td className="border p-2">Remove content or an account impersonating you</td><td className="border p-2">Within {IMPERSONATION_REMOVAL_HOURS} hours of your complaint</td></tr>
+          <tr><td className="border p-2">Act on a court order or a lawful government direction</td><td className="border p-2">Within {GOVERNMENT_ORDER_HOURS} hours</td></tr>
         </tbody>
       </table>
 
@@ -42,6 +44,7 @@ export default function GrievancePage() {
       </ul>
       <p>
         Faster in the app: open the chat → menu → <strong>Report</strong>. On the web: <Link href="/report-abuse">Report Abuse</Link>.
+        Either way you get a complaint number at once; check its status on the Report Abuse page.
       </p>
 
       <h2>5. If you are not satisfied</h2>

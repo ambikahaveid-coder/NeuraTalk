@@ -502,6 +502,12 @@ export default function JoinCall() {
 
   return (
     <div className="min-h-screen bg-gray-900 relative overflow-hidden" data-testid="join-call-active">
+      {roomInfo?.translationEnabled && (
+        // IT Rules 2026: AI-generated (synthetic) audio must be clearly labelled.
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white" data-testid="ai-voice-label">
+          AI voice · translated speech you hear is AI-generated
+        </div>
+      )}
       <div className="absolute inset-0">
         {(roomInfo?.callType === "video" || roomInfo?.callType === "f2f") ? (
           <video

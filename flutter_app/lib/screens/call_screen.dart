@@ -1182,6 +1182,15 @@ class _CallScreenState extends State<CallScreen> {
             else
               const LiveBadge(onDark: true, label: 'Live translation on'),
           ]),
+          const SizedBox(height: 6),
+          // IT Rules 2026: synthetic (AI-generated) audio must be clearly labelled.
+          Container(
+            key: const Key('ai-voice-label'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(12)),
+            child: const Text('AI voice · the translated voice you hear is AI-generated',
+                textAlign: TextAlign.center, style: TextStyle(color: Color(0xD9FFFFFF), fontSize: 12, fontWeight: FontWeight.w600)),
+          ),
           const SizedBox(height: 10),
           if (_transcript.isEmpty)
             const Padding(
