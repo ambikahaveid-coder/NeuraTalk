@@ -111,7 +111,7 @@ class _CallsScreenState extends State<CallsScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.only(bottom: 96),
           children: [
-            if (_calls.isNotEmpty) ...[_searchBox(), _filters()],
+            if (_calls.isNotEmpty) ...[NtSearchField(controller: _search, hint: 'Search calls', onChanged: (v) => setState(() => _query = v)), _filters()],
             if (_show == _Show.all && _query.trim().isEmpty) _shortcuts(),
             ..._list(),
           ],
@@ -130,67 +130,9 @@ class _CallsScreenState extends State<CallsScreen> {
     );
   }
 
-  Widget _searchBox() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-        child: TextField(
-          controller: _search,
-          onChanged: (v) => setState(() => _query = v),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: 'Search calls',
-            prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
-            suffixIcon: _query.isEmpty
-                ? null
-                : IconButton(
-                    icon: Icon(Icons.close, color: AppColors.textMuted),
-                    tooltip: 'Clear search',
-                    onPressed: () => setState(() {
-                      _search.clear();
-                      _query = '';
-                    }),
-                  ),
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.surfaceElevated,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide(color: AppColors.cyan, width: 1.5)),
-          ),
-        ),
-      );
-
   Widget _filters() {
-    Widget chip(_Show value, String label, {int count = 0}) {
-      final selected = _show == value;
-      final fg = selected ? AppColors.onAccent : AppColors.ink;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Semantics(
-          selected: selected,
-          button: true,
-          child: Material(
-            color: selected ? AppColors.cyan : AppColors.surface,
-            shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.cyan : AppColors.border)),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: () => setState(() => _show = value),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(label, style: TextStyle(color: fg, fontSize: 14.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
-                  if (count > 0) ...[
-                    const SizedBox(width: 6),
-                    Text('$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
-                  ],
-                ]),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
+    Widget chip(_Show value, String label, {int count = 0}) =>
+        NtFilterPill(label: label, count: count, selected: _show == value, onTap: () => setState(() => _show = value));
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),

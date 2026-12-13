@@ -103,10 +103,17 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
     );
   }
 
+  Widget _iconTile(IconData icon) => Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(13)),
+        child: Icon(icon, color: AppColors.cyan, size: 23),
+      );
+
   Widget _card({required Widget child, EdgeInsets margin = const EdgeInsets.fromLTRB(16, 12, 16, 0)}) => Container(
         margin: margin,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
         child: child,
       );
 
@@ -177,14 +184,21 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
           child: Text('Balance is low. When it runs out, offers, updates and codes stop sending. Replies to customers who wrote to you stay free.',
               style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         ),
-      _card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Balance', style: TextStyle(color: AppColors.textSecondary)),
-        const SizedBox(height: 4),
-        Text(_rs(d['balancePaise'] as num), style: TextStyle(color: AppColors.ink, fontSize: 32, fontWeight: FontWeight.w800)),
-        if (d['daysLeft'] != null) Text('About ${d['daysLeft']} days at your usual pace', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-        const SizedBox(height: 4),
-        Text('Spent in 30 days: ${_rs(d['spent30dPaise'] as num)}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-      ])),
+      Container(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(gradient: AppColors.brandGradient, borderRadius: BorderRadius.circular(20)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Balance', style: TextStyle(color: AppColors.onAccent, fontSize: 15, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(_rs(d['balancePaise'] as num), style: const TextStyle(color: AppColors.onAccent, fontSize: 36, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(
+            [if (d['daysLeft'] != null) 'About ${d['daysLeft']} days at your usual pace', 'Spent in 30 days: ${_rs(d['spent30dPaise'] as num)}'].join('\n'),
+            style: const TextStyle(color: AppColors.onAccent, fontSize: 14, height: 1.45),
+          ),
+        ]),
+      ),
       _card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Your plan (AI translated calls)', style: TextStyle(color: AppColors.textSecondary)),
         const SizedBox(height: 4),
@@ -212,10 +226,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         Text(_freeRulesText(rates, d['thisMonth'] is Map ? Map<String, dynamic>.from(d['thisMonth'] as Map) : const {}),
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
       ])),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-        child: Text('BUY CREDIT OR A PLAN', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-      ),
+      const NtGroupLabel('BUY CREDIT OR A PLAN'),
       if (!paymentReady)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(
           partner != null
@@ -226,7 +237,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         for (final p in packs)
           ListTile(
             onTap: () => _buy(p),
-            leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.account_balance_wallet_outlined, color: AppColors.cyan)),
+            leading: _iconTile(Icons.account_balance_wallet_outlined),
             title: Text('${p['name']} · ${_rs(p['pricePaise'] as num, digits: 0)}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
             subtitle: Text('You get ${_rs(p['creditPaise'] as num, digits: 0)} credit${((p['bonusPaise'] as num?) ?? 0) > 0 ? ' (+${_rs(p['bonusPaise'] as num, digits: 0)} bonus)' : ''}',
                 style: TextStyle(color: AppColors.textSecondary)),
@@ -234,7 +245,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
           ),
         ListTile(
           onTap: () => _buy(null),
-          leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.edit_outlined, color: AppColors.cyan)),
+          leading: _iconTile(Icons.edit_outlined),
           title: Text('Other amount', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
           subtitle: Text('From ${_rs(((d['customAmount'] as Map)['minPaise'] as num), digits: 0)}', style: TextStyle(color: AppColors.textSecondary)),
           trailing: const Icon(Icons.chevron_right),
@@ -242,7 +253,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         for (final p in plans)
           ListTile(
             onTap: () => _buy(p),
-            leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.call_outlined, color: AppColors.cyan)),
+            leading: _iconTile(Icons.call_outlined),
             title: Text('Plan: ${p['name']} · ${_rs(p['pricePaise'] as num, digits: 0)}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
             subtitle: Text('${p['includedMinutes']} AI minutes · ${p['durationDays']} days', style: TextStyle(color: AppColors.textSecondary)),
             trailing: const Icon(Icons.chevron_right),
@@ -268,16 +279,10 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
           ),
         ),
       if (requests.isNotEmpty) ...[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Text('YOUR PAYMENTS', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-        ),
+        const NtGroupLabel('YOUR PAYMENTS'),
         for (final r in requests) _requestTile(r),
       ],
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-        child: Text('WHERE THE MONEY WENT (30 DAYS)', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-      ),
+      const NtGroupLabel('WHERE THE MONEY WENT (30 DAYS)'),
       if (byCat.isEmpty)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('No paid messages yet.', style: TextStyle(color: AppColors.textSecondary)))
       else

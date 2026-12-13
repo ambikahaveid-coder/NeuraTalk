@@ -31,6 +31,7 @@ import {
 import { eq, and, isNull, desc, ne, inArray, sql } from "drizzle-orm";
 import { findOrCreateCustomerByLinkedUser } from "../customers/service";
 import { pgIntArray } from "./pg-array";
+import { waitingRepliesByConversation } from "./needs-reply";
 import { logger } from "../../observability";
 import { createAuditLog } from "../../audit";
 import { AUDIT_ACTION } from "@shared/schema";
@@ -1133,6 +1134,8 @@ export interface BusinessConversationSummary {
   assignedToUserId: number | null;
   assignedToUsername: string | null;
   lastMessage: { content: string; createdAt: Date } | null;
+  /** Customer messages nobody has answered yet (see needs-reply.ts). */
+  waitingReplies: number;
   createdAt: Date;
 }
 
@@ -1250,6 +1253,7 @@ export async function listBusinessConversations(
       latestByConversation.set(m.conversationId, { content: m.content, createdAt: m.createdAt as Date });
     }
   }
+  const waiting = await waitingRepliesByConversation(conversationIds);
 
   return conversations
     .map((c): BusinessConversationSummary => ({
@@ -1264,6 +1268,7 @@ export async function listBusinessConversations(
       assignedToUserId: c.assignedToUserId,
       assignedToUsername: c.assignedToUserId ? (assigneeUsernameById.get(c.assignedToUserId) ?? null) : null,
       lastMessage: latestByConversation.get(c.conversationId) ?? null,
+      waitingReplies: waiting.get(c.conversationId) ?? 0,
       createdAt: c.createdAt as Date,
     }))
     .sort((a, b) => {
@@ -1302,6 +1307,7 @@ async function summarizeConversation(businessId: number, businessConversationId:
     assignedToUserId: c.assignedToUserId,
     assignedToUsername,
     lastMessage: latest ? { content: latest.content, createdAt: latest.createdAt as Date } : null,
+    waitingReplies: (await waitingRepliesByConversation([c.conversationId])).get(c.conversationId) ?? 0,
     createdAt: c.createdAt as Date,
   };
 }

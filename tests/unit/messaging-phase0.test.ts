@@ -208,6 +208,8 @@ vi.mock("../../server/modules/messaging/template-send", async (importOriginal) =
   serviceWindowForBusinessConversation: vi.fn(async () => ({ open: true, lastCustomerMessageAt: new Date(), closesAt: new Date(Date.now() + 3_600_000) })),
 }));
 vi.mock("../../server/db", () => ({ db: fakeDb }));
+// Raw SQL the fake db cannot run; checked against a real database in tmp/e2e-env/t/142_needs_reply.mjs.
+vi.mock("../../server/modules/messaging/needs-reply", () => ({ waitingRepliesByConversation: vi.fn(async () => new Map()) }));
 
 vi.mock("../../server/observability", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -1274,7 +1276,7 @@ describe("P1-6: claimConversation (self-claim, atomic, unassigned-only)", () => 
     const result = await claimConversation(1, conv.businessConversation.id, 100);
     expect(Object.keys(result).sort()).toEqual([
       "assignedToUserId", "assignedToUsername", "conversationId", "createdAt",
-      "customerAvatarUrl", "customerId", "customerName", "customerPhone", "id", "labels", "lastMessage", "status",
+      "customerAvatarUrl", "customerId", "customerName", "customerPhone", "id", "labels", "lastMessage", "status", "waitingReplies",
     ]);
     expect(result.assignedToUsername).toBe("agent_alice");
   });
@@ -1520,7 +1522,7 @@ describe("P1-7: adminSetConversationAssignment (company_admin/super_admin only, 
     const result = await adminSetConversationAssignment(1, conv.businessConversation.id, 9, 100);
     expect(Object.keys(result).sort()).toEqual([
       "assignedToUserId", "assignedToUsername", "conversationId", "createdAt",
-      "customerAvatarUrl", "customerId", "customerName", "customerPhone", "id", "labels", "lastMessage", "status",
+      "customerAvatarUrl", "customerId", "customerName", "customerPhone", "id", "labels", "lastMessage", "status", "waitingReplies",
     ]);
   });
 

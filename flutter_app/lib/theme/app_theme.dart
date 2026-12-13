@@ -228,6 +228,9 @@ class AppTheme {
         onPrimary: AppColors.onAccent,
         secondary: p.accent,
         onSecondary: AppColors.onAccent,
+        // Soft blue: tonal buttons and selected segments.
+        secondaryContainer: p.blueTint,
+        onSecondaryContainer: isDark ? p.ink : p.accentDark,
         surface: p.surface,
         onSurface: p.ink,
         error: AppColors.red,
@@ -321,11 +324,42 @@ class AppTheme {
           textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: ButtonStyle(
+          textStyle: WidgetStatePropertyAll(const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700)),
+          minimumSize: const WidgetStatePropertyAll(Size(64, 46)),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: p.accent,
+        foregroundColor: AppColors.onAccent,
+        elevation: 2,
+        // Round when only an icon, a pill with text.
+        shape: const StadiumBorder(),
+        extendedTextStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: link,
+        unselectedLabelColor: p.textSecondary,
+        indicatorColor: p.accent,
+        dividerColor: p.border,
+        labelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15.5, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15.5, fontWeight: FontWeight.w600),
+      ),
+      // Same pills as the filters on Chats and Calls.
       chipTheme: ChipThemeData(
         backgroundColor: p.surface,
-        selectedColor: p.blueTint,
-        side: BorderSide(color: p.border),
-        labelStyle: t(14, FontWeight.w500, p.textSecondary),
+        selectedColor: p.accent,
+        checkmarkColor: AppColors.onAccent,
+        side: WidgetStateBorderSide.resolveWith((s) => BorderSide(color: s.contains(WidgetState.selected) ? p.accent : p.border)),
+        shape: const StadiumBorder(),
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 14.5,
+          fontWeight: FontWeight.w600,
+          color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.onAccent : p.ink),
+        ),
+        showCheckmark: false,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.onAccent : p.textMuted),

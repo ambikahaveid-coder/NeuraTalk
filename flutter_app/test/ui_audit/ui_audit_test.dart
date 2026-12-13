@@ -41,6 +41,8 @@ import 'package:neuratalk/business/business_shell.dart';
 import 'package:neuratalk/business/business_account.dart';
 import 'package:neuratalk/business/business_invoices_screen.dart';
 import 'package:neuratalk/business/business_catalog_screen.dart';
+import 'package:neuratalk/business/business_orders_screen.dart';
+import 'package:neuratalk/business/business_credits_screen.dart';
 import 'package:neuratalk/business/business_groups_screen.dart';
 import 'package:neuratalk/business/business_tools_screen.dart';
 import 'package:neuratalk/business/business_profile_screen.dart';
@@ -373,6 +375,45 @@ void main() {
     screens['bverify_checklist'] = (withAccount(const BusinessVerificationScreen()), data, bizMe);
     screens['btemplates_full'] = (withAccount(const BusinessBroadcastsScreen(initialTab: 1)), data, bizMe);
     screens['binvoices'] = (withAccount(const BusinessInvoicesScreen()), data, bizMe);
+  }
+  // Business: customers waiting for a reply, orders, catalog, wallet, statistics, settings.
+  {
+    final org = ids['orgId'] as int;
+    final base = '/api/business/$org';
+    final now = DateTime.now().toUtc();
+    String at(int m) => now.subtract(Duration(minutes: m)).toIso8601String();
+    Map<String, dynamic> chat(int id, String name, String text, int ago, {int waiting = 0, List<String> labels = const [], String? to}) => {
+          'id': id, 'conversationId': id, 'customerId': id, 'customerName': name, 'customerPhone': '+91981230001$id', 'labels': labels, 'status': 'open',
+          'assignedToUsername': to, 'waitingReplies': waiting, 'lastMessage': {'content': text, 'createdAt': at(ago)}, 'createdAt': at(ago),
+        };
+    final data = {
+      ...biz,
+      '$base/conversations?assignment=all': {'success': true, 'conversations': [
+        chat(1, 'Ravi Kumar', 'Do you have red silk sarees?', 4, waiting: 2, labels: ['New customer']),
+        chat(2, 'Sarah Thomas', 'Can I pick it up today?', 38, waiting: 1, to: 'Priya'),
+        chat(3, 'Lakshmi', 'Thank you! Your order is ready.', 130, labels: ['Paid', 'VIP'], to: 'Kiran'),
+        chat(4, 'Anjali', 'We are open till 9 pm.', 1600),
+      ]},
+      '$base/orders': {'success': true, 'counts': {'placed': 1, 'accepted': 1}, 'orders': [
+        {'id': 1042, 'customerName': 'Ravi Kumar', 'status': 'placed', 'createdAt': at(12), 'totalPaise': 180000, 'note': 'Please gift wrap', 'nextStatuses': ['accepted', 'cancelled'],
+          'items': [{'name': 'Kaju Barfi (500 g)', 'quantity': 4, 'pricePaise': 45000}]},
+        {'id': 1041, 'customerName': 'Lakshmi', 'status': 'accepted', 'createdAt': at(90), 'totalPaise': 18000, 'nextStatuses': ['ready', 'cancelled'],
+          'items': [{'name': 'Mixture (250 g)', 'quantity': 2, 'pricePaise': 9000}]},
+      ]},
+      '$base/credits': {'success': true, 'balancePaise': 245050, 'daysLeft': 18, 'spent30dPaise': 408000, 'isLow': false,
+        'rates': {'marketingPaise': 10, 'utilityPaise': 10, 'otpPaise': 15}, 'payment': {'ready': true, 'upiId': 'x@upi', 'payeeName': 'NeuraTalk'},
+        'packs': [{'id': 1, 'name': 'Starter', 'pricePaise': 100000, 'creditPaise': 100000, 'bonusPaise': 0}, {'id': 2, 'name': 'Growth', 'pricePaise': 500000, 'creditPaise': 525000, 'bonusPaise': 25000}],
+        'customAmount': {'minPaise': 50000}, 'plans': [], 'requests': [], 'usage': [{'category': 'marketing', 'messages': 3200, 'amountPaise': 32000}]},
+    };
+    final account = BusinessAccount(org)..business = {'id': org, 'name': 'Sri Lakshmi Sarees', 'verified': true, 'category': 'Clothing & fashion', 'city': 'Guntur', 'link': 'https://neuratalk.in/b/sri-lakshmi'};
+    Widget withAccount(Widget w) => ChangeNotifierProvider<BusinessAccount>.value(value: account, child: w);
+    screens['binbox'] = (withAccount(BusinessInboxScreen(businessId: org)), data, bizMe);
+    screens['btools'] = (withAccount(const BusinessToolsScreen()), data, bizMe);
+    screens['borders'] = (withAccount(const BusinessOrdersScreen()), data, bizMe);
+    screens['bcatalog'] = (withAccount(const BusinessCatalogScreen()), data, bizMe);
+    screens['bwallet'] = (withAccount(const BusinessCreditsScreen()), data, bizMe);
+    screens['bstats'] = (withAccount(const BusinessStatsScreen()), data, bizMe);
+    screens['bsettings'] = (withAccount(const BusinessSettingsScreen()), data, bizMe);
   }
   if (Platform.environment['STORE'] == '1') {
     final account = BusinessAccount(ids['orgId'] as int);

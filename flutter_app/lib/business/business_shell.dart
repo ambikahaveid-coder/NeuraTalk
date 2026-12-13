@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/attachment_picker.dart';
 import '../widgets/chat_attachments.dart';
 import '../utils/languages.dart';
+import '../widgets/brand_logo.dart';
 import '../widgets/nt_ui.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/reactions.dart';
@@ -85,7 +86,7 @@ class _BusinessShellState extends State<BusinessShell> {
           const HumanChatListScreen(title: 'Personal chats'),
           const CallsScreen(),
           const BusinessToolsScreen(),
-          const _BusinessSettings(),
+          const BusinessSettingsScreen(),
         ]),
         bottomNavigationBar: NavigationBarTheme(
           data: ntNavigationBarTheme(),
@@ -109,8 +110,9 @@ class _BusinessShellState extends State<BusinessShell> {
   }
 }
 
-class _BusinessSettings extends StatelessWidget {
-  const _BusinessSettings();
+/// Settings tab of the Business app.
+class BusinessSettingsScreen extends StatelessWidget {
+  const BusinessSettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -127,43 +129,41 @@ class _BusinessSettings extends StatelessWidget {
             ));
           },
         ),
-        Divider(color: AppColors.border),
-        ListTile(
-          leading: const Icon(Icons.person_outline),
-          title: Text('${user['displayName'] ?? user['username'] ?? ''}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-          subtitle: Text('${prettyPhone(user['phone'])} · ${user['role'] == 'company_admin' ? 'Admin' : 'Team member'}',
-              style: TextStyle(color: AppColors.textSecondary)),
+        const NtGroupLabel('You'),
+        NtMenuRow(
+          icon: Icons.person_outline,
+          title: '${user['displayName'] ?? user['username'] ?? ''}',
+          subtitle: '${prettyPhone(user['phone'])} · ${user['role'] == 'company_admin' ? 'Admin' : 'Team member'}',
         ),
-        ListTile(
-          leading: const Icon(Icons.notifications_active_outlined),
-          title: const Text('Make sure notifications and calls ring'),
-          subtitle: const Text('Allow notifications, full-screen calls and no battery restriction'),
+        const NtGroupLabel('App'),
+        NtMenuRow(
+          icon: Icons.notifications_active_outlined,
+          title: 'Notifications and calls',
+          subtitle: 'Make sure this phone rings when the app is closed',
           onTap: () => CallReadiness.ensure(context, force: true),
         ),
         // Same account tools as WhatsApp Business: use it on a computer, protect it with a PIN, get help.
-        ListTile(
-          leading: const Icon(Icons.devices_other),
-          title: const Text('Linked devices'),
-          subtitle: const Text('Use NeuraTalk Business on your computer; sign devices out'),
+        NtMenuRow(
+          icon: Icons.devices_other,
+          title: 'Linked devices',
+          subtitle: 'Use NeuraTalk Business on your computer; sign devices out',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LinkedDevicesScreen())),
         ),
-        ListTile(
-          leading: const Icon(Icons.pin_outlined),
-          title: const Text('Two-step verification'),
-          subtitle: const Text('Ask for a PIN when this number signs in again'),
+        NtMenuRow(
+          icon: Icons.pin_outlined,
+          title: 'Two-step verification',
+          subtitle: 'Ask for a PIN when this number signs in again',
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TwoStepSettingsScreen())),
         ),
-        ListTile(
-          leading: const Icon(Icons.help_outline),
-          title: const Text('Help and policies'),
-          subtitle: const Text('Business messaging rules, terms, contact us'),
+        NtMenuRow(
+          icon: Icons.help_outline,
+          title: 'Help and policies',
+          subtitle: 'Business messaging rules, terms, contact us',
           onTap: () => ExternalLink.open('https://neuratalk.in/business-messaging-policy'),
         ),
-        ListTile(
-          leading: Icon(Icons.logout, color: AppColors.red),
-          title: Text('Log out', style: TextStyle(color: AppColors.red)),
-          onTap: () => context.read<AuthProvider>().logout(),
-        ),
+        const SizedBox(height: 12),
+        NtMenuRow(icon: Icons.logout, title: 'Log out', danger: true, onTap: () => context.read<AuthProvider>().logout()),
+        const SizedBox(height: 24),
       ]),
     );
   }
@@ -195,8 +195,10 @@ class BusinessInboxScreen extends StatefulWidget {
 
 class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
   String _filter = 'all';
+  bool _needsReply = false;
   String? _label;
   String _query = '';
+  final _search = TextEditingController();
   List<Map<String, dynamic>> _conversations = [];
   bool _loading = true;
   String? _error;
@@ -213,14 +215,17 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
   String get _base => '/api/business/${widget.businessId}';
 
   Future<void> _load({bool quiet = false}) async {
+    final filter = _filter;
     try {
-      final res = await ApiService.get('$_base/conversations?assignment=$_filter');
+      final res = await ApiService.get('$_base/conversations?assignment=$filter');
+      if (filter != _filter) return; // another filter was tapped meanwhile
       final list = (res['conversations'] as List? ?? const []).whereType<Map>().map((c) => Map<String, dynamic>.from(c)).toList();
       if (mounted) setState(() { _conversations = list; _loading = false; _error = null; _noAccess = false; });
     } on ApiException catch (e) {
@@ -272,10 +277,25 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
     if (matches.isNotEmpty) _open(matches.first);
   }
 
+  /// Customer messages nobody has answered yet.
+  static int _waiting(Map<String, dynamic> c) => (c['waitingReplies'] as num?)?.toInt() ?? 0;
+
+  void _show({String filter = 'all', bool needsReply = false, String? label}) {
+    final reload = filter != _filter;
+    setState(() {
+      _filter = filter;
+      _needsReply = needsReply;
+      _label = label;
+      if (reload) _loading = true;
+    });
+    if (reload) _load();
+  }
+
   List<Map<String, dynamic>> get _visible {
     final q = _query.trim().toLowerCase();
     return _conversations.where((c) {
       final labels = (c['labels'] as List? ?? const []).map((e) => '$e').toList();
+      if (_needsReply && _waiting(c) == 0) return false;
       if (_label != null && !labels.contains(_label)) return false;
       if (q.isEmpty) return true;
       return '${c['customerName'] ?? ''} ${c['customerPhone'] ?? ''} ${(c['lastMessage'] as Map?)?['content'] ?? ''}'.toLowerCase().contains(q);
@@ -293,45 +313,28 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
       appBar: AppBar(
         titleSpacing: 16,
         title: Row(children: [
-          NtAvatar(name: account.name, avatarUrl: account.logoUrl, size: 34),
+          const NeuraMark(height: 34),
           const SizedBox(width: 10),
-          Flexible(child: Text(account.name, overflow: TextOverflow.ellipsis)),
-          if (account.verified) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 18, color: AppColors.cyan)),
-        ]),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              children: [
-                for (final f in const [('all', 'All'), ('mine', 'Mine'), ('unassigned', 'Unassigned')])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(f.$2),
-                      selected: _filter == f.$1 && _label == null,
-                      onSelected: (_) {
-                        setState(() { _filter = f.$1; _label = null; _loading = true; });
-                        _load();
-                      },
-                    ),
-                  ),
-                for (final l in usedLabels)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: const Icon(Icons.label_outline, size: 16),
-                      label: Text(l),
-                      selected: _label == l,
-                      onSelected: (on) => setState(() => _label = on ? l : null),
-                    ),
-                  ),
-              ],
-            ),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w800))),
+                if (account.verified) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 18, color: AppColors.cyan, semanticLabel: 'Verified')),
+              ]),
+              Text('NeuraTalk Business', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ]),
           ),
-        ),
+        ]),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.qr_code_2, color: AppColors.ink),
+            tooltip: 'Your chat link and QR code',
+            onPressed: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => ChangeNotifierProvider<BusinessAccount>.value(value: account, child: const BusinessLinkScreen()),
+            )),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       floatingActionButton: _noAccess
           ? null
@@ -339,8 +342,6 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
               heroTag: 'biz-new-chat',
               tooltip: 'New chat',
               onPressed: _newChat,
-              backgroundColor: AppColors.cyan,
-              foregroundColor: AppColors.onAccent,
               child: const Icon(Icons.add_comment_outlined),
             ),
       body: RefreshIndicator(
@@ -364,7 +365,7 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
                     ? ListView(children: [
                         NtEmptyState(icon: Icons.wifi_off, title: "Couldn't load your chats", message: _error!, error: true, actionLabel: 'Try again', onAction: _load),
                       ])
-                    : _conversations.isEmpty
+                    : _conversations.isEmpty && _filter == 'all'
                         ? ListView(children: [
                             NtEmptyState(
                               icon: Icons.forum_outlined,
@@ -375,24 +376,36 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
                         : ListView(
                             padding: const EdgeInsets.only(bottom: 96),
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                                child: TextField(
-                                  onChanged: (v) => setState(() => _query = v),
-                                  decoration: InputDecoration(
-                                    hintText: 'Search chats',
-                                    prefixIcon: Icon(Icons.search, color: AppColors.textMuted),
-                                    isDense: true,
-                                    contentPadding: NtSearch.padding,
-                                    prefixIconConstraints: NtSearch.iconBox,
-                                    border: NtSearch.border(AppColors.border),
-                                    enabledBorder: NtSearch.border(AppColors.border),
-                                    focusedBorder: NtSearch.border(AppColors.cyan, 1.5),
+                              NtSearchField(controller: _search, hint: 'Search customers', onChanged: (v) => setState(() => _query = v)),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                                child: Row(children: [
+                                  NtFilterPill(label: 'All', selected: _filter == 'all' && !_needsReply && _label == null, onTap: _show),
+                                  NtFilterPill(
+                                    label: 'Needs reply',
+                                    count: _conversations.where((c) => _waiting(c) > 0).length,
+                                    selected: _needsReply,
+                                    onTap: () => _show(needsReply: true),
                                   ),
-                                ),
+                                  NtFilterPill(label: 'Mine', selected: _filter == 'mine', onTap: () => _show(filter: 'mine')),
+                                  NtFilterPill(label: 'Unassigned', selected: _filter == 'unassigned', onTap: () => _show(filter: 'unassigned')),
+                                  for (final l in usedLabels)
+                                    NtFilterPill(icon: Icons.label_outline, label: l, selected: _label == l, onTap: () => _show(label: _label == l ? null : l)),
+                                ]),
                               ),
                               if (visible.isEmpty)
-                                Padding(padding: const EdgeInsets.all(32), child: Center(child: Text('No chats match', style: TextStyle(color: AppColors.textMuted)))),
+                                NtEmptyState(
+                                  icon: _query.trim().isNotEmpty ? Icons.search_off : Icons.forum_outlined,
+                                  title: _query.trim().isNotEmpty ? 'No customers found' : _needsReply ? 'Everyone has a reply' : 'No chats here',
+                                  message: _query.trim().isNotEmpty
+                                      ? 'Check the name or number and try again.'
+                                      : _needsReply
+                                          ? 'Customers waiting for an answer show up here.'
+                                          : _filter == 'mine'
+                                              ? 'Chats you pick up show up here.'
+                                              : 'No chats match this filter.',
+                                ),
                               for (final c in visible) _tile(c),
                             ],
                           ),
@@ -404,28 +417,65 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
     final last = (c['lastMessage'] as Map?) ?? const {};
     final name = c['customerName']?.toString() ?? 'Customer';
     final labels = (c['labels'] as List? ?? const []).map((e) => '$e').toList();
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: NtAvatar(name: name, avatarUrl: c['customerAvatarUrl'] as String?, size: 50),
-      title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text('${last['content'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary)),
-        if (labels.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Wrap(spacing: 4, runSpacing: 4, children: [for (final l in labels) LabelChip(l)]),
-          ),
-      ]),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(businessWhen(last['createdAt']), style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-          const SizedBox(height: 4),
-          Text(c['assignedToUsername'] != null ? '${c['assignedToUsername']}' : 'Unassigned', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-        ],
-      ),
+    final waiting = _waiting(c);
+    final assigned = c['assignedToUsername']?.toString();
+    return InkWell(
       onTap: () => _open(c),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(children: [
+          NtAvatar(name: name, avatarUrl: c['customerAvatarUrl'] as String?, size: 52),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AppColors.ink, fontSize: 16.5, fontWeight: waiting > 0 ? FontWeight.w800 : FontWeight.w600)),
+                ),
+                const SizedBox(width: 8),
+                Text(businessWhen(last['createdAt']),
+                    style: TextStyle(color: waiting > 0 ? AppColors.cyanDark : AppColors.textSecondary, fontSize: 12.5, fontWeight: waiting > 0 ? FontWeight.w700 : FontWeight.w400)),
+              ]),
+              const SizedBox(height: 3),
+              Row(children: [
+                Expanded(
+                  child: Text('${last['content'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: waiting > 0 ? AppColors.ink : AppColors.textSecondary, fontSize: 14.5)),
+                ),
+                if (waiting > 0)
+                  Semantics(
+                    label: '$waiting waiting for your reply',
+                    child: ExcludeSemantics(
+                      child: Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        constraints: const BoxConstraints(minWidth: 22),
+                        height: 22,
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(11)),
+                        child: Text(waiting > 99 ? '99+' : '$waiting', style: const TextStyle(color: AppColors.onAccent, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+              ]),
+              if (labels.isNotEmpty || assigned != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    for (final l in labels) LabelChip(l),
+                    if (assigned != null)
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.person_outline, size: 14, color: AppColors.textMuted),
+                        const SizedBox(width: 3),
+                        Text(assigned, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                      ]),
+                  ]),
+                ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

@@ -406,3 +406,129 @@ NavigationBarThemeData ntNavigationBarTheme() {
     ),
   );
 }
+
+/// Rounded search box used above lists (Chats, Calls, Customers).
+class NtSearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+  const NtSearchField({super.key, required this.controller, required this.hint, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: TextField(
+          controller: controller,
+          onChanged: onChanged,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
+            suffixIcon: ValueListenableBuilder(
+              valueListenable: controller,
+              builder: (_, value, __) => value.text.isEmpty
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      icon: Icon(Icons.close, color: AppColors.textMuted),
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        controller.clear();
+                        onChanged('');
+                      },
+                    ),
+            ),
+            isDense: true,
+            filled: true,
+            fillColor: AppColors.surfaceElevated,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide(color: AppColors.cyan, width: 1.5)),
+          ),
+        ),
+      );
+}
+
+/// Filter pill: blue when chosen, with an optional count.
+class NtFilterPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final int count;
+  final IconData? icon;
+  final VoidCallback onTap;
+  const NtFilterPill({super.key, required this.label, required this.selected, required this.onTap, this.count = 0, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.onAccent : AppColors.ink;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected ? AppColors.cyan : AppColors.surface,
+          shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.cyan : AppColors.border)),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (icon != null) ...[Icon(icon, size: 17, color: selected ? fg : AppColors.textSecondary), const SizedBox(width: 6)],
+                Text(label, style: TextStyle(color: fg, fontSize: 14.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+                if (count > 0) ...[
+                  const SizedBox(width: 6),
+                  Text(count > 99 ? '99+' : '$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "YOUR BUSINESS" above a group of rows.
+class NtGroupLabel extends StatelessWidget {
+  final String title;
+  const NtGroupLabel(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
+        child: Semantics(
+          header: true,
+          child: Text(title.toUpperCase(), style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+        ),
+      );
+}
+
+/// Menu row with the icon on a soft blue tile (Me, Neura AI, business Tools).
+class NtMenuRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final bool danger;
+  const NtMenuRow({super.key, required this.icon, required this.title, this.subtitle, this.onTap, this.danger = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = danger ? AppColors.red : AppColors.cyan;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      leading: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(color: danger ? AppColors.red.withValues(alpha: 0.1) : AppColors.blueTint, borderRadius: BorderRadius.circular(13)),
+        child: Icon(icon, color: tint, size: 23),
+      ),
+      title: Text(title, style: TextStyle(color: danger ? AppColors.red : AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
+      subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
+      trailing: onTap == null || danger ? null : Icon(Icons.chevron_right, color: AppColors.textMuted),
+      onTap: onTap,
+    );
+  }
+}

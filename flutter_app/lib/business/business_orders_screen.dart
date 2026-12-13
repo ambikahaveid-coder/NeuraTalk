@@ -120,10 +120,11 @@ class _BusinessOrdersScreenState extends State<BusinessOrdersScreen> {
     final busy = _busy.contains(id);
     return Card(
       color: AppColors.surface,
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border)),
+      elevation: 0,
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: AppColors.border)),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
@@ -184,19 +185,10 @@ class _BusinessOrdersScreenState extends State<BusinessOrdersScreen> {
       appBar: AppBar(title: const Text('Orders')),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
           child: Row(children: [
-            ChoiceChip(
-              label: Text('Open${openCount > 0 ? ' ($openCount)' : ''}'),
-              selected: _openOnly,
-              onSelected: (_) { setState(() { _openOnly = true; _loading = true; }); _load(); },
-            ),
-            const SizedBox(width: 8),
-            ChoiceChip(
-              label: const Text('All'),
-              selected: !_openOnly,
-              onSelected: (_) { setState(() { _openOnly = false; _loading = true; }); _load(); },
-            ),
+            NtFilterPill(label: 'Open', count: openCount, selected: _openOnly, onTap: () { setState(() { _openOnly = true; _loading = true; }); _load(); }),
+            NtFilterPill(label: 'All', selected: !_openOnly, onTap: () { setState(() { _openOnly = false; _loading = true; }); _load(); }),
           ]),
         ),
         Expanded(

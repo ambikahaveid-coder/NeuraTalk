@@ -50,56 +50,70 @@ class BusinessToolsScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 32),
           children: [
             BusinessIdentityCard(onTap: () => open(const BusinessProfileScreen())),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _shortcut(Icons.receipt_long_outlined, 'Orders', () => open(const BusinessOrdersScreen())),
+                  const SizedBox(width: 10),
+                  _shortcut(Icons.shopping_bag_outlined, 'Catalog', () => open(const BusinessCatalogScreen())),
+                  const SizedBox(width: 10),
+                  _shortcut(Icons.campaign_outlined, 'Broadcasts', () => open(const BusinessBroadcastsScreen())),
+                  const SizedBox(width: 10),
+                  _shortcut(Icons.account_balance_wallet_outlined, 'Wallet', () => open(const BusinessCreditsScreen())),
+                ]),
+              ),
+            ),
             const _VerificationCard(),
             const _AccountHealthCard(),
-            const _Section('Your business'),
-            _tool(Icons.storefront_outlined, 'Business profile', 'Logo, about, address, website', () => open(const BusinessProfileScreen())),
-            _tool(Icons.shopping_bag_outlined, 'Catalog', 'Products and services with prices', () => open(const BusinessCatalogScreen())),
-            _tool(Icons.account_balance_wallet_outlined, 'Wallet & plan', 'Balance, plan, prices, buy credit or a plan', () => open(const BusinessCreditsScreen())),
-            _tool(Icons.receipt_long_outlined, 'Orders', 'Orders customers sent from your catalog', () => open(const BusinessOrdersScreen())),
-            _tool(Icons.currency_rupee, 'Payments (UPI)', 'Your UPI ID; ask customers to pay in the chat', () => open(const BusinessPaymentsScreen())),
-            _tool(Icons.support_agent, 'AI receptionist', 'Answers customers in chat and on calls, trained on your business', () => open(const BusinessAssistantScreen())),
-            _tool(Icons.ads_click, 'Ads', 'Show up as "Sponsored" and get new chats', () => open(const BusinessAdsScreen())),
-            _tool(Icons.sms_outlined, 'SMS for customers without NeuraTalk', 'Your message as an SMS with a link to read it', () => open(const BusinessSmsScreen())),
-            _tool(Icons.qr_code_2, 'Short link & QR code', 'Let customers start a chat with you', () => open(const BusinessLinkScreen())),
-            const _Section('Messaging'),
+            const NtGroupLabel('Answer customers'),
+            _tool(Icons.support_agent, 'AI receptionist', 'Answers in chat and on calls, trained on your business', () => open(const BusinessAssistantScreen())),
+            _tool(Icons.smart_toy_outlined, 'Auto-reply bot', 'Answer "price", "timings" and button taps instantly', () => open(const BusinessAutoReplyScreen())),
             _tool(Icons.waving_hand_outlined, 'Greeting message', 'Welcome new customers automatically', () => open(const GreetingMessageScreen())),
             _tool(Icons.schedule_outlined, 'Away message & hours', 'Reply when you are closed', () => open(const AwayMessageScreen())),
-            _tool(Icons.smart_toy_outlined, 'Auto-reply bot', 'Answer "price", "timings" and button taps instantly', () => open(const BusinessAutoReplyScreen())),
             _tool(Icons.bolt_outlined, 'Quick replies', 'Type / in a chat to send saved answers', () => open(const QuickRepliesScreen())),
             _tool(Icons.tips_and_updates_outlined, 'Chat suggestions', 'Questions customers can tap, and / commands', () => open(const ChatSuggestionsScreen())),
-            _tool(Icons.insights_outlined, 'Statistics', 'Messages sent, delivered, read, received', () => open(const BusinessStatsScreen())),
-            _tool(Icons.campaign_outlined, 'Broadcasts', 'Send offers and updates to your customers', () => open(const BusinessBroadcastsScreen())),
             _tool(Icons.assignment_outlined, 'Forms', 'Bookings, enquiries and feedback filled in inside the chat', () => open(const BusinessFormsScreen())),
-            _tool(Icons.groups_outlined, 'Groups', 'Chat with up to 8 customers together; they join with a link', () => open(const BusinessGroupsScreen())),
+            const NtGroupLabel('Get more customers'),
+            _tool(Icons.qr_code_2, 'Short link & QR code', 'Let customers start a chat with you', () => open(const BusinessLinkScreen())),
             _tool(Icons.group_add_outlined, 'Import customers', 'From a CSV file or your phone contacts', () => open(const BusinessImportScreen())),
             _tool(Icons.amp_stories_outlined, 'Status', 'Offers and news for 24 hours, in each customer\'s language', () => open(const BusinessStatusScreen())),
-            const _Section('More'),
+            _tool(Icons.ads_click, 'Ads', 'Show up as "Sponsored" and get new chats', () => open(const BusinessAdsScreen())),
+            _tool(Icons.groups_outlined, 'Groups', 'Chat with up to 8 customers together; they join with a link', () => open(const BusinessGroupsScreen())),
             _tool(Icons.podcasts_outlined, 'Channels', 'Post updates that followers read in their own language', () => open(const ChannelDirectoryScreen())),
-            _tool(Icons.computer_outlined, 'Team, inbox and reports on a computer', 'Open neuratalk.in, tap Log in and scan the QR code here', () => open(const LinkedDevicesScreen())),
+            _tool(Icons.sms_outlined, 'SMS', 'Reach customers without NeuraTalk: an SMS with a link to your message', () => open(const BusinessSmsScreen())),
+            const NtGroupLabel('Your business'),
+            _tool(Icons.storefront_outlined, 'Business profile', 'Logo, about, address, website', () => open(const BusinessProfileScreen())),
+            _tool(Icons.currency_rupee, 'Payments (UPI)', 'Your UPI ID; ask customers to pay in the chat', () => open(const BusinessPaymentsScreen())),
+            _tool(Icons.insights_outlined, 'Statistics', 'Messages sent, delivered, read, received', () => open(const BusinessStatsScreen())),
+            _tool(Icons.computer_outlined, 'Team and reports on a computer', 'Open neuratalk.in, tap Log in and scan the QR code here', () => open(const LinkedDevicesScreen())),
           ],
         ),
       ),
     );
   }
 
-  Widget _tool(IconData icon, String title, String subtitle, VoidCallback? onTap) => ListTile(
-        leading: Icon(icon, color: AppColors.cyan),
-        title: Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle, style: TextStyle(color: AppColors.textSecondary)),
-        trailing: onTap == null ? null : const Icon(Icons.chevron_right),
-        onTap: onTap,
-      );
-}
+  Widget _tool(IconData icon, String title, String subtitle, VoidCallback onTap) =>
+      NtMenuRow(icon: icon, title: title, subtitle: subtitle, onTap: onTap);
 
-class _Section extends StatelessWidget {
-  const _Section(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-        child: Text(title.toUpperCase(), style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+  /// The four things opened most, always at the top.
+  Widget _shortcut(IconData icon, String label, VoidCallback onTap) => Expanded(
+        child: Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: AppColors.border)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, color: AppColors.cyan, size: 26),
+                const SizedBox(height: 8),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(color: AppColors.ink, fontSize: 13.5, fontWeight: FontWeight.w600))),
+              ]),
+            ),
+          ),
+        ),
       );
 }
 
@@ -112,29 +126,42 @@ class BusinessIdentityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = context.watch<BusinessAccount>();
     final b = account.business ?? const {};
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Row(children: [
-          NtAvatar(name: account.name, avatarUrl: account.logoUrl, size: 64, openOnTap: account.logoUrl != null),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w800))),
-                if (account.verified) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 20, color: AppColors.cyan)),
-              ]),
-              const SizedBox(height: 2),
-              Text([businessCategoryLabel(b['category']), b['city']].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
-                  style: TextStyle(color: AppColors.textSecondary)),
-              if (account.logoUrl == null)
-                Text('Add your logo →', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
+    final about = [businessCategoryLabel(b['category']), b['city']].where((v) => v != null && '$v'.isNotEmpty).join(' · ');
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      decoration: BoxDecoration(gradient: AppColors.aiCardGradient, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.borderBright)),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              NtAvatar(name: account.name, avatarUrl: account.logoUrl, size: 60, openOnTap: account.logoUrl != null),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(child: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppColors.ink, fontSize: 18.5, fontWeight: FontWeight.w800))),
+                    if (account.verified)
+                      Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 19, color: AppColors.cyan, semanticLabel: 'Verified')),
+                  ]),
+                  if (about.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(about, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+                  ],
+                  if (account.logoUrl == null) ...[
+                    const SizedBox(height: 3),
+                    Text('Add your logo', style: TextStyle(color: AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
+                  ],
+                ]),
+              ),
+              if (onTap != null) Icon(Icons.chevron_right, color: AppColors.textMuted),
             ]),
           ),
-          if (onTap != null) const Icon(Icons.chevron_right),
-        ]),
+        ),
       ),
     );
   }
@@ -204,17 +231,17 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
     final progress = (used / (limit <= 0 ? 1 : limit)).clamp(0.0, 1.0);
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(Icons.health_and_safety_outlined, color: AppColors.cyan),
           const SizedBox(width: 8),
-          Expanded(child: Text('Account health', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+          Expanded(child: Text('Account health', style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
@@ -251,12 +278,12 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
             };
             return Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: AppColors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text('${r['reason'] ?? ''}', style: TextStyle(color: AppColors.red)),
+                Text('${r['reason'] ?? ''}', style: TextStyle(color: AppColors.ink, fontSize: 14, height: 1.35)),
                 if (level == 'restricted')
                   Text('Replies to customers who write first, order updates and codes still go.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                 AppealControl(
@@ -270,24 +297,32 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
         const SizedBox(height: 8),
         // The red box already says what's in force; the advice would repeat it.
         if (h['restriction'] is! Map) Text(h['advice']?.toString() ?? '', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-        for (final n in ((h['notices'] as List?) ?? const []).take(3).whereType<Map>())
+        for (final n in ((h['notices'] as List?) ?? const []).whereType<Map>().where((n) => (h['restriction'] as Map?)?['actionId'] != n['id']).take(3))
           Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1, right: 8),
+                child: Icon(n['action'] == 'lifted' || n['overturnedAt'] != null ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+                    size: 18, color: n['action'] == 'lifted' || n['overturnedAt'] != null ? AppColors.green : AppColors.orange),
+              ),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
                 '${const {'warning': 'Warning', 'restricted': 'Campaigns paused', 'locked': 'Account locked', 'disabled': 'Account disabled', 'lifted': 'Back to normal'}[n['action']] ?? 'Notice'}: ${n['reason'] ?? ''}'
                 '${n['overturnedAt'] != null ? ' (overturned after review)' : ''}',
                 style: TextStyle(
-                  color: n['action'] == 'lifted' || n['overturnedAt'] != null ? AppColors.green : AppColors.orange,
-                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                  fontSize: 13.5,
+                  height: 1.35,
                   decoration: n['overturnedAt'] != null ? TextDecoration.lineThrough : null,
                 ),
               ),
-              if (n['action'] != 'lifted' && (h['restriction'] as Map?)?['actionId'] != n['id'])
+              if (n['action'] != 'lifted')
                 AppealControl(
                   base: context.read<BusinessAccount>().base, appeals: _appeals, kind: 'policy',
                   targetId: (n['id'] as num).toInt(), what: 'This notice from NeuraTalk', onChanged: _load,
                 ),
+              ])),
             ]),
           ),
         if ((h['strikes'] as num? ?? 0) > 0)
@@ -337,35 +372,36 @@ class _VerificationCardState extends State<_VerificationCard> {
     if (account.business == null) return const SizedBox.shrink();
     final verified = account.verified;
     final requested = account.verificationRequested;
+    if (verified) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: NtMenuRow(icon: Icons.verified_outlined, title: 'Verified business', subtitle: 'Customers see the blue tick next to your name', onTap: _request),
+      );
+    }
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: verified ? AppColors.green.withValues(alpha: 0.10) : AppColors.blueTint,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(20)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(verified ? Icons.verified : Icons.verified_outlined, color: verified ? AppColors.green : AppColors.cyan),
+        Icon(Icons.verified_outlined, color: AppColors.cyan),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-              verified ? 'Verified business' : requested ? 'Verification requested' : 'Get the verified tick',
+              requested ? 'Verification requested' : 'Get the verified tick',
               style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 2),
             Text(
-              verified
-                  ? 'Customers see the blue tick next to your name.'
-                  : requested
+              requested
                       ? 'NeuraTalk is checking your business. The tick appears once it is approved.'
                       : 'Customers trust businesses with the blue tick. Send your registration and PAN to NeuraTalk.',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
             ),
             const SizedBox(height: 8),
-            FilledButton.tonal(
+            FilledButton(
               onPressed: _sending ? null : _request,
-              child: Text(verified ? 'Details' : requested ? 'See status' : 'Get verified'),
+              child: Text(requested ? 'See status' : 'Get verified'),
             ),
           ]),
         ),

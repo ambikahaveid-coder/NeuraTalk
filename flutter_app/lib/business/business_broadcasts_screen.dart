@@ -88,6 +88,19 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
 
   static String _category(Object? c) => c == 'marketing' ? 'Offer' : 'Update';
 
+  static Widget _card({required Widget child}) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+        child: child,
+      );
+
+  static Widget _tag(String text, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+        child: Text(text, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+      );
+
   static (String, Color) _templateStatus(Map<String, dynamic> t) {
     switch (t['status']) {
       case 'approved':
@@ -317,11 +330,17 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                                 style: TextStyle(color: AppColors.textSecondary)),
                           ),
                         for (final t in approved)
-                          ListTile(
-                            title: Text(t['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink)),
-                            subtitle: Text(_category(t['category']), style: TextStyle(color: AppColors.textSecondary)),
-                            trailing: FilledButton(onPressed: _sending ? null : () => _send(t), child: const Text('Send')),
-                          ),
+                          _card(child: Row(children: [
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                _tag(_category(t['category']), AppColors.cyanDark),
+                                const SizedBox(height: 8),
+                                Text(t['content']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 15.5, height: 1.4)),
+                              ]),
+                            ),
+                            const SizedBox(width: 12),
+                            FilledButton(onPressed: _sending ? null : () => _send(t), child: const Text('Send')),
+                          ])),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
                           child: Text('RECENT BROADCASTS', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
@@ -351,16 +370,23 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                           Builder(builder: (_) {
                             final (label, color) = _templateStatus(t);
                             final versionId = (t['versionId'] as num?)?.toInt();
-                            return ListTile(
-                              title: Text(t['content']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink)),
-                              trailing: IconButton(tooltip: 'Delete template', icon: Icon(Icons.delete_outline, color: AppColors.textMuted), onPressed: () => _deleteTemplate(t)),
-                              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(
-                                  [_category(t['category']), label, if (t['rejectionReason'] != null) t['rejectionReason']].join(' · '),
-                                  style: TextStyle(color: color),
+                            final reason = t['rejectionReason']?.toString();
+                            return _card(
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Wrap(spacing: 6, runSpacing: 4, children: [_tag(_category(t['category']), AppColors.cyanDark), _tag(label, color)]),
+                                    const SizedBox(height: 8),
+                                    Text(t['content']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 15.5, height: 1.4)),
+                                    if (reason != null && reason.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(reason, style: const TextStyle(color: AppColors.red, fontSize: 13.5)),
+                                    ],
+                                    if (versionId != null)
+                                      AppealControl(base: _base, appeals: _appeals, kind: 'template', targetId: versionId, what: 'NeuraTalk rejected this template', onChanged: _load),
+                                  ]),
                                 ),
-                                if (versionId != null)
-                                  AppealControl(base: _base, appeals: _appeals, kind: 'template', targetId: versionId, what: 'NeuraTalk rejected this template', onChanged: _load),
+                                IconButton(tooltip: 'Delete template', icon: Icon(Icons.delete_outline, color: AppColors.textMuted), onPressed: () => _deleteTemplate(t)),
                               ]),
                             );
                           }),
