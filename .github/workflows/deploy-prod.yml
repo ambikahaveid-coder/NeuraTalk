@@ -59,7 +59,7 @@ jobs:
 
   deploy:
     name: Deploy and smoke-test production
-    if: ${{ github.ref == 'refs/heads/neuratalk-clean-release' && (github.event_name == 'push' || inputs.deploy_production) }}
+    if: ${{ github.ref == 'refs/heads/neuratalk-clean-release' && (github.event_name == 'push' || inputs.deploy_production) && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[target-account-migration]')) }}
     needs: verify
     runs-on: ubuntu-latest
     permissions:

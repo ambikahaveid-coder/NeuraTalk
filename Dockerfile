@@ -34,6 +34,11 @@ ENV GIT_COMMIT_SHA=$GIT_COMMIT_SHA
 COPY . .
 RUN npm run build
 
+FROM build AS db-migrator
+COPY certs/rds-global-bundle.pem ./certs/rds-global-bundle.pem
+ENV NODE_EXTRA_CA_CERTS=/app/certs/rds-global-bundle.pem
+CMD ["sh", "-c", "node scripts/aws-target-db-setup.cjs && npm run db:push"]
+
 FROM node:20-slim AS runner
 
 WORKDIR /app
