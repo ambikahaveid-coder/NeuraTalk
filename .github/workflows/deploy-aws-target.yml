@@ -1,0 +1,292 @@
+name: Deploy NeuraTalk to target AWS account
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: Deploy to AWS account 775221584814 (ap-south-1)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neuratalk-target-aws-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm_deploy }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-south-1
+      STACK_NAME: neuratalk-target
+      CLUSTER_NAME: neuratalk-target
+      SERVICE_NAME: neuratalk-target
+      TASK_FAMILY: neuratalk-target
+      IMAGE_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test -- --pool=threads --maxWorkers=1
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::775221584814:role/NeuraTalkTargetDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Read target stack outputs
+        id: stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          outputs="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query 'Stacks[0].Outputs' --output json)"
+          output() {
+            jq -r --arg key "$1" '.[] | select(.OutputKey == $key) | .OutputValue' <<<"$outputs"
+          }
+          {
+            echo "repository_uri=$(output EcrRepositoryUri)"
+            echo "task_execution_role_arn=$(output TaskExecutionRoleArn)"
+            echo "task_role_arn=$(output TaskRoleArn)"
+            echo "database_url_secret_arn=$(output DatabaseUrlSecretArn)"
+            echo "database_admin_url_secret_arn=$(output DatabaseAdminUrlSecretArn)"
+            echo "app_database_credentials_secret_arn=$(output AppDatabaseCredentialsSecretArn)"
+            echo "redis_url_secret_arn=$(output RedisUrlSecretArn)"
+            echo "session_secret_arn=$(output SessionSecretArn)"
+            echo "public_subnet_ids=$(output PublicSubnetIds)"
+            echo "app_security_group_id=$(output AppSecurityGroupId)"
+            echo "target_group_arn=$(output TargetGroupArn)"
+            echo "load_balancer_dns=$(output LoadBalancerDnsName)"
+            echo "object_storage_bucket=$(output ObjectStorageBucketName)"
+            echo "log_group_name=$(output AppLogGroupName)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push application and migration images
+        env:
+          ECR_URI: ${{ steps.stack.outputs.repository_uri }}
+          GIT_COMMIT_SHA: ${{ github.sha }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --target runner \
+            --build-arg GIT_COMMIT_SHA="$GIT_COMMIT_SHA" \
+            --tag "$ECR_URI:$IMAGE_TAG" .
+          docker build --target db-migrator \
+            --build-arg GIT_COMMIT_SHA="$GIT_COMMIT_SHA" \
+            --tag "$ECR_URI:$IMAGE_TAG-migrate" .
+          docker push "$ECR_URI:$IMAGE_TAG"
+          docker push "$ECR_URI:$IMAGE_TAG-migrate"
+
+      - name: Run database schema migration
+        env:
+          ECR_URI: ${{ steps.stack.outputs.repository_uri }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          EXECUTION_ROLE_ARN: ${{ steps.stack.outputs.task_execution_role_arn }}
+          TASK_ROLE_ARN: ${{ steps.stack.outputs.task_role_arn }}
+          DATABASE_ADMIN_URL_SECRET_ARN: ${{ steps.stack.outputs.database_admin_url_secret_arn }}
+          APP_DATABASE_CREDENTIALS_SECRET_ARN: ${{ steps.stack.outputs.app_database_credentials_secret_arn }}
+          REDIS_URL_SECRET_ARN: ${{ steps.stack.outputs.redis_url_secret_arn }}
+          SESSION_SECRET_ARN: ${{ steps.stack.outputs.session_secret_arn }}
+          PUBLIC_SUBNET_IDS: ${{ steps.stack.outputs.public_subnet_ids }}
+          APP_SECURITY_GROUP_ID: ${{ steps.stack.outputs.app_security_group_id }}
+          LOG_GROUP_NAME: ${{ steps.stack.outputs.log_group_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_definition="$(jq -n \
+            --arg family "$TASK_FAMILY-migrate" \
+            --arg image "$ECR_URI:$IMAGE_TAG-migrate" \
+            --arg executionRole "$EXECUTION_ROLE_ARN" \
+            --arg taskRole "$TASK_ROLE_ARN" \
+            --arg databaseUrl "${DATABASE_ADMIN_URL_SECRET_ARN}:url::" \
+            --arg appDatabasePassword "${APP_DATABASE_CREDENTIALS_SECRET_ARN}:password::" \
+            --arg redisUrl "${REDIS_URL_SECRET_ARN}:url::" \
+            --arg sessionSecret "$SESSION_SECRET_ARN" \
+            --arg region "$AWS_REGION" \
+            --arg logGroup "$LOG_GROUP_NAME" \
+            '{
+              family: $family,
+              networkMode: "awsvpc",
+              requiresCompatibilities: ["FARGATE"],
+              cpu: "1024",
+              memory: "2048",
+              executionRoleArn: $executionRole,
+              taskRoleArn: $taskRole,
+              containerDefinitions: [{
+                name: "neuratalk",
+                image: $image,
+                essential: true,
+                environment: [{name: "APP_DATABASE_USER", value: "neuratalk_app"}],
+                secrets: [
+                  {name: "DATABASE_URL", valueFrom: $databaseUrl},
+                  {name: "APP_DATABASE_PASSWORD", valueFrom: $appDatabasePassword},
+                  {name: "REDIS_URL", valueFrom: $redisUrl},
+                  {name: "SESSION_SECRET", valueFrom: $sessionSecret}
+                ],
+                logConfiguration: {
+                  logDriver: "awslogs",
+                  options: {
+                    "awslogs-group": $logGroup,
+                    "awslogs-region": $region,
+                    "awslogs-stream-prefix": "migration"
+                  }
+                }
+              }]
+            }')"
+          task_definition_arn="$(aws ecs register-task-definition \
+            --cli-input-json "$task_definition" \
+            --query 'taskDefinition.taskDefinitionArn' --output text)"
+          network="$(jq -nc \
+            --argjson subnets "$(jq -R 'split(",")' <<<"$PUBLIC_SUBNET_IDS")" \
+            --arg securityGroup "$APP_SECURITY_GROUP_ID" \
+            '{awsvpcConfiguration:{subnets:$subnets,securityGroups:[$securityGroup],assignPublicIp:"ENABLED"}}')"
+          task_arn="$(aws ecs run-task \
+            --cluster "$CLUSTER_NAME" \
+            --launch-type FARGATE \
+            --task-definition "$task_definition_arn" \
+            --network-configuration "$network" \
+            --query 'tasks[0].taskArn' --output text)"
+          test -n "$task_arn" && test "$task_arn" != "None"
+          aws ecs wait tasks-stopped --cluster "$CLUSTER_NAME" --tasks "$task_arn"
+          exit_code="$(aws ecs describe-tasks \
+            --cluster "$CLUSTER_NAME" --tasks "$task_arn" \
+            --query "tasks[0].containers[?name=='neuratalk'].exitCode | [0]" --output text)"
+          if [ "$exit_code" != "0" ]; then
+            echo "Database schema migration failed (exit code: $exit_code)." >&2
+            exit 1
+          fi
+
+      - name: Register application task definition and deploy
+        env:
+          ECR_URI: ${{ steps.stack.outputs.repository_uri }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          EXECUTION_ROLE_ARN: ${{ steps.stack.outputs.task_execution_role_arn }}
+          TASK_ROLE_ARN: ${{ steps.stack.outputs.task_role_arn }}
+          DATABASE_URL_SECRET_ARN: ${{ steps.stack.outputs.database_url_secret_arn }}
+          REDIS_URL_SECRET_ARN: ${{ steps.stack.outputs.redis_url_secret_arn }}
+          SESSION_SECRET_ARN: ${{ steps.stack.outputs.session_secret_arn }}
+          PUBLIC_SUBNET_IDS: ${{ steps.stack.outputs.public_subnet_ids }}
+          APP_SECURITY_GROUP_ID: ${{ steps.stack.outputs.app_security_group_id }}
+          TARGET_GROUP_ARN: ${{ steps.stack.outputs.target_group_arn }}
+          LOAD_BALANCER_DNS: ${{ steps.stack.outputs.load_balancer_dns }}
+          OBJECT_STORAGE_BUCKET: ${{ steps.stack.outputs.object_storage_bucket }}
+          LOG_GROUP_NAME: ${{ steps.stack.outputs.log_group_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_definition="$(jq -n \
+            --arg family "$TASK_FAMILY" \
+            --arg image "$ECR_URI:$IMAGE_TAG" \
+            --arg executionRole "$EXECUTION_ROLE_ARN" \
+            --arg taskRole "$TASK_ROLE_ARN" \
+            --arg databaseUrl "${DATABASE_URL_SECRET_ARN}:url::" \
+            --arg redisUrl "${REDIS_URL_SECRET_ARN}:url::" \
+            --arg sessionSecret "$SESSION_SECRET_ARN" \
+            --arg bucket "$OBJECT_STORAGE_BUCKET" \
+            --arg region "$AWS_REGION" \
+            --arg baseUrl "http://$LOAD_BALANCER_DNS" \
+            --arg logGroup "$LOG_GROUP_NAME" \
+            '{
+              family: $family,
+              networkMode: "awsvpc",
+              requiresCompatibilities: ["FARGATE"],
+              cpu: "1024",
+              memory: "2048",
+              executionRoleArn: $executionRole,
+              taskRoleArn: $taskRole,
+              containerDefinitions: [{
+                name: "neuratalk",
+                image: $image,
+                essential: true,
+                portMappings: [{containerPort: 5000, protocol: "tcp"}],
+                environment: [
+                  {name: "NODE_ENV", value: "production"},
+                  {name: "PORT", value: "5000"},
+                  {name: "AWS_REGION", value: $region},
+                  {name: "APP_BASE_URL", value: $baseUrl},
+                  {name: "BASE_URL", value: $baseUrl},
+                  {name: "FRONTEND_URL", value: $baseUrl},
+                  {name: "ALLOWED_ORIGINS", value: $baseUrl},
+                  {name: "ENABLE_STARTUP_SEEDING", value: "true"},
+                  {name: "REDIS_REQUIRED_STARTUP", value: "true"},
+                  {name: "OBJECT_STORAGE_S3_BUCKET", value: $bucket},
+                  {name: "OBJECT_STORAGE_S3_REGION", value: $region}
+                ],
+                secrets: [
+                  {name: "DATABASE_URL", valueFrom: $databaseUrl},
+                  {name: "REDIS_URL", valueFrom: $redisUrl},
+                  {name: "SESSION_SECRET", valueFrom: $sessionSecret}
+                ],
+                logConfiguration: {
+                  logDriver: "awslogs",
+                  options: {
+                    "awslogs-group": $logGroup,
+                    "awslogs-region": $region,
+                    "awslogs-stream-prefix": "app"
+                  }
+                },
+                healthCheck: {
+                  command: ["CMD-SHELL", "wget -qO- http://localhost:5000/healthz >/dev/null || exit 1"],
+                  interval: 30,
+                  timeout: 10,
+                  retries: 3,
+                  startPeriod: 60
+                }
+              }]
+            }')"
+          task_definition_arn="$(aws ecs register-task-definition \
+            --cli-input-json "$task_definition" \
+            --query 'taskDefinition.taskDefinitionArn' --output text)"
+          network="$(jq -nc \
+            --argjson subnets "$(jq -R 'split(",")' <<<"$PUBLIC_SUBNET_IDS")" \
+            --arg securityGroup "$APP_SECURITY_GROUP_ID" \
+            '{awsvpcConfiguration:{subnets:$subnets,securityGroups:[$securityGroup],assignPublicIp:"ENABLED"}}')"
+          service_status="$(aws ecs describe-services \
+            --cluster "$CLUSTER_NAME" --services "$SERVICE_NAME" \
+            --query 'services[0].status' --output text 2>/dev/null || true)"
+          if [ "$service_status" = "ACTIVE" ]; then
+            aws ecs update-service \
+              --cluster "$CLUSTER_NAME" \
+              --service "$SERVICE_NAME" \
+              --task-definition "$task_definition_arn" \
+              --desired-count 1
+          else
+            aws ecs create-service \
+              --cluster "$CLUSTER_NAME" \
+              --service-name "$SERVICE_NAME" \
+              --task-definition "$task_definition_arn" \
+              --desired-count 1 \
+              --launch-type FARGATE \
+              --deployment-configuration "maximumPercent=200,minimumHealthyPercent=100,deploymentCircuitBreaker={enable=true,rollback=true}" \
+              --health-check-grace-period-seconds 90 \
+              --network-configuration "$network" \
+              --load-balancers "targetGroupArn=$TARGET_GROUP_ARN,containerName=neuratalk,containerPort=5000"
+          fi
+          aws ecs wait services-stable --cluster "$CLUSTER_NAME" --services "$SERVICE_NAME"
+          url="http://$LOAD_BALANCER_DNS"
+          for attempt in $(seq 1 18); do
+            if curl --fail --silent "$url/api/health" >/dev/null; then
+              break
+            fi
+            sleep 10
+          done
+          curl --fail --silent --show-error "$url/api/health"
+          curl --fail --silent --show-error "$url/readyz"
+          echo "HTTP test URL: $url"

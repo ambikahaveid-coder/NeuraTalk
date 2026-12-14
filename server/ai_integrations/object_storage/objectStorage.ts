@@ -16,9 +16,8 @@
  * ObjectNotFoundError, the file-handle's exists/getMetadata/setMetadata/
  * createReadStream/delete shape) so none of the call sites elsewhere in the
  * codebase need to change -- only the storage backend underneath does.
- * Until OBJECT_STORAGE_S3_* env vars are set, every method throws the same
- * "not configured" error the old code did, so failures stay loud rather
- * than silent.
+ * The bucket and either explicit provider keys or a standard AWS credential
+ * source must be configured; otherwise operations fail loudly.
  */
 import { randomUUID } from "crypto";
 import { PassThrough, Readable } from "stream";
@@ -54,33 +53,45 @@ function bucket(): string {
     throw new Error(
       "OBJECT_STORAGE_S3_BUCKET not set. Create a DigitalOcean Spaces bucket " +
         "(or any S3-compatible bucket) and set OBJECT_STORAGE_S3_BUCKET, " +
-        "OBJECT_STORAGE_S3_ACCESS_KEY, OBJECT_STORAGE_S3_SECRET, " +
-        "OBJECT_STORAGE_S3_REGION and OBJECT_STORAGE_S3_ENDPOINT.",
+        "OBJECT_STORAGE_S3_REGION. For non-AWS S3-compatible providers also set " +
+        "OBJECT_STORAGE_S3_ACCESS_KEY, OBJECT_STORAGE_S3_SECRET and OBJECT_STORAGE_S3_ENDPOINT.",
     );
   }
   return v;
 }
 
 export function isObjectStorageConfigured(): boolean {
+  const accessKeyId = process.env.OBJECT_STORAGE_S3_ACCESS_KEY?.trim();
+  const secretAccessKey = process.env.OBJECT_STORAGE_S3_SECRET?.trim();
+  const hasStaticCredentials = Boolean(accessKeyId && secretAccessKey);
+  const hasDefaultCredentials = Boolean(
+    process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI?.trim() ||
+      process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI?.trim() ||
+      process.env.AWS_PROFILE?.trim() ||
+      (process.env.AWS_ACCESS_KEY_ID?.trim() && process.env.AWS_SECRET_ACCESS_KEY?.trim()),
+  );
+
   return Boolean(
     process.env.OBJECT_STORAGE_S3_BUCKET?.trim() &&
-    process.env.OBJECT_STORAGE_S3_ACCESS_KEY?.trim() &&
-    process.env.OBJECT_STORAGE_S3_SECRET?.trim() &&
-    process.env.OBJECT_STORAGE_S3_REGION?.trim(),
+      (process.env.OBJECT_STORAGE_S3_REGION?.trim() || process.env.AWS_REGION?.trim()) &&
+      (hasStaticCredentials || hasDefaultCredentials),
   );
 }
 
 let _client: S3Client | null = null;
 export function objectStorageClient(): S3Client {
   if (_client) return _client;
+  const accessKeyId = process.env.OBJECT_STORAGE_S3_ACCESS_KEY?.trim();
+  const secretAccessKey = process.env.OBJECT_STORAGE_S3_SECRET?.trim();
+  if (Boolean(accessKeyId) !== Boolean(secretAccessKey)) {
+    throw new Error("Both OBJECT_STORAGE_S3_ACCESS_KEY and OBJECT_STORAGE_S3_SECRET must be set together.");
+  }
+
   _client = new S3Client({
-    region: process.env.OBJECT_STORAGE_S3_REGION?.trim() || "us-east-1",
+    region: process.env.OBJECT_STORAGE_S3_REGION?.trim() || process.env.AWS_REGION || "us-east-1",
     endpoint: process.env.OBJECT_STORAGE_S3_ENDPOINT?.trim() || undefined, // e.g. https://<region>.digitaloceanspaces.com
     forcePathStyle: process.env.OBJECT_STORAGE_S3_FORCE_PATH_STYLE === "true",
-    credentials: {
-      accessKeyId: process.env.OBJECT_STORAGE_S3_ACCESS_KEY?.trim() || "",
-      secretAccessKey: process.env.OBJECT_STORAGE_S3_SECRET?.trim() || "",
-    },
+    ...(accessKeyId && secretAccessKey ? { credentials: { accessKeyId, secretAccessKey } } : {}),
   });
   return _client;
 }
