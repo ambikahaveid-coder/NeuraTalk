@@ -15,9 +15,9 @@ This provisions a single-AZ ECS/Fargate app foundation, private RDS PostgreSQL a
 
 ## Deploy the application
 
-After these repository changes are committed and pushed to the dedicated `aws-target-account-migration` branch, open **GitHub → Actions → Deploy NeuraTalk to target AWS account**, select **Run workflow**, and explicitly enable `confirm_deploy`. The workflow runs checks, builds separate application and database-migration images, initializes the blank schema and least-privilege app DB role, then deploys one ECS task and checks `/api/health` and `/readyz`.
+The workflow file must first be present on the repository's default branch. Merge the target-only changes with a commit subject containing `[target-account-migration]`; the old production deploy job explicitly skips that marked push. Then run **GitHub → Actions → Deploy NeuraTalk to target AWS account** from the dedicated `aws-target-account-migration` branch and explicitly enable `confirm_deploy`. The workflow runs checks, builds separate application and database-migration images, initializes the blank schema and least-privilege app DB role, then deploys one ECS task and checks `/api/health` and `/readyz`.
 
-Do not push these changes to `neuratalk-clean-release`: that branch triggers the old-account production workflow. The old production workflow and old account are not changed. The target workflow does not modify DNS.
+Do not push directly to `neuratalk-clean-release` or omit the marker from the merge subject. The target workflow does not modify DNS.
 
 ## Before production use
 
