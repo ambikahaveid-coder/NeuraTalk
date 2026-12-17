@@ -120,34 +120,53 @@ async function streamToBuffer(stream: Readable): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-const SUPPORTED_LANGUAGES = [
-  { code: "en", name: "English" },
-  { code: "es", name: "Spanish" },
-  { code: "hi", name: "Hindi" },
-  { code: "te", name: "Telugu" },
-  { code: "ta", name: "Tamil" },
-  { code: "kn", name: "Kannada" },
-  { code: "ml", name: "Malayalam" },
-  { code: "mr", name: "Marathi" },
-  { code: "gu", name: "Gujarati" },
-  { code: "bn", name: "Bengali" },
-  { code: "pa", name: "Punjabi" },
-  { code: "ur", name: "Urdu" },
-  { code: "fr", name: "French" },
-  { code: "de", name: "German" },
-  { code: "ja", name: "Japanese" },
-  { code: "ko", name: "Korean" },
-  { code: "zh", name: "Chinese" },
-  { code: "ar", name: "Arabic" },
-  { code: "pt", name: "Portuguese" },
-  { code: "ru", name: "Russian" },
-];
-// Italian was previously listed here but has no real Azure TTS voice
-// mapped (see AZURE_VOICES in azure-service.ts) -- picking it silently
-// fell back to an English voice for call/message audio. Swapped for Urdu,
-// which does have a real mapped voice and was missing from this list
-// despite being one of the "20 supported languages" shown in the admin
-// panel.
+// The 23 languages people can pick, the same list as the website, the admin
+// panel (supported_languages seed) and the app (flutter_app/lib/utils/languages.dart).
+//
+// "voice" is kept separate from text on purpose. Text (chat) translation is
+// done by the chat translator, which names all 23. Odia, Italian and Dutch have
+// Azure voices mapped in azure-service.ts, but spoken output for them has not
+// been tested end to end, so they are not offered for voice (face-to-face) yet.
+// History: Italian was once removed here because it had no voice mapped and
+// silently fell back to an English voice.
+export const GROUP_CHAT_LANGUAGES = [
+  { code: "en", name: "English", voice: true },
+  { code: "es", name: "Spanish", voice: true },
+  { code: "hi", name: "Hindi", voice: true },
+  { code: "te", name: "Telugu", voice: true },
+  { code: "ta", name: "Tamil", voice: true },
+  { code: "kn", name: "Kannada", voice: true },
+  { code: "ml", name: "Malayalam", voice: true },
+  { code: "mr", name: "Marathi", voice: true },
+  { code: "gu", name: "Gujarati", voice: true },
+  { code: "bn", name: "Bengali", voice: true },
+  { code: "pa", name: "Punjabi", voice: true },
+  { code: "ur", name: "Urdu", voice: true },
+  { code: "fr", name: "French", voice: true },
+  { code: "de", name: "German", voice: true },
+  { code: "ja", name: "Japanese", voice: true },
+  { code: "ko", name: "Korean", voice: true },
+  { code: "zh", name: "Chinese", voice: true },
+  { code: "ar", name: "Arabic", voice: true },
+  { code: "pt", name: "Portuguese", voice: true },
+  { code: "ru", name: "Russian", voice: true },
+  { code: "or", name: "Odia", voice: false },
+  { code: "it", name: "Italian", voice: false },
+  { code: "nl", name: "Dutch", voice: false },
+] as const;
+
+/**
+ * Default: the voice-ready languages only, in the old shape. App builds up to
+ * 2.0.12 use this one list for both the profile picker and the face-to-face
+ * (voice) picker, so it must not offer a language whose voice is unverified.
+ * `?include=text`: all languages, with `text` and `voice` flags.
+ */
+export function languagesFor(include: unknown) {
+  if (include === "text") {
+    return GROUP_CHAT_LANGUAGES.map((l) => ({ code: l.code, name: l.name, text: true, voice: l.voice }));
+  }
+  return GROUP_CHAT_LANGUAGES.filter((l) => l.voice).map((l) => ({ code: l.code, name: l.name }));
+}
 
 async function translateText(text: string, fromLang: string, toLang: string): Promise<string> {
   if (fromLang === toLang) return text;
@@ -196,8 +215,8 @@ async function detectLanguage(text: string, senderLanguage?: string): Promise<st
   return detected;
 }
 
-router.get("/api/group-chats/languages", (_req: Request, res: Response) => {
-  res.json(SUPPORTED_LANGUAGES);
+router.get("/api/group-chats/languages", (req: Request, res: Response) => {
+  res.json(languagesFor(req.query.include));
 });
 
 router.post("/api/group-chats", requireAuth, async (req: Request, res: Response) => {

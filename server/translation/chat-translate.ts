@@ -18,7 +18,7 @@ const MODEL = process.env.CHAT_TRANSLATION_MODEL?.trim() || "gpt-4.1";
 const LANGUAGE_NAMES: Record<string, string> = {
   en: "English", hi: "Hindi", te: "Telugu", ta: "Tamil", kn: "Kannada", ml: "Malayalam", mr: "Marathi",
   bn: "Bengali", gu: "Gujarati", pa: "Punjabi", or: "Odia", ur: "Urdu", es: "Spanish", fr: "French", de: "German",
-  ar: "Arabic", ja: "Japanese", ko: "Korean", zh: "Chinese", pt: "Portuguese", ru: "Russian", it: "Italian",
+  ar: "Arabic", ja: "Japanese", ko: "Korean", zh: "Chinese", pt: "Portuguese", ru: "Russian", it: "Italian", nl: "Dutch",
 };
 const languageName = (code: string) => LANGUAGE_NAMES[code.split(/[-_]/)[0].toLowerCase()] ?? code;
 

@@ -91,7 +91,8 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
 
   Future<void> _load() async {
     try {
-      final res = await ApiService.get('/api/group-chats/languages') as List;
+      // include=text: every language chat can translate (23), not only the voice-ready ones.
+      final res = await ApiService.get('/api/group-chats/languages?include=text') as List;
       _codes = res.map((l) => (l as Map)['code'].toString()).toList();
     } catch (_) {
       // Fall back to the built-in list so the step never blocks the user.
