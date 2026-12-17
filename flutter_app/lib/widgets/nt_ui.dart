@@ -15,6 +15,19 @@ class NtSpace {
   static const xs = 4.0, s = 8.0, m = 12.0, l = 16.0, xl = 20.0, xxl = 24.0, xxxl = 32.0;
 }
 
+/// Type scale (Inter). Use these instead of in-between sizes like 12.5/14.5.
+///   micro 11  badges, tiny counters
+///   caption 12  timestamps, labels on cards
+///   small 13  helper text, chips' secondary text
+///   secondary 14  previews, subtitles, list secondary lines
+///   body 16  message text, list titles, inputs
+///   title 18  section and card titles
+///   heading 20  sheet and screen headings
+///   display 28  hero numbers and onboarding titles
+class NtType {
+  static const micro = 11.0, caption = 12.0, small = 13.0, secondary = 14.0, body = 16.0, title = 18.0, heading = 20.0, display = 28.0;
+}
+
 /// "🇮🇳 Telugu ⇄ 🇬🇧 English" — the conversation's language pair.
 /// [onTapMine] lets the user change their own language (the other person
 /// always chooses theirs).
@@ -74,7 +87,7 @@ class LiveBadge extends StatelessWidget {
       const SizedBox(width: 6),
       Text(on ? label : '$label off',
           style: TextStyle(
-              color: onDark ? const Color(0xD9FFFFFF) : AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              color: onDark ? const Color(0xD9FFFFFF) : AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
     ]);
   }
 }
@@ -258,7 +271,7 @@ class NtInfoCard extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 15.5)),
+            Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 16)),
             const SizedBox(height: 4),
             Text(body, style: TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.45)),
           ]),
@@ -396,7 +409,7 @@ NavigationBarThemeData ntNavigationBarTheme() {
     labelTextStyle: WidgetStateProperty.resolveWith(
       (states) => TextStyle(
         fontFamily: 'Inter',
-        fontSize: 12.5,
+        fontSize: 12,
         fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
         color: states.contains(WidgetState.selected) ? selected : unselected,
       ),
@@ -476,7 +489,7 @@ class NtFilterPill extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (icon != null) ...[Icon(icon, size: 17, color: selected ? fg : AppColors.textSecondary), const SizedBox(width: 6)],
-                Text(label, style: TextStyle(color: fg, fontSize: 14.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+                Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
                 if (count > 0) ...[
                   const SizedBox(width: 6),
                   Text(count > 99 ? '99+' : '$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
@@ -500,7 +513,7 @@ class NtGroupLabel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
         child: Semantics(
           header: true,
-          child: Text(title.toUpperCase(), style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+          child: Text(title.toUpperCase(), style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
         ),
       );
 }
@@ -526,7 +539,7 @@ class NtMenuRow extends StatelessWidget {
         child: Icon(icon, color: tint, size: 23),
       ),
       title: Text(title, style: TextStyle(color: danger ? AppColors.red : AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
-      subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
+      subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
       trailing: onTap == null || danger ? null : Icon(Icons.chevron_right, color: AppColors.textMuted),
       onTap: onTap,
     );

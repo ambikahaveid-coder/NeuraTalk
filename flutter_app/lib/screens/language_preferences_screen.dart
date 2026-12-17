@@ -13,9 +13,46 @@ import '../utils/languages.dart';
 /// Shown once right after the first login ([firstRun]) and from Profile → Languages.
 class LanguagePreferencesScreen extends StatefulWidget {
   final bool firstRun;
-  const LanguagePreferencesScreen({super.key, this.firstRun = false});
+  /// Preselected language (e.g. the one picked on the login screen).
+  final String? initialCode;
+  const LanguagePreferencesScreen({super.key, this.firstRun = false, this.initialCode});
 
   static const _chosenKey = 'language_chosen_v1';
+  static const _pendingKey = 'language_pending_v1';
+
+  /// Built-in list, used when the server list can't be loaded (and before login).
+  static const fallbackCodes = ['en', 'hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'ur', 'es', 'fr', 'de', 'ar', 'ja', 'ko', 'zh', 'pt', 'ru'];
+
+  /// Language picked on the login screen, before there is an account to save it to.
+  static Future<String?> pendingChoice() async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(_pendingKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setPendingChoice(String code) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(_pendingKey, code);
+    } catch (_) {}
+  }
+
+  /// After the first login: saves the language picked on the login screen to the
+  /// account. True when saved (the first-run language step can then be skipped).
+  static Future<bool> applyPendingChoice(AuthProvider auth) async {
+    final code = await pendingChoice();
+    if (code == null) return false;
+    try {
+      await ApiService.patch('/api/auth/me', {'preferredLanguage': code});
+      await auth.fetchProfile();
+      await _markChosen();
+      await (await SharedPreferences.getInstance()).remove(_pendingKey);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// True when this device hasn't shown the first-run language step yet.
   static Future<bool> needsFirstRunChoice() async {
@@ -48,7 +85,7 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
   @override
   void initState() {
     super.initState();
-    _selected = context.read<AuthProvider>().user?['preferredLanguage']?.toString();
+    _selected = widget.initialCode ?? context.read<AuthProvider>().user?['preferredLanguage']?.toString();
     _load();
   }
 
@@ -58,7 +95,7 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
       _codes = res.map((l) => (l as Map)['code'].toString()).toList();
     } catch (_) {
       // Fall back to the built-in list so the step never blocks the user.
-      _codes = const ['en', 'hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'ur', 'es', 'fr', 'de', 'ar', 'ja', 'ko', 'zh', 'pt', 'ru'];
+      _codes = LanguagePreferencesScreen.fallbackCodes;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -72,6 +109,9 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
       if (!mounted) return;
       await context.read<AuthProvider>().fetchProfile();
       await LanguagePreferencesScreen._markChosen();
+      try {
+        await (await SharedPreferences.getInstance()).remove(LanguagePreferencesScreen._pendingKey);
+      } catch (_) {}
       // pop(), not maybePop(): on first run this screen blocks the back button
       // (PopScope canPop: false), which also blocks maybePop().
       if (mounted) Navigator.of(context).pop();

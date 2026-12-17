@@ -564,13 +564,13 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
                     style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
                 if (business != null)
                   Row(children: [
-                    Flexible(child: Text('${business['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5))),
+                    Flexible(child: Text('${business['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12))),
                     if (business['verified'] == true) ...[const SizedBox(width: 3), Icon(Icons.verified, size: 14, color: AppColors.cyan)],
-                    Text(' · $people member${people == 1 ? '' : 's'}', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                    Text(' · $people member${people == 1 ? '' : 's'}', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                   ])
                 else
                   Text('${members.length} member${members.length == 1 ? '' : 's'} · tap for info',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
               ]),
             ),
           ]),
@@ -842,7 +842,7 @@ class _GroupMessageBubble extends StatelessWidget {
               if (isSticker) StickerImage(objectPath: attachmentUrl) else Text(shown, style: const TextStyle(fontSize: 44, height: 1.15)),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 if (starred) ...[Icon(Icons.star, size: 13, color: AppColors.orange), const SizedBox(width: 3)],
-                Text(_clock(message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 11.5)),
+                Text(_clock(message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
               ]),
             ]),
           ),
@@ -860,8 +860,8 @@ class _GroupMessageBubble extends StatelessWidget {
     final maxWidth = MediaQuery.of(context).size.width * 0.74;
 
     final box = Container(
-      margin: EdgeInsets.only(top: 3, bottom: 3),
-      padding: isMedia ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: isMedia ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(12, 8, 12, 6),
       constraints: BoxConstraints(maxWidth: maxWidth),
       decoration: ntBubbleDecoration(own: isOwn),
       child: fit(Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -889,8 +889,10 @@ class _GroupMessageBubble extends StatelessWidget {
         else if (attachmentUrl != null && messageType == 'file')
           ChatFileAttachment(objectPath: attachmentUrl, name: attachmentTitle ?? 'file', size: attachmentSize, mime: attachmentMime)
         else ...[
-          MentionText(text: bodyText, names: memberNames, style: TextStyle(color: AppColors.textPrimary, fontSize: 16, height: 1.35)),
+          MentionText(text: bodyText, names: memberNames, style: TextStyle(color: AppColors.textPrimary, fontSize: NtType.body, height: 1.35)),
           if (firstLinkIn(bodyText) != null) LinkPreviewCard(url: firstLinkIn(bodyText)!),
+          // The translation, in the same bubble, under the original.
+          if (hasCard) NtInlineTranslation(label: 'Translated · ${Languages.name(myLanguage)}', text: shown, own: isOwn, listenLanguage: myLanguage),
         ],
         const SizedBox(height: 4),
         Padding(
@@ -906,8 +908,8 @@ class _GroupMessageBubble extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             if (message['editedAt'] != null)
-              Text('Edited · ', style: TextStyle(color: AppColors.textMuted, fontSize: 11.5, fontStyle: FontStyle.italic)),
-            Text(_clock(message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 11.5)),
+              Text('Edited · ', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic)),
+            Text(_clock(message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
             if (isOwn && pending) ...[
               const SizedBox(width: 4),
               Icon(Icons.schedule, size: 14, color: AppColors.textMuted, semanticLabel: 'Sending'),
@@ -916,12 +918,7 @@ class _GroupMessageBubble extends StatelessWidget {
         ),
       ])),
     );
-    final bubble = hasCard
-        ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            box,
-            NtTranslationCard(label: 'Translated (${Languages.name(myLanguage)})', text: shown, listenLanguage: myLanguage, maxWidthFactor: 0.74),
-          ])
-        : box;
+    final bubble = box;
 
     final decorated = WithReactions(reactions: message['reactions'] as Map?, alignEnd: isOwn, onTap: onLongPress, child: bubble);
     return Align(

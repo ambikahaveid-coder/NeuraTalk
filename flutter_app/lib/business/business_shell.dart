@@ -1356,8 +1356,8 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
         child: Column(crossAxisAlignment: ours ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
-        margin: EdgeInsets.only(top: 4, bottom: hasCard ? 3 : 4),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         decoration: ntBubbleDecoration(own: ours),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (quoted != null) QuotedMessage(quoted: quoted, fromLabel: quotedOurs ? 'You' : _name),
@@ -1393,7 +1393,14 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
             ),
           if ((m['metadata'] as Map?)?['header'] is String)
             Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800)),
-          if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
+          if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, height: 1.35)),
+          // The translation, in the same bubble, under the original.
+          if (hasCard) NtInlineTranslation(
+            label: m['translatedLanguage'] is String ? 'Translated · ${Languages.name(m['translatedLanguage'] as String)}' : 'Translated',
+            text: translated,
+            own: ours,
+            listenLanguage: m['translatedLanguage'] as String?,
+          ),
           if ((m['metadata'] as Map?)?['footer'] is String)
             Text('${(m['metadata'] as Map)['footer']}', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           if (m['messageType'] == 'product' && (m['metadata'] as Map?)?['products'] is List)
@@ -1432,11 +1439,6 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
             style: TextStyle(color: tick == 'Not delivered' ? AppColors.orange : AppColors.textMuted, fontSize: 11.5),
           ),
         ]),
-      ),
-      if (hasCard) NtTranslationCard(
-        label: m['translatedLanguage'] is String ? 'Translated (${Languages.name(m['translatedLanguage'] as String)})' : 'Translated',
-        text: translated,
-        listenLanguage: m['translatedLanguage'] as String?,
       ),
       ]),
       ),

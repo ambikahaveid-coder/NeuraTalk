@@ -11,6 +11,8 @@ import '../theme/app_theme.dart';
 import '../widgets/brand_logo.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../utils/languages.dart';
+import 'language_preferences_screen.dart';
 import 'two_step_screens.dart';
 
 enum LoginStep { phone, otp }
@@ -28,6 +30,90 @@ class _LoginScreenState extends State<LoginScreen> {
   final _otpCtrl = TextEditingController();
   bool _loading = false;
   String? _error;
+  /// The language chats and calls are translated into. Saved on this device
+  /// now and to the account right after login (see MainShell).
+  String? _language;
+
+  @override
+  void initState() {
+    super.initState();
+    LanguagePreferencesScreen.pendingChoice().then((code) {
+      if (mounted && code != null) setState(() => _language = code);
+    });
+  }
+
+  Future<void> _pickLanguage() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      builder: (sheet) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheet).size.height * 0.7,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+              child: Text('Your language', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w700)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('Chats and calls are translated into this language. You can change it later in Me → Languages.',
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4)),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                children: [
+                  for (final lang in LanguagePreferencesScreen.fallbackCodes.map(Languages.of))
+                    ListTile(
+                      key: Key('login-lang-${lang.code}'),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      selected: lang.code == _language,
+                      selectedTileColor: AppColors.blueTint,
+                      title: Text(lang.native, style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600)),
+                      subtitle: lang.native == lang.name ? null : Text(lang.name, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      trailing: lang.code == _language ? Icon(Icons.check_circle, color: AppColors.cyan) : null,
+                      onTap: () => Navigator.pop(sheet, lang.code),
+                    ),
+                ],
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _language = picked);
+    await LanguagePreferencesScreen.setPendingChoice(picked);
+  }
+
+  Widget _languagePill() => Align(
+        alignment: Alignment.centerRight,
+        child: Semantics(
+          button: true,
+          label: _language == null ? 'Choose your language' : 'Your language: ${Languages.name(_language)}. Change',
+          child: Material(
+            color: AppColors.surfaceElevated,
+            shape: StadiumBorder(side: BorderSide(color: AppColors.border)),
+            child: InkWell(
+              key: const Key('login-language'),
+              customBorder: const StadiumBorder(),
+              onTap: _pickLanguage,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.language, size: 18, color: AppColors.cyanDark),
+                  const SizedBox(width: 6),
+                  Text(_language == null ? 'Language' : Languages.of(_language).native,
+                      style: TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w600)),
+                  Icon(Icons.expand_more, size: 18, color: AppColors.textSecondary),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
 
   // Phones that can't pass Google's app check (APKs not installed from Play)
   // send the SMS through the website's invisible reCAPTCHA instead. That page
@@ -266,7 +352,8 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 32),
+              _languagePill(),
+              const SizedBox(height: 8),
               const Center(child: NeuraLogo(size: 30, tagline: true, vertical: true)),
               const SizedBox(height: 40),
               switch (_step) {

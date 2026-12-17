@@ -690,7 +690,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                 child: Icon(icon, color: color, size: 28),
               ),
               const SizedBox(height: 8),
-              Text(label, style: TextStyle(color: AppColors.ink, fontSize: 13.5, fontWeight: FontWeight.w500)),
+              Text(label, style: TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w500)),
             ],
           ),
         ),
@@ -1029,7 +1029,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Live', style: TextStyle(color: on ? AppColors.ink : AppColors.textSecondary, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                  Text('Live', style: TextStyle(color: on ? AppColors.ink : AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w700)),
                   // Sized to what it shows (Transform.scale kept the full-size width).
                   SizedBox(
                     height: 28,
@@ -1085,7 +1085,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(displayName, style: TextStyle(color: AppColors.ink, fontSize: 17.5, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+                    Text(displayName, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
                     if (!provider.peerTyping && provider.peerRecentlyActive)
                       Row(children: [
                         Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
@@ -1653,7 +1653,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
       return (
         primary: translated ? original : shown,
         secondary: translated ? shown : null,
-        secondaryLabel: translated ? 'Translated (${Languages.name(m['displayLanguage']?.toString() ?? widget.myLanguage)})' : null,
+        secondaryLabel: translated ? 'Translated · ${Languages.name(m['displayLanguage']?.toString() ?? widget.myLanguage)}' : null,
         listenText: shown,
         listenLang: translated ? (m['displayLanguage']?.toString() ?? widget.myLanguage ?? originalLang) : originalLang,
       );
@@ -1665,7 +1665,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
     return (
       primary: original,
       secondary: hasTheirs ? theirs : null,
-      secondaryLabel: hasTheirs ? 'They read (${Languages.name(peer)})' : null,
+      secondaryLabel: hasTheirs ? 'They read · ${Languages.name(peer)}' : null,
       listenText: hasTheirs ? theirs : original,
       listenLang: hasTheirs ? peer! : originalLang,
     );
@@ -1700,7 +1700,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
       final plain = jumbo || isSticker;
       final time = Row(mainAxisSize: MainAxisSize.min, children: [
         if (widget.starred) ...[Icon(Icons.star, size: 13, color: AppColors.orange), const SizedBox(width: 3)],
-        Text(_clock(message['createdAt']), style: TextStyle(color: plain ? AppColors.textMuted : Colors.white, fontSize: 11.5)),
+        Text(_clock(message['createdAt']), style: TextStyle(color: plain ? AppColors.textMuted : Colors.white, fontSize: 12)),
         if (isOwn && status != null) ...[
           const SizedBox(width: 3),
           Icon(status == 'sending' ? Icons.schedule : status == 'sent' ? Icons.done : Icons.done_all,
@@ -1756,8 +1756,8 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
         onLongPress: widget.onLongPress,
         child: Column(crossAxisAlignment: isOwn ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Container(
-          margin: EdgeInsets.only(top: 4, bottom: hasCard ? 3 : 4),
-          padding: isMedia ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: isMedia ? const EdgeInsets.all(4) : const EdgeInsets.fromLTRB(12, 8, 12, 6),
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
           decoration: ntBubbleDecoration(own: isOwn),
           child: fit(Column(
@@ -1826,8 +1826,10 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
                 Text('This message was deleted', style: TextStyle(color: AppColors.textMuted, fontSize: 15, fontStyle: FontStyle.italic)),
               if (hasText) ...[
                 if (isVoice) const SizedBox(height: 8),
-                Text(texts.primary, style: TextStyle(color: fg, fontSize: 16, height: 1.35)),
+                Text(texts.primary, style: TextStyle(color: fg, fontSize: NtType.body, height: 1.35)),
                 if (firstLinkIn(texts.primary) != null) LinkPreviewCard(url: firstLinkIn(texts.primary)!),
+                // The translation, in the same bubble, under the original.
+                if (hasCard) NtInlineTranslation(label: texts.secondaryLabel!, text: texts.secondary!, own: isOwn, listenLanguage: texts.listenLang),
               ],
               if (isMedia) const SizedBox(height: 4),
               Padding(
@@ -1840,7 +1842,6 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
             ],
           )),
         ),
-        if (hasCard) NtTranslationCard(label: texts.secondaryLabel!, text: texts.secondary!, listenLanguage: texts.listenLang),
         ]),
       )),
     );
@@ -1896,7 +1897,7 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.error_outline, size: 15, color: AppColors.red),
             const SizedBox(width: 4),
-            Text('Not sent · Tap to retry', style: TextStyle(color: AppColors.red, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            Text('Not sent · Tap to retry', style: TextStyle(color: AppColors.red, fontSize: 12, fontWeight: FontWeight.w600)),
           ]),
         ),
       );
@@ -1909,8 +1910,8 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
       if (texts != null) NtListenButton(text: texts.listenText, language: texts.listenLang),
       if (texts != null) const SizedBox(width: 8),
       if (widget.message['editedAt'] != null && widget.message['isDeleted'] != true)
-        Text('Edited · ', style: TextStyle(color: AppColors.textMuted, fontSize: 11.5, fontStyle: FontStyle.italic)),
-      Text(_clock(widget.message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 11.5)),
+        Text('Edited · ', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic)),
+      Text(_clock(widget.message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
       if (isOwn && status != null) ...[
         const SizedBox(width: 4),
         Icon(

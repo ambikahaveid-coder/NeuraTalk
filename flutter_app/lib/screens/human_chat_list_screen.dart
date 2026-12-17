@@ -238,22 +238,9 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
             ? null
             : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() { _showArchived = false; _showLocked = false; })),
         actions: [
+          // Neura AI is reached from the search box ("Ask Neura AI") and the AI
+          // tab; no separate header button or card here (one entry, not four).
           if (_mainList) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Material(
-                color: AppColors.blueTint,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _openNeuraAi,
-                  child: Tooltip(
-                    message: 'Neura AI',
-                    child: SizedBox(width: 44, height: 44, child: Icon(Icons.auto_awesome, color: AppColors.cyan, size: 24)),
-                  ),
-                ),
-              ),
-            ),
             IconButton(
               icon: Icon(Icons.qr_code_scanner, color: AppColors.ink),
               tooltip: 'Scan QR code to use NeuraTalk on a computer',
@@ -292,7 +279,6 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
                       if (_mainList || _query.isNotEmpty) _searchBox(),
                       if (_mainList && _query.trim().isNotEmpty && _personalApp) _askNeuraRow(),
                       if (_mainList && _query.isEmpty) _filterChips(provider),
-                      if (_mainList && _personalApp && _query.isEmpty && _filter == _Filter.all) _NeuraAiCard(onTap: _openNeuraAi),
                       if (_mainList && ChatLock.instance.count > 0 && _query.isEmpty && _filter == _Filter.all)
                         ListTile(
                           leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.lock_outline, color: AppColors.cyan)),
@@ -412,7 +398,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (icon != null) ...[Icon(icon, size: 17, color: selected ? fg : AppColors.textSecondary), const SizedBox(width: 6)],
-                  Text(label, style: TextStyle(color: fg, fontSize: 14.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+                  Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
                   if (count != null && count > 0) ...[
                     const SizedBox(width: 6),
                     Text(count > 99 ? '99+' : '$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
@@ -458,10 +444,10 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
       child: Column(children: [
         Icon(icon, size: 40, color: AppColors.textMuted),
         const SizedBox(height: 12),
-        Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 16.5, fontWeight: FontWeight.w700)),
+        Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
         if (message.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(message, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 14.5)),
+          Text(message, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
         ],
       ]),
     );
@@ -494,7 +480,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
         constraints: const BoxConstraints(minWidth: 22),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(color: muted ? AppColors.textMuted : AppColors.cyan, borderRadius: BorderRadius.circular(11)),
-        child: Text(unread > 99 ? '99+' : '$unread', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.onAccent, fontSize: 11.5, fontWeight: FontWeight.w700)),
+        child: Text(unread > 99 ? '99+' : '$unread', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.onAccent, fontSize: 12, fontWeight: FontWeight.w700)),
       );
 
   /// One chat row: avatar, name + time, preview + badge.
@@ -513,18 +499,18 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
       onTap: onTap,
       onLongPress: onLongPress,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Row(children: [
           avatar,
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Row(children: [Flexible(child: name), ...nameExtras])),
                 const SizedBox(width: 8),
-                Text(time, style: TextStyle(color: unread > 0 ? AppColors.cyanDark : AppColors.textMuted, fontSize: 12.5, fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400)),
+                Text(time, style: TextStyle(color: unread > 0 ? AppColors.cyanDark : AppColors.textMuted, fontSize: NtType.caption, fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400)),
               ]),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Row(children: [
                 Expanded(child: preview),
                 if (unread > 0) ...[const SizedBox(width: 8), _unreadBadge(unread, muted: muted)],
@@ -537,10 +523,10 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
   }
 
   Text _nameText(String name, int unread) => Text(name,
-      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 16.5, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600));
+      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600));
 
   Text _previewText(String text, int unread) => Text(text,
-      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: unread > 0 ? AppColors.textPrimary : AppColors.textSecondary, fontSize: 14.5));
+      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: unread > 0 ? AppColors.textPrimary : AppColors.textSecondary, fontSize: NtType.secondary));
 
   /// A business chat: its logo, name and verified tick (never a bare number).
   Widget _businessTile(Map<String, dynamic> t) {
@@ -646,54 +632,6 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
         if (mounted) context.read<PersonalChatProvider>().loadThreads();
       },
       onLongPress: () => _showThreadActions(thread),
-    );
-  }
-}
-
-/// "Neura AI — Translate, Summarize, Write & More": opens the assistant.
-class _NeuraAiCard extends StatelessWidget {
-  final VoidCallback onTap;
-  const _NeuraAiCard({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Material(
-        color: Colors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: AppColors.aiCardGradient,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.isDark ? AppColors.border : AppColors.lightBlue.withValues(alpha: 0.6)),
-          ),
-          child: InkWell(
-            key: const Key('neura-ai-card'),
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-              child: Row(children: [
-                Icon(Icons.auto_awesome, color: AppColors.cyan, size: 32),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Neura AI', style: TextStyle(color: AppColors.ink, fontSize: 17.5, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text('Translate, Summarize, Write & More', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-                  ]),
-                ),
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.ink.withValues(alpha: 0.7), width: 1.6)),
-                  child: Icon(Icons.chevron_right, color: AppColors.ink, size: 22),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

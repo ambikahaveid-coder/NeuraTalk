@@ -1164,8 +1164,8 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
         child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
-        margin: EdgeInsets.only(top: 4, bottom: hasCard ? 3 : 4),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         decoration: ntBubbleDecoration(own: mine, borderColor: isCode ? AppColors.cyan : null),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (isCode)
@@ -1233,7 +1233,14 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
                 child: Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800)),
               ),
             // A contact or payment card says it all; no repeated caption.
-            if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
+            if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, height: 1.35)),
+            // The translation, in the same bubble, under the original.
+            if (hasCard) NtInlineTranslation(
+              label: m['translatedLanguage'] is String ? 'Translated · ${Languages.name(m['translatedLanguage'] as String)}' : 'Translated',
+              text: translated,
+              own: mine,
+              listenLanguage: m['translatedLanguage'] as String?,
+            ),
             if ((m['metadata'] as Map?)?['footer'] is String)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -1291,11 +1298,6 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
             style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
           ),
         ]),
-      ),
-      if (hasCard) NtTranslationCard(
-        label: m['translatedLanguage'] is String ? 'Translated (${Languages.name(m['translatedLanguage'] as String)})' : 'Translated',
-        text: translated,
-        listenLanguage: m['translatedLanguage'] as String?,
       ),
       ]),
       ),

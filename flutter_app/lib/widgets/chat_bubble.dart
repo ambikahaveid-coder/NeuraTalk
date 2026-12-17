@@ -19,43 +19,38 @@ BoxDecoration ntBubbleDecoration({required bool own, Color? borderColor}) => Box
       ),
     );
 
-/// The translation, in its own Ice Blue card under the original message --
-/// the original is never replaced.
-class NtTranslationCard extends StatelessWidget {
+/// The translation, inside the same bubble, under the original text. The
+/// original is never replaced: the translation sits in its own tinted panel
+/// with a "Translated · <language>" label, so the two never look alike (and
+/// it has no left bar, so it doesn't look like a quoted reply either).
+class NtInlineTranslation extends StatelessWidget {
   final String label;
   final String text;
+  /// Whether the bubble is mine (the panel tint differs on the blue bubble).
+  final bool own;
   /// Set to offer "Listen" in that language.
   final String? listenLanguage;
-  final double maxWidthFactor;
-  const NtTranslationCard({super.key, required this.label, required this.text, this.listenLanguage, this.maxWidthFactor = 0.8});
+  const NtInlineTranslation({super.key = const Key('translation-card'), required this.label, required this.text, required this.own, this.listenLanguage});
 
   @override
   Widget build(BuildContext context) {
+    final tint = own
+        ? (AppColors.isDark ? Colors.white.withValues(alpha: 0.07) : Colors.white.withValues(alpha: 0.6))
+        : ChatBubbleColors.translation;
     return Container(
-      key: const Key('translation-card'),
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * maxWidthFactor),
-      decoration: BoxDecoration(
-        color: ChatBubbleColors.translation,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.isDark ? AppColors.border : AppColors.lightBlue.withValues(alpha: 0.55)),
-      ),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(6)),
-            child: const Icon(Icons.translate, size: 14, color: AppColors.onAccent),
-          ),
-          const SizedBox(width: 8),
-          Flexible(child: Text(label, style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600))),
+          Icon(Icons.translate, size: 14, color: AppColors.cyanDark),
+          const SizedBox(width: 5),
+          Flexible(child: Text(label, style: TextStyle(color: AppColors.cyanDark, fontSize: NtType.caption, fontWeight: FontWeight.w600))),
         ]),
-        const SizedBox(height: 6),
-        Text(text, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.35)),
+        const SizedBox(height: 3),
+        Text(text, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, height: 1.35)),
         if (listenLanguage != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           NtListenButton(text: text, language: listenLanguage!),
         ],
       ]),

@@ -53,10 +53,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final needsLanguage = await LanguagePreferencesScreen.needsFirstRunChoice().catchError((_) => false);
       if (needsLanguage && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (_) => const LanguagePreferencesScreen(firstRun: true),
-        ));
+        // Picked on the login screen: save it now instead of asking again.
+        final pending = await LanguagePreferencesScreen.pendingChoice();
+        final saved = mounted && pending != null && await LanguagePreferencesScreen.applyPendingChoice(context.read<AuthProvider>());
+        if (!saved && mounted) {
+          await Navigator.of(context).push(MaterialPageRoute(
+            fullscreenDialog: true,
+            builder: (_) => LanguagePreferencesScreen(firstRun: true, initialCode: pending),
+          ));
+        }
       }
       // One tap, once: translated words in your own voice. Asked here, before the first call,
       // because a question that pops up in the middle of a call gets "Not now".
