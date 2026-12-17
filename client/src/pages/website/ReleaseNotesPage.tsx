@@ -135,7 +135,7 @@ export default function ReleaseNotesPage() {
       <section className="py-12 px-4">
         <div className="max-w-3xl mx-auto space-y-8">
           {RELEASES.map((release) => (
-            <div key={release.date} className="bg-card border rounded-xl p-6">
+            <div key={`${release.date}-${release.title}`} className="bg-card border rounded-xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h2 className="text-xl font-bold">{release.title}</h2>
                 <span className="text-sm text-muted-foreground">{release.date}</span>

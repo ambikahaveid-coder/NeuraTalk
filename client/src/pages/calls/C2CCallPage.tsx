@@ -203,11 +203,8 @@ export default function C2CCallPage({
     pstnAvailable: boolean;
     simAvailable: boolean;
   }>({
+    // Default query function: sends the signed-in user's token (there is no login cookie).
     queryKey: ["/api/calls/capabilities"],
-    queryFn: () =>
-      fetch("/api/calls/capabilities", { credentials: "include" }).then((r) =>
-        r.json(),
-      ),
     staleTime: 60_000,
   });
   const isActive = call.status === "active";

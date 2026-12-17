@@ -123,7 +123,7 @@ export default function TaxInvoicesCard({ base }: { base: string }) {
             {invoices.map((inv) => (
               <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm" data-testid={`row-invoice-${inv.id}`}>
                 <div>
-                  <p className="font-medium">{inv.number} <Badge variant="outline" className="ml-1">{inv.type === "bill_of_supply" ? "Bill of supply" : "Tax invoice"}</Badge></p>
+                  <div className="font-medium">{inv.number} <Badge variant="outline" className="ml-1">{inv.type === "bill_of_supply" ? "Bill of supply" : "Tax invoice"}</Badge></div>
                   <p className="text-xs text-muted-foreground">
                     {new Date(inv.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                     {" · "}{rupees(inv.totalPaise)}{inv.taxPaise > 0 ? ` (GST ${rupees(inv.taxPaise)})` : ""}

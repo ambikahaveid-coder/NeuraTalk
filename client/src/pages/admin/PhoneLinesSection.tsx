@@ -96,7 +96,7 @@ export function PhoneLinesSection() {
             ))}
           </ul>
           {s.error && <p className="mt-3 text-sm text-destructive">LiveKit: {s.error}</p>}
-          <p className="mt-4 text-sm">{s.ready ? <Badge className="bg-green-600">Ready for calls</Badge> : <Badge variant="outline">Not ready yet</Badge>}</p>
+          <div className="mt-4 text-sm">{s.ready ? <Badge className="bg-green-600">Ready for calls</Badge> : <Badge variant="outline">Not ready yet</Badge>}</div>
         </CardContent>
       </Card>
 

@@ -154,7 +154,7 @@ export default function MessageCreditsSection({ base }: { base: string }) {
           <p className="text-xs text-muted-foreground">{(() => { const n = d.usage.filter((u) => u.amountPaise > 0).reduce((s, u) => s + u.messages, 0); return `${n.toLocaleString("en-IN")} paid message${n === 1 ? "" : "s"}`; })()}</p>
         </CardContent></Card>
         <Card><CardContent className="space-y-1 p-4">
-          <p className="text-xs text-muted-foreground">Your price per delivered message {d.rates.special && <Badge variant="secondary" className="ml-1">Special rate</Badge>}</p>
+          <div className="text-xs text-muted-foreground">Your price per delivered message {d.rates.special && <Badge variant="secondary" className="ml-1">Special rate</Badge>}</div>
           <p className="text-sm">Offers <strong>{rs(d.rates.marketingPaise)}</strong></p>
           <p className="text-sm">Order & account updates <strong>{rs(d.rates.utilityPaise)}</strong></p>
           <p className="text-sm">Verification codes <strong>{rs(d.rates.otpPaise)}</strong></p>

@@ -54,7 +54,7 @@ export function BusinessGroupsAdminSection() {
             <Card key={g.id} data-testid={`admin-group-${g.id}`}>
               <CardContent className="py-3 flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium flex items-center gap-2">{g.subject}{g.suspended && <Badge variant="destructive">Suspended</Badge>}</p>
+                  <div className="font-medium flex items-center gap-2">{g.subject}{g.suspended && <Badge variant="destructive">Suspended</Badge>}</div>
                   <p className="text-xs text-muted-foreground">{g.business} (#{g.businessId}) · {g.participants} of 8 people · {g.messages} messages · since {new Date(g.createdAt).toLocaleDateString()}</p>
                   {g.suspended && g.suspendedReason && <p className="text-xs text-destructive mt-1">Reason: {g.suspendedReason}</p>}
                 </div>

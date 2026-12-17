@@ -69,8 +69,9 @@ export function registerCallsRoutes(app: Express): void {
   app.post("/api/calls/:id/reject", loadUser, requireAuth, requireCallAccess, ctrl.reject);
   app.post("/api/calls/:id/transfer", loadUser, requireAuth, requireCallAccess, ctrl.transferCall);
   app.get("/api/calls/incoming", loadUser, requireAuth, requireCallAccess, ctrl.incoming);
-  app.get("/api/calls/incoming/:callId", loadUser, requireAuth, requireCallAccess, ctrl.incomingById);
+  // Must come before "/incoming/:callId", or Express reads "stream" as a call id (404).
   app.get("/api/calls/incoming/stream", loadUser, requireAuth, requireCallAccess, ctrl.incomingStream);
+  app.get("/api/calls/incoming/:callId", loadUser, requireAuth, requireCallAccess, ctrl.incomingById);
 
   app.post("/api/calls/:id/msg91-webhook", ctrl.msg91Webhook);
   app.post("/api/msg91/voice", ctrl.msg91VoiceWebhook);
