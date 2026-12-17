@@ -1,26 +1,42 @@
 # NeuraTalk target AWS account deployment
 
-The target-account stack is defined in `infra/aws/target-account-stack.yaml`. It creates a new, empty PostgreSQL database in `ap-south-1`; it does not copy data from Neon or the old AWS account.
+Live since 2026-12-17: **https://neuratalk.in** runs from AWS account `775221584814` ("Escape Velocity"), region **Sydney `ap-southeast-2`**.
 
-## Bootstrap the AWS stack
+The account is an AWS-managed project. Its organization policy blocks every region except `ap-southeast-2`, so Mumbai cannot be used unless the project's region is changed in AWS Settings. The account is on the AWS Free Plan: RDS backups are limited to 1 day, and the CodeBuild concurrency quota is 0.
 
-1. Sign in to AWS account `775221584814` and select **Asia Pacific (Mumbai) `ap-south-1`**.
-2. Open **CloudFormation** and choose **Create stack → With new resources (standard)**.
-3. Choose **Upload a template file** and select `infra/aws/target-account-stack.yaml`.
-4. Set the stack name to `neuratalk-target`. Leave the database and cache defaults unchanged.
-5. On the permissions page, acknowledge the named IAM resources (`CAPABILITY_NAMED_IAM`), then create the stack.
-6. Wait for `CREATE_COMPLETE`. If creation fails, use the CloudFormation Events error; do not retry by creating a second stack with the same resource names.
+## Sign in
 
-This provisions a single-AZ ECS/Fargate app foundation, private RDS PostgreSQL and Valkey, private S3 storage, Secrets Manager entries, and a GitHub OIDC deployment role restricted to this repository's `aws-target-account-migration` branch.
+```
+aws login --profile neuratalk-target --region ap-southeast-2
+```
 
-## Deploy the application
+The browser opens. Choose **Escape Velocity → Sign in**. The session expires after a few hours; run the command again when the CLI reports `signin:CreateOAuth2Token`.
 
-The workflow file must first be present on the repository's default branch. Merge the target-only changes with a commit subject containing `[target-account-migration]`; the old production deploy job explicitly skips that marked push. Then run **GitHub → Actions → Deploy NeuraTalk to target AWS account** from the dedicated `aws-target-account-migration` branch and explicitly enable `confirm_deploy`. The workflow runs checks, builds separate application and database-migration images, initializes the blank schema and least-privilege app DB role, then deploys one ECS task and checks `/api/health` and `/readyz`.
+## What is where
 
-Do not push directly to `neuratalk-clean-release` or omit the marker from the merge subject. The target workflow does not modify DNS.
+| Piece | Location |
+|---|---|
+| Infrastructure | CloudFormation stack `neuratalk-target`, from `infra/aws/target-account-stack.yaml`. It holds the VPC, ALB, ECS cluster, RDS PostgreSQL, Valkey, S3, ECR and the IAM roles. |
+| HTTPS | ACM certificate for `neuratalk.in` and `www.neuratalk.in`, passed in as the stack parameter `CertificateArn`. HTTP redirects to HTTPS. |
+| DNS | Hostinger. `www` is a CNAME to the ALB, `@` is an ALIAS to the ALB, and two `_…` CNAMEs validate the ACM certificate. Keep all four. |
+| Provider keys | Secrets Manager `neuratalk-target/PROVIDERS` (JSON), injected key by key into the app task. |
+| Build-time web config | Secrets Manager `neuratalk-target/BUILD_VITE`. |
+| Images | Built by GitHub Actions `build-aws-target-images.yml` on push to `aws-target-account-migration`, then pushed to ECR `neuratalk-target:<commit sha>`. |
 
-## Before production use
+## Deploy a new version
 
-- The load balancer currently serves HTTP only. Keep the ALB URL for staging/health verification; configure TLS and separately approve any DNS cutover before production use.
-- Firebase Admin, LiveKit, and other provider credentials are not fabricated or copied from the old account. Their dependent login/calling features need valid provider secrets configured securely before they can work.
-- AWS Free Plan credits are finite and are not a hard spend cap. The managed resources continue to incur usage while running; monitor billing and stop resources before credits expire if ongoing spend is not approved.
+1. Push to `aws-target-account-migration` on `origin`, then wait for **Build images for target AWS account** to succeed.
+2. Run:
+   ```
+   IMAGE_TAG=<full commit sha> PUBLIC_BASE_URL=https://neuratalk.in node scripts/aws-target-deploy.cjs
+   ```
+   This runs the schema migration task and updates the ECS service. It then checks `/api/health` and `/readyz`. Add `--skip-migrate` to skip the migration.
+
+To change a provider key, update `neuratalk-target/PROVIDERS` and redeploy. Tasks read secrets only when they start.
+
+## Known gaps
+
+- The database started **empty** on 2026-12-17. Users, chats and payments from the old account (`132597215158`, locked since 2 Dec 2026) were not copied.
+- `deploy-prod.yml` (push to `neuratalk-clean-release`) still targets the old account and will fail. Do not rely on it.
+- `/readyz` reports `degraded` only because MSG91 is not configured, which is by choice.
+- The data is in Australia, not India. The privacy and policy pages that say "stored in India / Mumbai" need updating.
