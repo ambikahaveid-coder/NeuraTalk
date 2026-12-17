@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { initialsOf } from "@/lib/initials";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
@@ -48,7 +49,7 @@ function useAuthBlob(path: string | null | undefined) {
 const PALETTE = ["bg-blue-500", "bg-emerald-500", "bg-orange-500", "bg-violet-500", "bg-cyan-600", "bg-pink-500"];
 function Avatar({ name, src, size = 44 }: { name: string; src?: string | null; size?: number }) {
   const [failed, setFailed] = useState(false);
-  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+  const initials = initialsOf(name);
   const color = PALETTE[Math.abs(name.split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % PALETTE.length];
   return src && !failed ? (
     <img src={src} alt="" onError={() => setFailed(true)} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />

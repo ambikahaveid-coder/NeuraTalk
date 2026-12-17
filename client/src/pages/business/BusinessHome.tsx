@@ -20,9 +20,13 @@ function rupees(paise?: number | null) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format((paise ?? 0) / 100);
 }
 
-function ago(iso?: string) {
+function ago(iso?: string | null) {
   if (!iso) return "";
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const t = new Date(iso).getTime();
+  // Not a date (e.g. the server already sent "Just now"): show nothing here,
+  // the caller falls back to the server's own label.
+  if (Number.isNaN(t)) return "";
+  const s = Math.max(0, (Date.now() - t) / 1000);
   if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
@@ -62,7 +66,7 @@ export function BusinessHome({ businessId, businessName, verified, canManage, wa
   canManage: boolean;
   wallet?: { availableWalletPaise?: number; canUsePaidServices?: boolean } | null;
   onOpen: (tab: Tab) => void;
-  auditLogs?: Array<{ id: string | number; timestamp: string; user: string; action: string; resource: string }>;
+  auditLogs?: Array<{ id: string | number; timestamp: string; createdAt?: string | null; user: string; action: string; resource: string }>;
   clientConnect?: ReactNode;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -224,7 +228,7 @@ export function BusinessHome({ businessId, businessName, verified, canManage, wa
             {auditLogs!.slice(0, 5).map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                 <span className="min-w-0"><span className="font-medium">{describeActivity(e.action, e.resource)}</span><span className="text-muted-foreground"> · by {e.user}</span></span>
-                <span className="shrink-0 text-xs text-muted-foreground">{ago(e.timestamp) || e.timestamp}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{ago(e.createdAt) || e.timestamp}</span>
               </li>
             ))}
           </ul>

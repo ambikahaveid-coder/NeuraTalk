@@ -175,7 +175,7 @@ export default function CallHistory() {
           variant="ghost"
           size="icon"
           onClick={() => navigate("/dashboard")}
-          data-testid="button-back"
+          data-testid="button-back" aria-label="Back"
         >
           <ArrowLeft className="w-5 h-5" />
         </Button>

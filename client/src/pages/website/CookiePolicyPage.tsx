@@ -5,7 +5,7 @@ import { COMPANY, LEGAL_UPDATED } from "./site-facts";
 const ITEMS: [string, string, string, string][] = [
   ["neuratalk_auth", "Local storage", "Keeps you signed in on this browser", "Until you log out"],
   ["theme", "Local storage", "Remembers light or dark mode", "Until you clear it"],
-  ["neuratalk_cookie_consent, neuratalk_cookie_preferences", "Local storage", "Remembers your choice in the cookie banner", "Until you clear it"],
+  ["neuratalk_cookie_consent", "Local storage", "Remembers that you closed the cookie notice", "Until you clear it"],
   ["accessibility_prefs", "Local storage", "Remembers accessibility settings", "Until you clear it"],
   ["pwa-install-dismissed", "Local storage", "Remembers that you closed the install prompt", "Until you clear it"],
   ["neuratalk_return_to, neuratalk_signup_flow", "Session storage", "Brings you back to the page you were on after signing in", "Until you close the tab"],

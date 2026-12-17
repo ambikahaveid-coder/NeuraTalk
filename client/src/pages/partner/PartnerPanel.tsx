@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Building2, CheckCircle2, Copy, Loader2, LogOut, PauseCircle, PlayCircle, Plus, Search, Settings, Wallet, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -107,7 +108,7 @@ function PartnerWorkspace({ partnerId, userName, onLogout }: { partnerId: number
 
   return (
     <div className="min-h-screen bg-muted/30" style={{ ["--partner" as string]: color }} data-testid="partner-panel">
-      <header className="border-b bg-background">
+      <header className="border-b bg-card">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <BrandMark name={d.partner.brandName} logoUrl={d.partner.logoUrl} color={color} className="h-9 w-9 rounded-lg" textClassName="text-sm" />
           <div className="min-w-0 flex-1">
@@ -187,11 +188,11 @@ function BusinessesTab({ d, partnerId, isOwner, refresh, fail, color }: TabProps
           {adding && (
             <div className="space-y-3 rounded-md border p-3" data-testid="partner-new-business">
               <div className="grid gap-2 sm:grid-cols-3">
-                <div><Label>Business name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Sri Sai Sweets" data-testid="input-pb-name" /></div>
-                <div><Label>Category</Label><Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Food" /></div>
-                <div><Label>City</Label><Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Guntur" /></div>
-                <div><Label>Owner's mobile number</Label><Input value={form.ownerPhone} onChange={(e) => setForm({ ...form, ownerPhone: e.target.value })} placeholder="98765 43210" data-testid="input-pb-phone" /></div>
-                <div><Label>Owner's name</Label><Input value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} placeholder="Sai" /></div>
+                <div><Label htmlFor="partnerpan-business-name-s1">Business name</Label><Input id="partnerpan-business-name-s1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Sri Sai Sweets" data-testid="input-pb-name" /></div>
+                <div><Label htmlFor="partnerpan-category-s2">Category</Label><Input id="partnerpan-category-s2" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Food" /></div>
+                <div><Label htmlFor="partnerpan-city-s3">City</Label><Input id="partnerpan-city-s3" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Guntur" /></div>
+                <div><Label htmlFor="partnerpan-owner-s-mobile-number-s4">Owner's mobile number</Label><Input id="partnerpan-owner-s-mobile-number-s4" value={form.ownerPhone} onChange={(e) => setForm({ ...form, ownerPhone: e.target.value })} placeholder="98765 43210" data-testid="input-pb-phone" /></div>
+                <div><Label htmlFor="partnerpan-owner-s-name-s5">Owner's name</Label><Input id="partnerpan-owner-s-name-s5" value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} placeholder="Sai" /></div>
               </div>
               <p className="text-xs text-muted-foreground">Use the business's own number. A number that is someone's personal NeuraTalk can't become a business.</p>
               <div className="flex gap-2">
@@ -265,8 +266,8 @@ function ManageBusiness({ biz, d, partnerId, isOwner, refresh, fail, onClose }: 
         </div>
         <div className="md:col-span-3"><BusinessKeys partnerId={partnerId} businessId={biz.id} isOwner={isOwner} fail={fail} /></div>
         <div className="space-y-2">
-          <Label>Give or take back credit (₹)</Label>
-          <Input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1000" disabled={!isOwner} data-testid="input-transfer-amount" />
+          <Label htmlFor="partnerpan-give-or-take-back-credit-s6">Give or take back credit (₹)</Label>
+          <Input id="partnerpan-give-or-take-back-credit-s6" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1000" disabled={!isOwner} data-testid="input-transfer-amount" />
           <div className="flex gap-2">
             <Button size="sm" disabled={!isOwner || !amountOk || transfer.isPending} onClick={() => transfer.mutate("to_business")} data-testid="button-give-credit"><ArrowUpRight className="mr-1 h-4 w-4" />Give</Button>
             <Button size="sm" variant="outline" disabled={!isOwner || !amountOk || transfer.isPending} onClick={() => transfer.mutate("from_business")}><ArrowDownLeft className="mr-1 h-4 w-4" />Take back</Button>
@@ -320,8 +321,8 @@ function PaymentsTab({ d, partnerId, isOwner, refresh, fail }: TabProps) {
         ))}
         {rejecting && (
           <div className="space-y-2 rounded-md border p-3">
-            <Label>Why? (the business sees this)</Label>
-            <Textarea rows={2} value={rejecting.reason} onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })} />
+            <Label htmlFor="partnerpan-why-the-business-sees-this-s7">Why? (the business sees this)</Label>
+            <Textarea id="partnerpan-why-the-business-sees-this-s7" rows={2} value={rejecting.reason} onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })} />
             <div className="flex gap-2"><Button size="sm" variant="destructive" disabled={rejecting.reason.trim().length < 5 || reject.isPending} onClick={() => reject.mutate()}>Mark not received</Button><Button size="sm" variant="outline" onClick={() => setRejecting(null)}>Cancel</Button></div>
           </div>
         )}
@@ -448,7 +449,7 @@ function SettingsTab({ d, partnerId, isOwner, refresh, fail }: TabProps) {
             <div key={m.userId} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
               <span>{m.name ?? m.phone} <span className="text-muted-foreground">{m.phone}</span></span>
               <span className="flex items-center gap-2"><Badge variant={m.role === "owner" ? "default" : "secondary"}>{m.role}</Badge>
-                {isOwner && m.role !== "owner" && <Button size="sm" variant="ghost" onClick={() => remove.mutate(m.userId)}>Remove</Button>}</span>
+                {isOwner && m.role !== "owner" && <ConfirmAction title="Remove this team member?" description="They lose access to the partner panel." confirmLabel="Remove" onConfirm={() => remove.mutate(m.userId)}><Button size="sm" variant="ghost">Remove</Button></ConfirmAction>}</span>
             </div>
           ))}
           {isOwner && (
@@ -538,7 +539,7 @@ function DeveloperCard({ partnerId, isOwner, fail }: { partnerId: number; isOwne
           {(keys.data?.keys ?? []).map((k) => (
             <div key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
               <span><strong>{k.name}</strong> · {k.keyPrefix}… · {k.status === "active" ? (k.lastUsedAt ? `last used ${when(k.lastUsedAt)}` : "not used yet") : "revoked"}</span>
-              {k.status === "active" && isOwner && <Button size="sm" variant="ghost" onClick={() => revoke.mutate(k.id)}>Revoke</Button>}
+              {k.status === "active" && isOwner && <ConfirmAction title="Revoke this key?" description="Apps using it stop working at once. This cannot be undone." confirmLabel="Revoke" onConfirm={() => revoke.mutate(k.id)}><Button size="sm" variant="ghost">Revoke</Button></ConfirmAction>}
             </div>
           ))}
           <div className="flex flex-wrap gap-2">
@@ -576,7 +577,7 @@ function BusinessKeys({ partnerId, businessId, isOwner, fail }: { partnerId: num
       {shown && <div className="space-y-1"><Copyable label="New key (copy now)" value={shown} /><Button size="sm" variant="ghost" onClick={() => setShown(null)}>I saved it</Button></div>}
       {active.map((k) => (
         <div key={k.id} className="flex items-center justify-between text-sm"><span>{k.name} · {k.keyPrefix}… · {k.lastUsedAt ? `used ${when(k.lastUsedAt)}` : "not used yet"}</span>
-          {isOwner && <Button size="sm" variant="ghost" onClick={() => revoke.mutate(k.id)}>Revoke</Button>}</div>
+          {isOwner && <ConfirmAction title="Revoke this key?" description="Apps using it stop working at once. This cannot be undone." confirmLabel="Revoke" onConfirm={() => revoke.mutate(k.id)}><Button size="sm" variant="ghost">Revoke</Button></ConfirmAction>}</div>
       ))}
       <Button size="sm" variant="outline" disabled={!isOwner || create.isPending} onClick={() => create.mutate()} data-testid="button-business-key-create">Make an API key</Button>
     </div>

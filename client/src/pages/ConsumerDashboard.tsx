@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { initialsOf } from "@/lib/initials";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useContacts } from "@/hooks/use-contacts";
@@ -105,8 +106,7 @@ export default function ConsumerDashboard() {
     startCall(target, mode);
   };
 
-  const initials = (name: string) =>
-    name.split(" ").map(n => n[0]).slice(0, 2).join("").toUpperCase();
+  const initials = (name: string) => initialsOf(name);
 
   const recentPeerName = (call: RecentCall) =>
     call.session?.callee?.displayName || call.peerName || call.peerIdentifier;

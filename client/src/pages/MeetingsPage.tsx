@@ -357,7 +357,7 @@ export default function MeetingsPage() {
         <div className="container flex h-14 items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
+              <Button variant="ghost" size="icon" data-testid="button-back" aria-label="Back">
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             </Link>

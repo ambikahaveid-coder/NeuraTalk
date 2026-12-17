@@ -1,4 +1,5 @@
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { BlueTickCard, NameReviewNote, type NameReview } from "./messaging/NameAndTick";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
@@ -134,6 +135,7 @@ interface AuditLogResponse {
     resource: string;
     ip: string;
     timestamp: string;
+    createdAt?: string | null;
     status: string;
   }>;
 }
@@ -302,9 +304,9 @@ export default function CompanyDashboard() {
   const current = visibleTabs.find((t) => t.id === activeTab);
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-[#F5F2EC] text-foreground dark:bg-background md:flex-row">
+    <div className="flex h-[100dvh] flex-col bg-background text-foreground md:flex-row">
       {/* One menu: a sidebar on a computer, a top bar with scrolling sections on a phone. */}
-      <aside className="flex w-full shrink-0 flex-col border-b bg-background md:w-64 md:border-b-0 md:border-r">
+      <aside className="flex w-full shrink-0 flex-col border-b bg-card md:w-64 md:border-b-0 md:border-r">
         <div className="flex items-center gap-3 px-4 py-3 md:px-5 md:py-5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground md:h-10 md:w-10 md:text-lg">{businessName.charAt(0).toUpperCase()}</span>
           <div className="min-w-0 flex-1">
@@ -790,12 +792,12 @@ export function AgentsTab({ agents, isLoading, isError, error, onRetry, canManag
         <Card>
           <CardHeader><CardTitle className="text-base">Add New Member</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <Input placeholder="Name" value={newAgentName} onChange={e => setNewAgentName(e.target.value)} />
-              <Input placeholder="Email" value={newAgentEmail} onChange={e => setNewAgentEmail(e.target.value)} />
-              <Input placeholder="Phone (Optional)" value={newAgentPhone} onChange={e => setNewAgentPhone(e.target.value)} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input placeholder="Name" aria-label="Name" value={newAgentName} onChange={e => setNewAgentName(e.target.value)} />
+              <Input placeholder="Email" aria-label="Email" type="email" value={newAgentEmail} onChange={e => setNewAgentEmail(e.target.value)} />
+              <Input placeholder="Phone (Optional)" aria-label="Phone (optional)" type="tel" value={newAgentPhone} onChange={e => setNewAgentPhone(e.target.value)} />
               <Select value={newAgentRole} onValueChange={(v: any) => setNewAgentRole(v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Role"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="agent">Agent</SelectItem>
                   <SelectItem value="company_admin">Admin</SelectItem>
@@ -840,16 +842,28 @@ export function AgentsTab({ agents, isLoading, isError, error, onRetry, canManag
                     <ShieldCheck className="w-4 h-4 mr-1" /> Business Access
                   </Button>
                 )}
-                {canManageCompany && (
+                {canManageCompany && (agent.isActive ? (
+                  <ConfirmAction
+                    title={`Deactivate ${agent.username || agent.email}?`}
+                    description="They are signed out and can't open business chats or calls until you activate them again."
+                    confirmLabel="Deactivate"
+                    onConfirm={() => updateAgentStatusMutation.mutate({ agentId: agent.id, isActive: false })}
+                    testId={`confirm-deactivate-agent-${agent.id}`}
+                  >
+                    <Button size="sm" variant="outline" disabled={updateAgentStatusMutation.isPending} data-testid={`button-deactivate-agent-${agent.id}`}>
+                      Deactivate
+                    </Button>
+                  </ConfirmAction>
+                ) : (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={updateAgentStatusMutation.isPending}
-                    onClick={() => updateAgentStatusMutation.mutate({ agentId: agent.id, isActive: !agent.isActive })}
+                    onClick={() => updateAgentStatusMutation.mutate({ agentId: agent.id, isActive: true })}
                   >
-                    {agent.isActive ? "Deactivate" : "Activate"}
+                    Activate
                   </Button>
-                )}
+                ))}
               </div>
             </div>
           ))}
@@ -1064,7 +1078,7 @@ function ReportsTab({
   const now = Date.now();
   const windowMs = windowDays === "all" ? Number.POSITIVE_INFINITY : Number(windowDays) * 86_400_000;
   const filteredPayments = paymentRows.filter((payment) => now - new Date(payment.createdAt).getTime() <= windowMs);
-  const filteredAudit = auditRows.filter((entry) => now - new Date(entry.timestamp).getTime() <= windowMs);
+  const filteredAudit = auditRows.filter((entry) => !entry.createdAt || now - new Date(entry.createdAt).getTime() <= windowMs);
   const filteredLedger = ledgerRows.filter((entry) => now - new Date(entry.createdAt).getTime() <= windowMs);
   const filteredSettledPayments = filteredPayments.filter((payment) => ["paid", "captured", "completed"].includes((payment.status || "").toLowerCase()));
   const filteredFailedPayments = filteredPayments.filter((payment) => ["failed", "cancelled"].includes((payment.status || "").toLowerCase()));
@@ -1831,11 +1845,11 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
       <Card>
         <CardHeader><CardTitle className="text-sm">Organization Settings</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div><label className="text-xs text-muted-foreground">Name</label><p className="font-bold">{organization?.name}</p></div>
-          <div><label className="text-xs text-muted-foreground">Status</label><Badge>{organization?.status}</Badge></div>
-          <div><label className="text-xs text-muted-foreground">Your Role</label><p className="font-bold">{user?.role || "unknown"}</p></div>
+          <div><p className="text-sm text-muted-foreground">Name</p><p className="font-bold">{organization?.name}</p></div>
+          <div><p className="text-sm text-muted-foreground">Status</p><Badge>{organization?.status}</Badge></div>
+          <div><p className="text-sm text-muted-foreground">Your Role</p><p className="font-bold">{user?.role || "unknown"}</p></div>
           <div>
-            <label className="text-xs text-muted-foreground">Access Scope</label>
+            <p className="text-sm text-muted-foreground">Access Scope</p>
             <p className="text-sm text-muted-foreground">Operational access only. Business Profile and Branding are restricted to company admins.</p>
           </div>
         </CardContent>
@@ -1852,8 +1866,9 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
 
   const field = (key: keyof BusinessProfileData, label: string, placeholder?: string) => (
     <div>
-      <label className="text-xs text-muted-foreground">{label}</label>
+      <label htmlFor={`profile-${key}`} className="text-sm text-muted-foreground">{label}</label>
       <Input
+        id={`profile-${key}`}
         value={(form[key] as string) ?? ""}
         placeholder={placeholder}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
@@ -1864,9 +1879,10 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
 
   const colorField = (key: keyof BusinessBrandingData, label: string) => (
     <div>
-      <label className="text-xs text-muted-foreground">{label}</label>
+      <label htmlFor={`branding-${key}`} className="text-sm text-muted-foreground">{label}</label>
       <div className="flex items-center gap-2">
         <input
+          id={`branding-${key}`}
           type="color"
           value={brandingForm[key] || "#000000"}
           onChange={(e) => setBrandingForm((b) => ({ ...b, [key]: e.target.value }))}
@@ -1876,6 +1892,7 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
         <Input
           value={brandingForm[key] ?? ""}
           placeholder="#1a2b3c"
+          aria-label={`${label} (hex code)`}
           onChange={(e) => setBrandingForm((b) => ({ ...b, [key]: e.target.value }))}
           className="w-32"
         />
@@ -1899,8 +1916,9 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
             {field("legalBusinessName", "Legal Business Name")}
           </div>
           <div>
-            <label className="text-xs text-muted-foreground">About (one line under your name, up to 139 characters)</label>
+            <label htmlFor="profile-about" className="text-sm text-muted-foreground">About (one line under your name, up to 139 characters)</label>
             <Input
+              id="profile-about"
               value={form.about ?? ""}
               maxLength={139}
               placeholder="Fresh tiffins · Home delivery till 10 pm"
@@ -1909,8 +1927,9 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
             />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground">Description</label>
+            <label htmlFor="profile-description" className="text-sm text-muted-foreground">Description</label>
             <textarea
+              id="profile-description"
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               rows={3}
               maxLength={512}
@@ -1921,8 +1940,9 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs text-muted-foreground">Category</label>
+              <label htmlFor="profile-industry" className="text-sm text-muted-foreground">Category</label>
               <select
+                id="profile-industry"
                 className="flex h-12 w-full rounded-lg border border-input bg-background dark:border-white/10 dark:bg-black/20 px-4 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 value={form.industry ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, industry: e.target.value }))}
@@ -1973,7 +1993,7 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <label className="text-xs text-muted-foreground">Logo</label>
+            <p className="text-sm text-muted-foreground">Logo</p>
             <div className="flex items-center gap-3 mt-1">
               {form.logoUrl ? (
                 <img src={form.logoUrl} alt="Business logo" className="w-14 h-14 rounded object-cover border border-border" />
@@ -2028,7 +2048,7 @@ function SettingsTab({ organization, user, canManageCompany }: { organization: a
       <Card>
         <CardHeader><CardTitle className="text-sm">Access</CardTitle></CardHeader>
         <CardContent className="space-y-2">
-          <div><label className="text-xs text-muted-foreground">Your Role</label><p className="font-bold">{user?.role || "unknown"}</p></div>
+          <div><p className="text-sm text-muted-foreground">Your Role</p><p className="font-bold">{user?.role || "unknown"}</p></div>
           <p className="text-sm text-muted-foreground">Full company admin access for billing, API keys, team management, and audit review.</p>
         </CardContent>
       </Card>

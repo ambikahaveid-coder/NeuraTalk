@@ -67,7 +67,7 @@ export default function AppNavigation({ title, showBack = true, backPath }: AppN
             variant="ghost"
             size="icon"
             onClick={handleBack}
-            data-testid="button-back"
+            data-testid="button-back" aria-label="Back"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { QueryErrorState } from "@/components/QueryErrorState";
+import { COMPANY } from "@/pages/website/site-facts";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 interface BillingPlan {
@@ -450,7 +451,7 @@ export default function BillingPage() {
         <div className="container mx-auto px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-4">
             <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
+              <Button variant="ghost" size="icon" data-testid="button-back" aria-label="Back">
                 <ArrowLeft className="w-4 h-4" />
               </Button>
             </Link>
@@ -664,6 +665,24 @@ export default function BillingPage() {
                     ? (currentSubscription ? "Adjust Company Plan" : "Choose a Company Plan")
                     : (currentSubscription ? "Upgrade Your Plan" : "Choose a Plan")}
                 </h2>
+                {availablePlans.length === 0 && !(isCompanyBillingUser ? companyPlansLoading : consumerPlansLoading) && (
+                  <Card className="border-dashed" data-testid="billing-no-plans">
+                    <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+                      <CreditCard className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                      <p className="font-medium">No plans are open for purchase right now</p>
+                      <p className="max-w-md text-sm text-muted-foreground">
+                        {isCompanyBillingUser
+                          ? "Your company can keep using its wallet. To arrange a plan, write to us and we will set it up for you."
+                          : "Calls and chats without translation stay free. To buy AI translation minutes, write to us and we will help."}
+                      </p>
+                      <Button asChild variant="outline" className="min-h-11">
+                        <a href={`mailto:${COMPANY.email}?subject=${encodeURIComponent(isCompanyBillingUser ? "Company plan request" : "Buying AI minutes")}`}>
+                          Contact support
+                        </a>
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {availablePlans.map((plan, i) => (
                     <motion.div

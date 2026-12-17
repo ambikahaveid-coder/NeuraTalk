@@ -244,12 +244,9 @@ export async function seedSuperAdmin(): Promise<void> {
  * Seed supported languages for translation.
  */
 export async function seedSupportedLanguages(): Promise<void> {
-  const existing = await db.select().from(supportedLanguages).limit(1);
-  if (existing.length > 0) {
-    console.log("Supported languages already seeded");
-    return;
-  }
-
+  // Same 23 languages as the app's picker (flutter_app/lib/utils/languages.dart)
+  // and the website (site-facts LANGUAGES). Adds only missing codes, so a
+  // language an admin turned off stays off.
   const languages = [
     { code: "en", name: "English", nativeName: "English", isDefault: true, displayOrder: 1 },
     { code: "hi", name: "Hindi", nativeName: "हिंदी", displayOrder: 2 },
@@ -271,17 +268,22 @@ export async function seedSupportedLanguages(): Promise<void> {
     { code: "ar", name: "Arabic", nativeName: "العربية", displayOrder: 18 },
     { code: "pt", name: "Portuguese", nativeName: "Português", displayOrder: 19 },
     { code: "ru", name: "Russian", nativeName: "Русский", displayOrder: 20 },
+    { code: "or", name: "Odia", nativeName: "ଓଡ଼ିଆ", displayOrder: 21 },
+    { code: "it", name: "Italian", nativeName: "Italiano", displayOrder: 22 },
+    { code: "nl", name: "Dutch", nativeName: "Nederlands", displayOrder: 23 },
   ];
 
+  let added = 0;
   for (const lang of languages) {
-    await db.insert(supportedLanguages).values({
+    const inserted = await db.insert(supportedLanguages).values({
       ...lang,
       isEnabled: true,
       isDefault: lang.isDefault || false,
-    });
+    }).onConflictDoNothing({ target: supportedLanguages.code }).returning({ id: supportedLanguages.id });
+    added += inserted.length;
   }
 
-  console.log(`Seeded ${languages.length} supported languages`);
+  console.log(added ? `Added ${added} supported languages` : "Supported languages already seeded");
 }
 
 export async function seed() {

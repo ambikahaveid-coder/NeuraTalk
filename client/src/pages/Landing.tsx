@@ -344,7 +344,7 @@ export default function Landing() {
   const signedOut = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("signedOut") === "1";
 
   return (
-    <div className="min-h-screen bg-[#F5F2EC] dark:bg-background">
+    <div className="min-h-screen bg-background">
       <header className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
         <Link href="/" data-testid="link-home"><span className="cursor-pointer"><LogoWithIcon size="md" /></span></Link>
         <Link href="/" className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm text-muted-foreground hover:bg-background hover:text-foreground">

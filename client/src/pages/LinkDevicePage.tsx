@@ -15,7 +15,7 @@ export default function LinkDevicePage() {
   const signedOut = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("signedOut") === "1";
 
   return (
-    <div className="min-h-screen bg-[#F5F2EC] dark:bg-background flex flex-col items-center px-4 py-10">
+    <div className="min-h-screen bg-background flex flex-col items-center px-4 py-10">
       <Link href="/"><LogoWithIcon size="md" /></Link>
       {signedOut && (
         <p className="w-full max-w-3xl mt-6 rounded-2xl border bg-background px-4 py-3 text-sm" role="status" data-testid="text-signed-out">

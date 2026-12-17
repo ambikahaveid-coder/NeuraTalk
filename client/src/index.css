@@ -6,64 +6,72 @@
 
 :root {
   /* NeuraTalk light theme. Brand blue on white, navy text. */
-  --background: 0 0% 100%;
-  --foreground: 222 47% 11%;
+  --background: 214 41% 97%;   /* #F3F6FA page background */
+  --foreground: 214 33% 22%;   /* #26364B text */
 
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
+  --card-foreground: 214 33% 22%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
+  --popover-foreground: 214 33% 22%;
 
-  --primary: 220 91% 54%;
+  --primary: 212 91% 56%;      /* #2788F5 brand blue */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 214 95% 93%;
-  --secondary-foreground: 220 91% 40%;
+  --secondary: 207 100% 92%;   /* tint of #B9E0FF */
+  --secondary-foreground: 212 80% 34%;
 
-  --muted: 216 33% 97%;
-  --muted-foreground: 215 19% 35%;
+  --muted: 214 38% 94%;
+  --muted-foreground: 215 20% 40%; /* darker than #7B8CA3 so small text stays readable */
 
-  --accent: 214 95% 95%;
-  --accent-foreground: 220 91% 45%;
+  --accent: 207 100% 94%;
+  --accent-foreground: 212 80% 38%;
 
   --destructive: 347 77% 50%;
   --destructive-foreground: 0 0% 100%;
 
   --border: 214 32% 89%;
   --input: 214 32% 89%;
-  --ring: 220 91% 54%;
+  --ring: 212 91% 56%;
 
   /* Outline colours used by cards, menus and buttons (were missing -> black outlines). */
   --card-border: 214 32% 89%;
   --popover-border: 214 32% 89%;
   --muted-border: 214 32% 89%;
-  --accent-border: 214 80% 88%;
-  --secondary-border: 214 80% 85%;
-  --primary-border: 220 91% 48%;
+  --accent-border: 207 100% 86%;  /* #B9E0FF */
+  --secondary-border: 207 100% 86%;
+  --primary-border: 212 91% 50%;
   --destructive-border: 347 77% 45%;
 
-  --chart-1: 220 91% 54%;
+  --chart-1: 212 91% 56%;
   --chart-2: 202 100% 45%;
   --chart-3: 160 84% 39%;
   --chart-4: 38 92% 50%;
   --chart-5: 347 77% 50%;
 
-  --sidebar: 216 33% 98%;
-  --sidebar-foreground: 222 47% 11%;
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 214 33% 22%;
   --sidebar-border: 214 32% 89%;
-  --sidebar-primary: 220 91% 54%;
+  --sidebar-primary: 212 91% 56%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-primary-border: 220 91% 48%;
-  --sidebar-accent: 214 95% 95%;
-  --sidebar-accent-foreground: 220 91% 45%;
-  --sidebar-accent-border: 214 80% 88%;
-  --sidebar-ring: 220 91% 54%;
+  --sidebar-primary-border: 212 91% 50%;
+  --sidebar-accent: 207 100% 94%;
+  --sidebar-accent-foreground: 212 80% 38%;
+  --sidebar-accent-border: 207 100% 86%;
+  --sidebar-ring: 212 91% 56%;
 
   --font-serif: Georgia, 'Times New Roman', serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius: 1rem;
+
+  /* Shared NeuraTalk palette (web, dashboards, apps) */
+  --nt-primary: #2788F5;
+  --nt-light: #B9E0FF;
+  --nt-bg: #F3F6FA;
+  --nt-surface: #FFFFFF;
+  --nt-text: #26364B;
+  --nt-text-secondary: #7B8CA3; /* large text and icons only: 3.4:1 on white */
   
   /* One typeface everywhere (web, dashboard, apps): Inter */
   --font-sans: 'Inter', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', system-ui, sans-serif;
@@ -81,7 +89,7 @@
   --popover: 223 50% 16%;
   --popover-foreground: 210 40% 98%;
 
-  --primary: 220 91% 54%;        /* NeuraTalk blue #1E66F5 */
+  --primary: 212 91% 56%;        /* NeuraTalk blue #2788F5 */
   --primary-foreground: 0 0% 100%;
 
   --secondary: 202 100% 58%;     /* logo sky #2AA8FF */
@@ -98,17 +106,17 @@
 
   --border: 223 35% 24%;
   --input: 223 35% 24%;
-  --ring: 220 91% 60%;
+  --ring: 212 91% 62%;
 
   --card-border: 223 35% 24%;
   --popover-border: 223 35% 24%;
   --muted-border: 223 35% 26%;
   --accent-border: 223 35% 28%;
   --secondary-border: 202 100% 50%;
-  --primary-border: 220 91% 48%;
+  --primary-border: 212 91% 50%;
   --destructive-border: 347 77% 48%;
 
-  --chart-1: 220 91% 60%;
+  --chart-1: 212 91% 62%;
   --chart-2: 202 100% 58%;
   --chart-3: 160 70% 45%;
   --chart-4: 38 92% 55%;
@@ -117,13 +125,13 @@
   --sidebar: 224 60% 9%;
   --sidebar-foreground: 210 40% 98%;
   --sidebar-border: 223 35% 20%;
-  --sidebar-primary: 220 91% 54%;
+  --sidebar-primary: 212 91% 56%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-primary-border: 220 91% 48%;
+  --sidebar-primary-border: 212 91% 50%;
   --sidebar-accent: 223 40% 20%;
   --sidebar-accent-foreground: 202 100% 70%;
   --sidebar-accent-border: 223 35% 28%;
-  --sidebar-ring: 220 91% 60%;
+  --sidebar-ring: 212 91% 62%;
 }
 
 @layer base {

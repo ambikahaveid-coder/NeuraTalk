@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { initialsOf } from "@/lib/initials";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,7 @@ function StatusDot({ status }: { status: string }) {
 
 function AgentCard({ agent }: { agent: AgentPresence }) {
   const cfg = STATUS_CONFIG[agent.status] ?? STATUS_CONFIG.offline;
-  const initials = agent.userName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+  const initials = initialsOf(agent.userName);
   const timeSince = (dateStr: string) => {
     const diff = Date.now() - new Date(dateStr).getTime();
     const m = Math.floor(diff / 60000);

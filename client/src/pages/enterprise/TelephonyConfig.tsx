@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,7 @@ function BusinessHoursTab() {
                 </div>
                 <div className="flex gap-2">
                   <Button size="icon" variant="ghost" onClick={() => openEdit(bh)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove.mutate(bh.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                  <ConfirmAction title="Delete these business hours?" description="Calls follow your other rules once these hours are gone." confirmLabel="Delete" onConfirm={() => remove.mutate(bh.id)}><Button size="icon" variant="ghost"><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></ConfirmAction>
                 </div>
               </CardContent>
             </Card>
@@ -196,7 +197,7 @@ function HolidaysTab() {
                     {h.recurring && <Badge variant="outline" className="ml-2 text-xs">Annual</Badge>}
                   </div>
                 </div>
-                <Button size="icon" variant="ghost" onClick={() => remove.mutate(h.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                <ConfirmAction title="Delete this holiday?" description="Calls on that day are handled like a normal day." confirmLabel="Delete" onConfirm={() => remove.mutate(h.id)}><Button aria-label="Delete holiday" size="icon" variant="ghost"><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></ConfirmAction>
               </CardContent>
             </Card>
           ))}
@@ -325,7 +326,7 @@ function IVRTab() {
                           <div className="text-xs text-muted-foreground">{opt.action}{opt.actionTarget ? ` → ${opt.actionTarget}` : ""}</div>
                         </div>
                       </div>
-                      <Button size="icon" variant="ghost" onClick={() => deleteOption.mutate({ menuId: selectedMenu.id, optionId: opt.id })}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                      <ConfirmAction title="Delete this menu option?" description="Callers can no longer choose it." confirmLabel="Delete" onConfirm={() => deleteOption.mutate({ menuId: selectedMenu.id, optionId: opt.id })}><Button aria-label="Delete menu option" size="icon" variant="ghost"><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></ConfirmAction>
                     </CardContent>
                   </Card>
                 ))}
@@ -466,7 +467,7 @@ function CallQueuesTab() {
                 </div>
                 <div className="flex gap-2">
                   <Button size="icon" variant="ghost" onClick={() => openEdit(q)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove.mutate(q.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                  <ConfirmAction title="Delete this queue?" description="Calls stop going to this queue." confirmLabel="Delete" onConfirm={() => remove.mutate(q.id)}><Button aria-label="Delete queue" size="icon" variant="ghost"><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></ConfirmAction>
                 </div>
               </CardContent>
             </Card>

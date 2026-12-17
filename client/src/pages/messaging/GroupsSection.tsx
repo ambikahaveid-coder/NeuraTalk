@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { initialsOf } from "@/lib/initials";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import {
@@ -53,7 +54,7 @@ interface GroupMessage {
   sender: { id: number; username: string; isBusiness?: boolean } | null; sentByAgent?: { id: number; name: string | null } | null;
 }
 
-const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "G";
+const initials = (s: string) => initialsOf(s, "G");
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 // One colour per person, like WhatsApp group sender names.
 const NAME_COLOURS = ["text-rose-600", "text-sky-600", "text-amber-600", "text-violet-600", "text-emerald-700", "text-fuchsia-600", "text-cyan-700", "text-orange-600"];

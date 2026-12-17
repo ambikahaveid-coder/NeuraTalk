@@ -271,6 +271,9 @@ export function registerEnterpriseRoutes(app: Express): void {
         resource: `${log.entityType || "System"} ${log.entityId || ""}`.trim(),
         ip: log.ipAddress || "System",
         timestamp: log.createdAt ? getRelativeTime(log.createdAt) : "Unknown",
+        // Exact time for clients that sort, filter or format it themselves;
+        // "timestamp" above is already a human label such as "Just now".
+        createdAt: log.createdAt ? log.createdAt.toISOString() : null,
         status: "success",
       }));
 

@@ -165,7 +165,7 @@ export default function TranscriptAdminDashboard() {
     <div className="container mx-auto p-6 max-w-5xl space-y-6">
       <div className="flex items-center gap-4">
         <Link href="/admin">
-          <Button variant="ghost" size="icon" data-testid="button-back">
+          <Button variant="ghost" size="icon" data-testid="button-back" aria-label="Back">
             <ArrowLeft className="w-5 h-5" />
           </Button>
         </Link>

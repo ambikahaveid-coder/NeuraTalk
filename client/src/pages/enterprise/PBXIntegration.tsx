@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -177,7 +178,7 @@ export default function PBXIntegrationPage() {
                     {testing === pbx.id ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />Testing…</> : <><Wifi className="h-4 w-4 mr-1" />Test Connection</>}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => openEdit(pbx)}><Pencil className="h-4 w-4 mr-1" />Edit</Button>
-                  <Button size="sm" variant="outline" onClick={() => remove.mutate(pbx.id)}><Trash2 className="h-4 w-4 mr-1 text-destructive" />Remove</Button>
+                  <ConfirmAction title="Remove this PBX connection?" description="Calls stop routing through this PBX until you add it again." confirmLabel="Remove" onConfirm={() => remove.mutate(pbx.id)}><Button size="sm" variant="outline"><Trash2 className="h-4 w-4 mr-1 text-destructive" />Remove</Button></ConfirmAction>
                   {pbx.lastCheckedAt && <span className="text-xs text-muted-foreground self-center ml-auto">Last checked: {new Date(pbx.lastCheckedAt).toLocaleString()}</span>}
                 </CardContent>
               </Card>

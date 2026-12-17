@@ -111,8 +111,8 @@ export function MessageCreditsAdminSection() {
           )}
           {rejecting && (
             <div className="mt-3 space-y-2 rounded-md border p-3">
-              <Label>Why isn't it confirmed? (the business sees this)</Label>
-              <Textarea rows={2} value={rejecting.reason} onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })} placeholder="No payment with this UTR reached our account. Check the reference and send it again." />
+              <Label htmlFor="adminmessa-why-isn-t-it-confirmed-the-bus-1">Why isn't it confirmed? (the business sees this)</Label>
+              <Textarea id="adminmessa-why-isn-t-it-confirmed-the-bus-1" rows={2} value={rejecting.reason} onChange={(e) => setRejecting({ ...rejecting, reason: e.target.value })} placeholder="No payment with this UTR reached our account. Check the reference and send it again." />
               <div className="flex gap-2"><Button size="sm" variant="destructive" disabled={rejecting.reason.trim().length < 5 || reject.isPending} onClick={() => reject.mutate()}>Mark not received</Button><Button size="sm" variant="outline" onClick={() => setRejecting(null)}>Cancel</Button></div>
             </div>
           )}
@@ -146,9 +146,9 @@ export function MessageCreditsAdminSection() {
             {pack && (
               <div className="space-y-2 rounded-md border p-3">
                 <div className="grid gap-2 sm:grid-cols-3">
-                  <div><Label>Name</Label><Input value={pack.name} onChange={(e) => setPack({ ...pack, name: e.target.value })} placeholder="Growth" data-testid="input-pack-name" /></div>
-                  <div><Label>Price ₹</Label><Input type="number" value={pack.price} onChange={(e) => setPack({ ...pack, price: e.target.value })} placeholder="1000" data-testid="input-pack-price" /></div>
-                  <div><Label>Credit ₹</Label><Input type="number" value={pack.credit} onChange={(e) => setPack({ ...pack, credit: e.target.value })} placeholder="1050" data-testid="input-pack-credit" /></div>
+                  <div><Label htmlFor="messagecre-name-s1">Name</Label><Input id="messagecre-name-s1" value={pack.name} onChange={(e) => setPack({ ...pack, name: e.target.value })} placeholder="Growth" data-testid="input-pack-name" /></div>
+                  <div><Label htmlFor="messagecre-price-s2">Price ₹</Label><Input id="messagecre-price-s2" type="number" value={pack.price} onChange={(e) => setPack({ ...pack, price: e.target.value })} placeholder="1000" data-testid="input-pack-price" /></div>
+                  <div><Label htmlFor="messagecre-credit-s3">Credit ₹</Label><Input id="messagecre-credit-s3" type="number" value={pack.credit} onChange={(e) => setPack({ ...pack, credit: e.target.value })} placeholder="1050" data-testid="input-pack-credit" /></div>
                 </div>
                 <label className="flex items-center gap-2 text-sm"><Switch checked={pack.isActive} onCheckedChange={(v) => setPack({ ...pack, isActive: v })} /> On sale</label>
                 <div className="flex gap-2"><Button size="sm" onClick={() => savePack.mutate()} disabled={savePack.isPending} data-testid="button-save-pack">Save pack</Button><Button size="sm" variant="outline" onClick={() => setPack(null)}>Cancel</Button></div>

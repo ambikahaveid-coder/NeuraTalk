@@ -134,8 +134,8 @@ export function GrievancesAdminSection() {
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-5 items-end">
             {([["resolveDays", "Resolve (days)"], ["urgentHours", "Impersonation (hours)"], ["nciiHours", "Intimate / deepfake (hours)"], ["govOrderHours", "Govt / court order (hours)"]] as Array<[keyof Policy, string]>).map(([k, label]) => (
-              <div key={k} className="space-y-1"><Label className="text-xs">{label}</Label>
-                <Input inputMode="numeric" value={policy[k]} onChange={(e) => setPolicy({ ...policy, [k]: Number(e.target.value.replace(/\D/g, "")) || 0 })} data-testid={`input-policy-${k}`} /></div>
+              <div key={k} className="space-y-1"><Label htmlFor={`policy-${k}`} className="text-sm">{label}</Label>
+                <Input id={`policy-${k}`} inputMode="numeric" value={policy[k]} onChange={(e) => setPolicy({ ...policy, [k]: Number(e.target.value.replace(/\D/g, "")) || 0 })} data-testid={`input-policy-${k}`} /></div>
             ))}
             <Button onClick={() => savePolicy.mutate()} disabled={savePolicy.isPending} data-testid="button-save-policy">Save</Button>
           </CardContent>
@@ -151,8 +151,8 @@ export function GrievancesAdminSection() {
                 <SelectTrigger data-testid="select-grievance-action"><SelectValue /></SelectTrigger>
                 <SelectContent>{ACTIONS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
               </Select></div>
-            <div className="space-y-1"><Label>Reply (the person who complained sees this)</Label>
-              <Textarea rows={3} value={reply} onChange={(e) => setReply(e.target.value)} data-testid="input-grievance-reply" /></div>
+            <div className="space-y-1"><Label htmlFor="admingriev-reply-the-person-who-complaine-1">Reply (the person who complained sees this)</Label>
+              <Textarea id="admingriev-reply-the-person-who-complaine-1" rows={3} value={reply} onChange={(e) => setReply(e.target.value)} data-testid="input-grievance-reply" /></div>
             <p className="text-xs text-muted-foreground">Do the action itself (remove content, suspend, restrict) in its own screen first; this records it against the complaint.</p>
           </div>
           <DialogFooter><Button onClick={() => decide.mutate()} disabled={decide.isPending || reply.trim().length < 10} data-testid="button-confirm-decide">Close complaint</Button></DialogFooter>
@@ -163,10 +163,10 @@ export function GrievancesAdminSection() {
         <DialogContent>
           <DialogHeader><DialogTitle>Court / government order</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1"><Label>Issued by</Label><Input value={order.authority} onChange={(e) => setOrder({ ...order, authority: e.target.value })} placeholder="e.g. MeitY (Sec 69A) / District Court, Guntur" data-testid="input-order-authority" /></div>
-            <div className="space-y-1"><Label>Order number and date</Label><Input value={order.orderReference} onChange={(e) => setOrder({ ...order, orderReference: e.target.value })} data-testid="input-order-ref" /></div>
-            <div className="space-y-1"><Label>When it reached us (the clock starts here)</Label><Input type="datetime-local" value={order.receivedAt} onChange={(e) => setOrder({ ...order, receivedAt: e.target.value })} data-testid="input-order-received" /></div>
-            <div className="space-y-1"><Label>What must be removed or blocked</Label><Textarea rows={3} value={order.description} onChange={(e) => setOrder({ ...order, description: e.target.value })} data-testid="input-order-description" /></div>
+            <div className="space-y-1"><Label htmlFor="grievances-issued-by-s1">Issued by</Label><Input id="grievances-issued-by-s1" value={order.authority} onChange={(e) => setOrder({ ...order, authority: e.target.value })} placeholder="e.g. MeitY (Sec 69A) / District Court, Guntur" data-testid="input-order-authority" /></div>
+            <div className="space-y-1"><Label htmlFor="grievances-order-number-and-date-s2">Order number and date</Label><Input id="grievances-order-number-and-date-s2" value={order.orderReference} onChange={(e) => setOrder({ ...order, orderReference: e.target.value })} data-testid="input-order-ref" /></div>
+            <div className="space-y-1"><Label htmlFor="grievances-when-it-reached-us-the-clock-s-s3">When it reached us (the clock starts here)</Label><Input id="grievances-when-it-reached-us-the-clock-s-s3" type="datetime-local" value={order.receivedAt} onChange={(e) => setOrder({ ...order, receivedAt: e.target.value })} data-testid="input-order-received" /></div>
+            <div className="space-y-1"><Label htmlFor="grievances-what-must-be-removed-or-blocke-s4">What must be removed or blocked</Label><Textarea id="grievances-what-must-be-removed-or-blocke-s4" rows={3} value={order.description} onChange={(e) => setOrder({ ...order, description: e.target.value })} data-testid="input-order-description" /></div>
           </div>
           <DialogFooter><Button onClick={() => addOrder.mutate()} disabled={addOrder.isPending} data-testid="button-save-order">Log order</Button></DialogFooter>
         </DialogContent>

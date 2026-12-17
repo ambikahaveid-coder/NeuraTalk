@@ -38,7 +38,9 @@ import { BusinessGroupsAdminSection } from "./admin/BusinessGroupsAdminSection";
 import { AppealsAdminSection } from "./admin/AppealsAdminSection";
 import { NameReviewsAdminSection } from "./admin/NameReviewsAdminSection";
 import { PenLine as NameReviewIcon } from "lucide-react";
-import { Gavel, Smartphone as SimIcon } from "lucide-react";
+import { Gavel, Smartphone as SimIcon, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { AssistantAdminSection } from "./admin/AssistantAdminSection";
 import { MessageCreditsAdminSection } from "./admin/MessageCreditsAdminSection";
 import { GrievancesAdminSection } from "./admin/GrievancesAdminSection";
@@ -89,6 +91,32 @@ const menuItems: { id: Section; label: string; icon: React.ReactNode; group?: st
   { id: "settings", label: "Settings", icon: <Settings className="w-4 h-4" />, group: "System" },
 ];
 
+/**
+ * The sidebar shows these 18 entries instead of all 36 sections. Related
+ * sections share one entry and appear as tabs on its page. Every section keeps
+ * its own address (#webhooks, #sla, ...), so existing links still open it.
+ */
+const navEntries: { label: string; icon: React.ReactNode; group: string; members: Section[] }[] = [
+  { label: "Overview", icon: <LayoutDashboard className="w-4 h-4" />, group: "Dashboard", members: ["overview"] },
+  { label: "Companies", icon: <Building2 className="w-4 h-4" />, group: "People & businesses", members: ["companies", "tenants"] },
+  { label: "Users & Roles", icon: <Users className="w-4 h-4" />, group: "People & businesses", members: ["users"] },
+  { label: "Call Logs", icon: <PhoneCall className="w-4 h-4" />, group: "People & businesses", members: ["calls"] },
+  { label: "Voice Clones", icon: <Users className="w-4 h-4" />, group: "People & businesses", members: ["voices"] },
+  { label: "Business reviews", icon: <Scale className="w-4 h-4" />, group: "People & businesses", members: ["appeals", "name-reviews", "business-ads", "business-groups"] },
+  { label: "Billing & Payments", icon: <CreditCard className="w-4 h-4" />, group: "Revenue", members: ["billing", "message-credits", "payments"] },
+  { label: "AI Assistant", icon: <Key className="w-4 h-4" />, group: "Revenue", members: ["ai-assistant"] },
+  { label: "Partners", icon: <Building2 className="w-4 h-4" />, group: "Revenue", members: ["partners"] },
+  { label: "Analytics", icon: <BarChart3 className="w-4 h-4" />, group: "Revenue", members: ["analytics"] },
+  { label: "API & Integrations", icon: <Key className="w-4 h-4" />, group: "Platform", members: ["integrations", "webhooks", "communication-api", "bots-api"] },
+  { label: "Phone Lines", icon: <PhoneCall className="w-4 h-4" />, group: "Platform", members: ["phone-lines"] },
+  { label: "Languages & Locations", icon: <Globe className="w-4 h-4" />, group: "Platform", members: ["languages", "locations"] },
+  { label: "Settings", icon: <Settings className="w-4 h-4" />, group: "Platform", members: ["settings", "platform-settings", "feature-flags"] },
+  { label: "Legal & Support", icon: <Scale className="w-4 h-4" />, group: "Platform", members: ["legal", "support"] },
+  { label: "Trust & Safety", icon: <Shield className="w-4 h-4" />, group: "System", members: ["abuse", "grievances", "compliance", "sim-binding"] },
+  { label: "System Health", icon: <HeartPulse className="w-4 h-4" />, group: "System", members: ["health", "sla", "diagnostics"] },
+  { label: "Audit Logs", icon: <History className="w-4 h-4" />, group: "System", members: ["audit"] },
+];
+
 export default function SuperAdminDashboard() {
   const { user, logout } = useAuth();
   // The open section lives in the address (#companies), so a refresh keeps it and links can be shared.
@@ -109,11 +137,12 @@ export default function SuperAdminDashboard() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const activeItem = menuItems.find((m) => m.id === activeSection);
+  const activeEntry = navEntries.find((e) => e.members.includes(activeSection));
 
   return (
     <div className="min-h-screen bg-background flex">
       {menuOpen && <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMenuOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 border-r bg-card flex flex-col transition-transform md:static md:z-auto md:translate-x-0 md:bg-card/50 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 border-r bg-card flex flex-col transition-transform md:static md:z-auto md:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="p-4 border-b">
           <Link href="/admin">
             <div className="flex items-center gap-2 cursor-pointer">
@@ -126,35 +155,44 @@ export default function SuperAdminDashboard() {
           </Badge>
         </div>
 
-        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-          {(() => {
-            let lastGroup = "";
-            return menuItems.map((item) => {
-              const showGroup = item.group && item.group !== lastGroup;
-              lastGroup = item.group || "";
-              return (
-                <div key={item.id}>
-                  {showGroup && (
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground/60 px-3 pt-3 pb-1 font-semibold">
-                      {item.group}
-                    </p>
-                  )}
-                  <button
-                    onClick={() => setActiveSection(item.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      activeSection === item.id
-                        ? "bg-primary text-primary-foreground"
-                        : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                    }`}
-                    data-testid={`menu-${item.id}`}
-                  >
-                    {item.icon}
-                    {item.label}
-                  </button>
-                </div>
-              );
-            });
-          })()}
+        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Admin sections">
+          {navEntries.map((entry, i) => {
+            const showGroup = i === 0 || navEntries[i - 1].group !== entry.group;
+            const active = entry.members.includes(activeSection);
+            return (
+              <div key={entry.label}>
+                {showGroup && (
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground px-3 pt-4 pb-1 font-semibold">
+                    {entry.group}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveSection(entry.members[0])}
+                  aria-current={active ? "page" : undefined}
+                  className={`w-full min-h-10 flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    active ? "bg-primary text-primary-foreground" : "hover:bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                  data-testid={`menu-${entry.members[0]}`}
+                >
+                  {entry.icon}
+                  {entry.label}
+                </button>
+              </div>
+            );
+          })}
+          <p className="text-xs uppercase tracking-wider text-muted-foreground px-3 pt-4 pb-1 font-semibold">Tools</p>
+          {[
+            { href: "/admin/live", label: "Live monitor", icon: <Radio className="w-4 h-4" />, testId: "button-live-monitor" },
+            { href: "/admin/config", label: "Config", icon: <Cog className="w-4 h-4" />, testId: "button-config" },
+            { href: "/admin/transcripts", label: "Transcripts", icon: <FileText className="w-4 h-4" />, testId: "button-transcripts" },
+            { href: "/call", label: "Test call", icon: <Phone className="w-4 h-4" />, testId: "button-call" },
+          ].map((t) => (
+            <Link key={t.href} href={t.href} className="w-full min-h-10 flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground" data-testid={t.testId}>
+              {t.icon}
+              {t.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="p-4 border-t">
@@ -175,7 +213,7 @@ export default function SuperAdminDashboard() {
       </aside>
 
       <main className="min-w-0 flex-1 overflow-auto">
-        <header className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b px-4 py-4 md:px-6">
+        <header className="sticky top-0 z-10 bg-card/95 backdrop-blur border-b px-4 py-4 md:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
               <Button variant="outline" size="sm" className="md:hidden" onClick={() => setMenuOpen(true)} data-testid="button-admin-menu">Menu</Button>
@@ -188,35 +226,30 @@ export default function SuperAdminDashboard() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <ThemeToggle />
-              <Link href="/admin/live">
-                <Button size="sm" variant="destructive" data-testid="button-live-monitor">
-                  <Radio className="w-4 h-4 mr-2 animate-pulse" />
-                  Live Monitor
-                </Button>
-              </Link>
-              <Link href="/admin/config">
-                <Button variant="outline" size="sm" data-testid="button-config">
-                  <Cog className="w-4 h-4 mr-2" />
-                  Config
-                </Button>
-              </Link>
-              <Link href="/admin/transcripts">
-                <Button variant="outline" size="sm" data-testid="button-transcripts">
-                  <FileText className="w-4 h-4 mr-2" />
-                  Transcripts
-                </Button>
-              </Link>
-              <Link href="/call">
-                <Button variant="outline" size="sm" data-testid="button-call">
-                  <Phone className="w-4 h-4 mr-2" />
-                  Call
-                </Button>
-              </Link>
             </div>
           </div>
         </header>
 
         <div className="p-4 md:p-6">
+          {activeEntry && activeEntry.members.length > 1 && (
+            <div className="mb-5 flex flex-wrap gap-2 border-b pb-3" role="tablist" aria-label={activeEntry.label}>
+              {activeEntry.members.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={id === activeSection}
+                  onClick={() => setActiveSection(id)}
+                  className={`min-h-10 rounded-full px-4 text-sm font-medium transition-colors ${
+                    id === activeSection ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                  data-testid={`tab-${id}`}
+                >
+                  {menuItems.find((m) => m.id === id)?.label ?? id}
+                </button>
+              ))}
+            </div>
+          )}
           {activeSection === "overview" && <OverviewSection onOpen={setActiveSection} />}
           {activeSection === "companies" && <CompaniesSection />}
           {activeSection === "users" && <UsersSection />}
@@ -968,10 +1001,6 @@ function CompaniesSection() {
         </DialogContent>
       </Dialog>
 
-      <VerificationRequestsCard />
-      <TemplateReviewsCard />
-      <MessagePricesCard />
-
       <Card>
         <CardHeader>
           <CardTitle>Companies</CardTitle>
@@ -1046,18 +1075,30 @@ function CompaniesSection() {
                     </div>
                     
                     <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-                      {company.status === "approved" && (
+                      {company.status === "approved" && (company.verifiedAt ? (
+                        <ConfirmAction
+                          title={`Remove the blue tick from ${company.name}?`}
+                          description="Customers will no longer see the verified tick on this business's messages. The business can apply again."
+                          confirmLabel="Remove tick"
+                          onConfirm={() => verifyMutation.mutate({ companyId: company.id, verified: false })}
+                          testId={`confirm-remove-tick-${company.id}`}
+                        >
+                          <Button size="sm" variant="outline" disabled={verifyMutation.isPending} data-testid={`button-verify-${company.id}`}>
+                            <BadgeCheck className="w-4 h-4 mr-1" />
+                            Remove tick
+                          </Button>
+                        </ConfirmAction>
+                      ) : (
                         <Button
                           size="sm"
-                          variant={company.verifiedAt ? "outline" : "default"}
-                          onClick={() => verifyMutation.mutate({ companyId: company.id, verified: !company.verifiedAt })}
+                          onClick={() => verifyMutation.mutate({ companyId: company.id, verified: true })}
                           disabled={verifyMutation.isPending}
                           data-testid={`button-verify-${company.id}`}
                         >
                           <BadgeCheck className="w-4 h-4 mr-1" />
-                          {company.verifiedAt ? "Remove tick" : "Verify"}
+                          Verify
                         </Button>
-                      )}
+                      ))}
                       {company.status === "pending" && (
                         <>
                           {rejectingId === company.id ? (
@@ -1176,18 +1217,7 @@ function CompaniesSection() {
                                 Cancel
                               </Button>
                             </div>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setSuspendingId(company.id)}
-                              data-testid={`button-suspend-${company.id}`}
-                            >
-                              Suspend
-                            </Button>
-                          )}
-
-                          {deactivatingId === company.id ? (
+                          ) : deactivatingId === company.id ? (
                             <div className="flex items-center gap-2">
                               <Input
                                 placeholder="Deactivation reason"
@@ -1209,14 +1239,23 @@ function CompaniesSection() {
                               </Button>
                             </div>
                           ) : (
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => setDeactivatingId(company.id)}
-                              data-testid={`button-deactivate-${company.id}`}
-                            >
-                              Deactivate
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button size="sm" variant="ghost" aria-label={`More actions for ${company.name}`} data-testid={`button-more-${company.id}`}>
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuLabel className="text-xs text-muted-foreground">Restrict this company</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => { setDeactivatingId(null); setSuspendingId(company.id); }} data-testid={`button-suspend-${company.id}`}>
+                                  Suspend…
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { setSuspendingId(null); setDeactivatingId(company.id); }} data-testid={`button-deactivate-${company.id}`}>
+                                  Deactivate…
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           )}
                         </>
                       )}
@@ -1246,6 +1285,11 @@ function CompaniesSection() {
           )}
         </CardContent>
       </Card>
+
+      {/* Review queues and price settings come after the list the page is named for. */}
+      <VerificationRequestsCard />
+      <TemplateReviewsCard />
+      <MessagePricesCard />
     </div>
   );
 }
@@ -1423,7 +1467,7 @@ function CompanyMessagingHealth({ companyId, health, tiers }: { companyId: numbe
         </SelectContent>
       </Select>
       {health?.pinned ? (
-        <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={setLimit.isPending}
+        <Button size="sm" variant="ghost" className="h-9 text-sm" disabled={setLimit.isPending}
           onClick={() => setLimit.mutate({ tier: current, pinned: false })}>
           Locked · let it grow automatically
         </Button>
@@ -1499,8 +1543,8 @@ function CompanyTemplateLimit({ companyId }: { companyId: number }) {
         {l.custom ? ` (custom; standard ${l.standard.toLocaleString("en-IN")})` : l.verified ? " (verified)" : ""}</span>
       <Input className="h-7 w-24 text-xs" inputMode="numeric" placeholder="New limit" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
         aria-label="New template limit" data-testid={`input-template-limit-${companyId}`} />
-      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={save.isPending || !value || !Number.isSafeInteger(n) || n < 1} onClick={() => save.mutate(n)} data-testid={`button-template-limit-${companyId}`}>Set</Button>
-      {l.custom && <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={save.isPending} onClick={() => save.mutate(null)} data-testid={`button-template-limit-reset-${companyId}`}>Use standard</Button>}
+      <Button size="sm" variant="outline" className="h-9 text-sm" disabled={save.isPending || !value || !Number.isSafeInteger(n) || n < 1} onClick={() => save.mutate(n)} data-testid={`button-template-limit-${companyId}`}>Set</Button>
+      {l.custom && <Button size="sm" variant="ghost" className="h-9 text-sm" disabled={save.isPending} onClick={() => save.mutate(null)} data-testid={`button-template-limit-reset-${companyId}`}>Use standard</Button>}
     </div>
   );
 }
@@ -1538,7 +1582,7 @@ function CompanyTemplateQuality({ companyId }: { companyId: number }) {
           <span className="font-medium">{t.name ?? `Template #${t.templateId}`}</span>
           <Badge variant={t.status === "disabled" ? "destructive" : "outline"}>{t.status === "disabled" ? "Turned off" : `Paused${t.pausedUntil ? ` until ${new Date(t.pausedUntil).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}`}</Badge>
           <span className="text-muted-foreground">paused {t.pauseCount}×</span>
-          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={reenable.isPending}
+          <Button size="sm" variant="outline" className="h-9 text-sm" disabled={reenable.isPending}
             onClick={() => { if (confirm(`Turn "${t.name ?? t.templateId}" back on? Do this only after checking the business fixed the problem.`)) reenable.mutate(t.templateId); }}
             data-testid={`button-reenable-${t.templateId}`}>Turn back on</Button>
         </div>
@@ -1587,17 +1631,17 @@ function CompanyPolicyActions({ companyId, restricted, notices }: { companyId: n
   return (
     <>
       {suggested && (
-        <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => openStep(suggested.action, suggested.days)} data-testid={`button-ladder-next-${companyId}`}
+        <Button size="sm" variant="secondary" className="h-9 text-sm" onClick={() => openStep(suggested.action, suggested.days)} data-testid={`button-ladder-next-${companyId}`}
           title={`${ladder.data!.strikes} active strike(s) in the last year`}>
           Next step: {suggested.label}
         </Button>
       )}
-      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openStep("warning")} data-testid={`button-warn-${companyId}`}>Warn</Button>
-      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => openStep("restricted")} data-testid={`button-restrict-${companyId}`}>Pause campaigns</Button>
-      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => openStep("locked")} data-testid={`button-lock-${companyId}`}>Lock</Button>
-      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => openStep("disabled")} data-testid={`button-disable-${companyId}`}>Disable</Button>
+      <Button size="sm" variant="outline" className="h-9 text-sm" onClick={() => openStep("warning")} data-testid={`button-warn-${companyId}`}>Warn</Button>
+      <Button size="sm" variant="outline" className="h-9 text-sm text-destructive" onClick={() => openStep("restricted")} data-testid={`button-restrict-${companyId}`}>Pause campaigns</Button>
+      <Button size="sm" variant="outline" className="h-9 text-sm text-destructive" onClick={() => openStep("locked")} data-testid={`button-lock-${companyId}`}>Lock</Button>
+      <Button size="sm" variant="outline" className="h-9 text-sm text-destructive" onClick={() => openStep("disabled")} data-testid={`button-disable-${companyId}`}>Disable</Button>
       {level !== "none" && (
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openStep("lifted")} data-testid={`button-lift-${companyId}`}>Back to normal</Button>
+        <Button size="sm" variant="outline" className="h-9 text-sm" onClick={() => openStep("lifted")} data-testid={`button-lift-${companyId}`}>Back to normal</Button>
       )}
       {notices.length > 0 && (
         <span className="text-muted-foreground" title={notices.map((n) => `${new Date(n.createdAt).toLocaleDateString()} ${NOTICE_LABEL[n.action]}${n.overturnedAt ? " (overturned)" : ""}: ${n.reason}`).join("\n")}>
@@ -1959,8 +2003,8 @@ function UsersSection() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>Email</Label>
-                <Input
+                <Label htmlFor="adm-email-1">Email</Label>
+                <Input id="adm-email-1"
                   type="email"
                   value={newUser.email}
                   onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
@@ -1969,8 +2013,8 @@ function UsersSection() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Phone</Label>
-                <Input
+                <Label htmlFor="adm-phone-2">Phone</Label>
+                <Input id="adm-phone-2"
                   value={newUser.phone}
                   onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })}
                   placeholder="+91XXXXXXXXXX"
@@ -1978,8 +2022,8 @@ function UsersSection() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Username</Label>
-                <Input
+                <Label htmlFor="adm-username-3">Username</Label>
+                <Input id="adm-username-3"
                   value={newUser.username}
                   onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
                   placeholder="username"
@@ -2038,10 +2082,10 @@ function UsersSection() {
           ) : users.length > 0 ? (
             <div className="space-y-2">
               {users.map((user: any) => (
-                <div key={user.id} className="flex items-center justify-between gap-4 p-4 rounded-lg border hover:bg-accent/5">
+                <div key={user.id} className="flex flex-col gap-3 p-4 rounded-lg border hover:bg-accent/5 md:flex-row md:items-center md:justify-between md:gap-4">
                   <button
                     type="button"
-                    className="flex items-center gap-4 min-w-0 text-left flex-1"
+                    className="flex items-center gap-4 min-w-0 w-full text-left md:flex-1"
                     onClick={() => setViewingUserId(user.id)}
                     data-testid={`button-view-user-${user.id}`}
                   >
@@ -2063,9 +2107,9 @@ function UsersSection() {
                       </div>
                     </div>
                   </button>
-                  <div className="flex items-center gap-3">
-                    <Badge variant={roleColors[user.role] as any || "secondary"}>
-                      {user.role}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pl-14 md:pl-0 md:justify-end">
+                    <Badge variant={roleColors[user.role] as any || "secondary"} className="whitespace-nowrap">
+                      {user.role.replace(/_/g, " ")}
                     </Badge>
                     <div className="flex flex-wrap gap-1 justify-end">
                       <UserHistoryButton userId={user.id} name={user.displayName || user.phone || `User #${user.id}`} />
@@ -2120,23 +2164,23 @@ function UsersSection() {
           {editingUser && (
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>Email</Label>
-                <Input
+                <Label htmlFor="adm-email-4">Email</Label>
+                <Input id="adm-email-4"
                   type="email"
                   value={editingUser.email || ""}
                   onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Phone</Label>
-                <Input
+                <Label htmlFor="adm-phone-5">Phone</Label>
+                <Input id="adm-phone-5"
                   value={editingUser.phone || ""}
                   onChange={(e) => setEditingUser({ ...editingUser, phone: e.target.value })}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Username</Label>
-                <Input
+                <Label htmlFor="adm-username-6">Username</Label>
+                <Input id="adm-username-6"
                   value={editingUser.username || ""}
                   onChange={(e) => setEditingUser({ ...editingUser, username: e.target.value })}
                 />
@@ -2193,8 +2237,8 @@ function UsersSection() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Minutes</Label>
-              <Input
+              <Label htmlFor="adm-minutes-7">Minutes</Label>
+              <Input id="adm-minutes-7"
                 type="number"
                 min={1}
                 max={10000}
@@ -2204,8 +2248,8 @@ function UsersSection() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Reason</Label>
-              <Input
+              <Label htmlFor="adm-reason-8">Reason</Label>
+              <Input id="adm-reason-8"
                 value={grant.reason}
                 onChange={(e) => setGrant({ ...grant, reason: e.target.value })}
                 placeholder="e.g. refund for calls without translation"
@@ -2213,8 +2257,8 @@ function UsersSection() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Payment or refund reference</Label>
-              <Input
+              <Label htmlFor="adm-payment-or-refund-reference-9">Payment or refund reference</Label>
+              <Input id="adm-payment-or-refund-reference-9"
                 value={grant.paymentReference}
                 onChange={(e) => setGrant({ ...grant, paymentReference: e.target.value })}
                 placeholder="UTR / invoice no., or the call ID for a refund"
@@ -2240,7 +2284,7 @@ function UsersSection() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete User</DialogTitle>
-            <DialogDescription>Are you sure you want to delete this user? This action cannot be undone.</DialogDescription>
+            <DialogDescription>Erases this person's name, phone, email, voice, devices and sign-ins, the same as "Delete my account". Messages other people already received stay with them. This cannot be undone.</DialogDescription>
           </DialogHeader>
           {deletingUser && (
             <div className="py-4">
@@ -2265,6 +2309,31 @@ function UsersSection() {
       </Dialog>
     </div>
   );
+}
+
+// The server treats these fields as optional but refuses empty ones: a blank Plan Code,
+// or nulls that come back from a saved plan (description, effectiveFrom...). Leave them out.
+function planBody(plan: any) {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(plan ?? {})) {
+    if (value === null || value === undefined) continue;
+    if (key === "planCode") {
+      const code = String(value).trim();
+      if (code) out.planCode = code;
+      continue;
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+// Say what the server refused instead of a bare "failed".
+async function planError(res: Response, fallback: string): Promise<Error> {
+  const body = await res.json().catch(() => null);
+  const first = Array.isArray(body?.errors) ? body.errors[0] : null;
+  const field = first?.path?.join?.(".");
+  const detail = first?.message ? `${field ? field + ": " : ""}${first.message}` : "";
+  return new Error([body?.message || fallback, detail].filter(Boolean).join(" — "));
 }
 
 const EMPTY_PLAN = {
@@ -2408,9 +2477,9 @@ function BillingSection() {
       const res = await fetch("/api/admin/billing/plans", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(plan),
+        body: JSON.stringify(planBody(plan)),
       });
-      if (!res.ok) throw new Error("Failed to create plan");
+      if (!res.ok) throw await planError(res, "Failed to create plan");
       return res.json();
     },
     onSuccess: () => {
@@ -2428,9 +2497,9 @@ function BillingSection() {
       const res = await fetch(`/api/admin/billing/plans/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(data),
+        body: JSON.stringify(planBody(data)),
       });
-      if (!res.ok) throw new Error("Failed to update plan");
+      if (!res.ok) throw await planError(res, "Failed to update plan");
       return res.json();
     },
     onSuccess: () => {
@@ -2448,13 +2517,13 @@ function BillingSection() {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error("Failed to delete plan");
+      if (!res.ok) throw await planError(res, "Failed to delete plan");
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/billing/plans"] });
       setDeletingPlan(null);
-      toast({ title: "🗑️ Plan deleted" });
+      toast({ title: "Plan turned off" });
     },
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
@@ -2545,22 +2614,25 @@ function BillingSection() {
     onError: (err: any) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 
-  const PlanForm = ({ onSubmit, isPending }: { onSubmit: () => void; isPending: boolean }) => (
+  // Rendered by calling the function (not as <PlanForm />): a component defined
+  // inside this one would be a new type on every render, so React would remount
+  // the inputs and the cursor would leave the field after each typed letter.
+  const renderPlanForm = ({ onSubmit, isPending }: { onSubmit: () => void; isPending: boolean }) => (
     <div className="space-y-4 py-2">
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2 grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Plan Name *</Label>
-            <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="e.g., Monthly Pro" />
+            <Label htmlFor="adm-plan-name-10">Plan Name *</Label>
+            <Input id="adm-plan-name-10" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="e.g., Monthly Pro" />
           </div>
           <div className="space-y-2">
-            <Label>Plan Code</Label>
-            <Input value={formData.planCode} onChange={(e) => setFormData({ ...formData, planCode: e.target.value })} placeholder="e.g., b2b_premium_2026" />
+            <Label htmlFor="adm-plan-code-11">Plan Code</Label>
+            <Input id="adm-plan-code-11" value={formData.planCode} onChange={(e) => setFormData({ ...formData, planCode: e.target.value })} placeholder="e.g., b2b_premium_2026" />
           </div>
         </div>
         <div className="col-span-2 space-y-2">
-          <Label>Description</Label>
-          <Textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} />
+          <Label htmlFor="adm-description-12">Description</Label>
+          <Textarea id="adm-description-12" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={2} />
         </div>
         <div className="space-y-2">
           <Label>Type</Label>
@@ -2597,88 +2669,88 @@ function BillingSection() {
           </Select>
         </div>
         <div className="space-y-2">
-          <Label>Price (₹)</Label>
-          <Input type="number" value={formData.priceInPaise / 100} onChange={(e) => setFormData({ ...formData, priceInPaise: Math.round(parseFloat(e.target.value || "0") * 100) })} placeholder="0 for free" />
+          <Label htmlFor="adm-price-13">Price (₹)</Label>
+          <Input id="adm-price-13" type="number" value={formData.priceInPaise / 100} onChange={(e) => setFormData({ ...formData, priceInPaise: Math.round(parseFloat(e.target.value || "0") * 100) })} placeholder="0 for free" />
         </div>
         <div className="space-y-2">
-          <Label>Included Minutes</Label>
-          <Input type="number" value={formData.includedMinutes} onChange={(e) => setFormData({ ...formData, includedMinutes: parseInt(e.target.value || "0") })} />
+          <Label htmlFor="adm-included-minutes-14">Included Minutes</Label>
+          <Input id="adm-included-minutes-14" type="number" value={formData.includedMinutes} onChange={(e) => setFormData({ ...formData, includedMinutes: parseInt(e.target.value || "0") })} />
         </div>
         <div className="space-y-2">
-          <Label>Duration (days)</Label>
-          <Input type="number" value={formData.durationDays} onChange={(e) => setFormData({ ...formData, durationDays: parseInt(e.target.value || "0") })} />
+          <Label htmlFor="adm-duration-days-15">Duration (days)</Label>
+          <Input id="adm-duration-days-15" type="number" value={formData.durationDays} onChange={(e) => setFormData({ ...formData, durationDays: parseInt(e.target.value || "0") })} />
         </div>
         <div className="space-y-2">
-          <Label>GST %</Label>
-          <Input type="number" value={formData.gstPercentage} onChange={(e) => setFormData({ ...formData, gstPercentage: parseInt(e.target.value || "0") })} />
+          <Label htmlFor="adm-gst-16">GST %</Label>
+          <Input id="adm-gst-16" type="number" value={formData.gstPercentage} onChange={(e) => setFormData({ ...formData, gstPercentage: parseInt(e.target.value || "0") })} />
         </div>
         <div className="space-y-2">
-          <Label>Voice / min (paise)</Label>
-          <Input
+          <Label htmlFor="adm-voice-min-paise-17">Voice / min (paise)</Label>
+          <Input id="adm-voice-min-paise-17"
             type="number"
             value={formData.rates.voicePerMinutePaise}
             onChange={(e) => setFormData({ ...formData, rates: { ...formData.rates, voicePerMinutePaise: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="space-y-2">
-          <Label>Video / min (paise)</Label>
-          <Input
+          <Label htmlFor="adm-video-min-paise-18">Video / min (paise)</Label>
+          <Input id="adm-video-min-paise-18"
             type="number"
             value={formData.rates.videoPerMinutePaise}
             onChange={(e) => setFormData({ ...formData, rates: { ...formData.rates, videoPerMinutePaise: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="space-y-2">
-          <Label>Translation / min (paise)</Label>
-          <Input
+          <Label htmlFor="adm-translation-min-paise-19">Translation / min (paise)</Label>
+          <Input id="adm-translation-min-paise-19"
             type="number"
             value={formData.rates.translationPerMinutePaise}
             onChange={(e) => setFormData({ ...formData, rates: { ...formData.rates, translationPerMinutePaise: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="space-y-2">
-          <Label>Recording / min (paise)</Label>
-          <Input
+          <Label htmlFor="adm-recording-min-paise-20">Recording / min (paise)</Label>
+          <Input id="adm-recording-min-paise-20"
             type="number"
             value={formData.rates.recordingPerMinutePaise}
             onChange={(e) => setFormData({ ...formData, rates: { ...formData.rates, recordingPerMinutePaise: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="space-y-2">
-          <Label>Free Minutes</Label>
-          <Input
+          <Label htmlFor="adm-free-minutes-21">Free Minutes</Label>
+          <Input id="adm-free-minutes-21"
             type="number"
             value={formData.freeUnits.minutes}
             onChange={(e) => setFormData({ ...formData, freeUnits: { ...formData.freeUnits, minutes: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="space-y-2">
-          <Label>Free Credits</Label>
-          <Input
+          <Label htmlFor="adm-free-credits-22">Free Credits</Label>
+          <Input id="adm-free-credits-22"
             type="number"
             value={formData.freeUnits.credits}
             onChange={(e) => setFormData({ ...formData, freeUnits: { ...formData.freeUnits, credits: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="space-y-2">
-          <Label>Max Concurrent Calls</Label>
-          <Input
+          <Label htmlFor="adm-max-concurrent-calls-23">Max Concurrent Calls</Label>
+          <Input id="adm-max-concurrent-calls-23"
             type="number"
             value={formData.limits.maxConcurrentCalls}
             onChange={(e) => setFormData({ ...formData, limits: { ...formData.limits, maxConcurrentCalls: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="space-y-2">
-          <Label>Daily Usage Limit (sec)</Label>
-          <Input
+          <Label htmlFor="adm-daily-usage-limit-sec-24">Daily Usage Limit (sec)</Label>
+          <Input id="adm-daily-usage-limit-sec-24"
             type="number"
             value={formData.limits.dailyUsageLimit}
             onChange={(e) => setFormData({ ...formData, limits: { ...formData.limits, dailyUsageLimit: parseInt(e.target.value || "0") } })}
           />
         </div>
         <div className="col-span-2 space-y-2">
-          <Label>Enabled Features</Label>
-          <Input
+          <Label htmlFor="adm-enabled-features-25">Enabled Features</Label>
+          <Input id="adm-enabled-features-25"
             value={formData.featuresEnabled.join(", ")}
             onChange={(e) => setFormData({ ...formData, featuresEnabled: e.target.value.split(",").map((item) => item.trim()).filter(Boolean) })}
             placeholder="voice, video, translation, recording"
@@ -2754,32 +2826,32 @@ function BillingSection() {
                   <Label>Per-second billing</Label>
                 </div>
                 <div className="space-y-2">
-                  <Label>Voice / min (paise)</Label>
-                  <Input type="number" value={globalDefaults.rates.voicePerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, voicePerMinutePaise: parseInt(e.target.value || "0") } }))} />
+                  <Label htmlFor="adm-voice-min-paise-26">Voice / min (paise)</Label>
+                  <Input id="adm-voice-min-paise-26" type="number" value={globalDefaults.rates.voicePerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, voicePerMinutePaise: parseInt(e.target.value || "0") } }))} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Video / min (paise)</Label>
-                  <Input type="number" value={globalDefaults.rates.videoPerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, videoPerMinutePaise: parseInt(e.target.value || "0") } }))} />
+                  <Label htmlFor="adm-video-min-paise-27">Video / min (paise)</Label>
+                  <Input id="adm-video-min-paise-27" type="number" value={globalDefaults.rates.videoPerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, videoPerMinutePaise: parseInt(e.target.value || "0") } }))} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Translation / min (paise)</Label>
-                  <Input type="number" value={globalDefaults.rates.translationPerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, translationPerMinutePaise: parseInt(e.target.value || "0") } }))} />
+                  <Label htmlFor="adm-translation-min-paise-28">Translation / min (paise)</Label>
+                  <Input id="adm-translation-min-paise-28" type="number" value={globalDefaults.rates.translationPerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, translationPerMinutePaise: parseInt(e.target.value || "0") } }))} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Recording / min (paise)</Label>
-                  <Input type="number" value={globalDefaults.rates.recordingPerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, recordingPerMinutePaise: parseInt(e.target.value || "0") } }))} />
+                  <Label htmlFor="adm-recording-min-paise-29">Recording / min (paise)</Label>
+                  <Input id="adm-recording-min-paise-29" type="number" value={globalDefaults.rates.recordingPerMinutePaise} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, rates: { ...prev.rates, recordingPerMinutePaise: parseInt(e.target.value || "0") } }))} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Max Concurrent Calls</Label>
-                  <Input type="number" value={globalDefaults.limits.maxConcurrentCalls} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, limits: { ...prev.limits, maxConcurrentCalls: parseInt(e.target.value || "0") } }))} />
+                  <Label htmlFor="adm-max-concurrent-calls-30">Max Concurrent Calls</Label>
+                  <Input id="adm-max-concurrent-calls-30" type="number" value={globalDefaults.limits.maxConcurrentCalls} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, limits: { ...prev.limits, maxConcurrentCalls: parseInt(e.target.value || "0") } }))} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Daily Usage Limit (sec)</Label>
-                  <Input type="number" value={globalDefaults.limits.dailyUsageLimit} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, limits: { ...prev.limits, dailyUsageLimit: parseInt(e.target.value || "0") } }))} />
+                  <Label htmlFor="adm-daily-usage-limit-sec-31">Daily Usage Limit (sec)</Label>
+                  <Input id="adm-daily-usage-limit-sec-31" type="number" value={globalDefaults.limits.dailyUsageLimit} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, limits: { ...prev.limits, dailyUsageLimit: parseInt(e.target.value || "0") } }))} />
                 </div>
                 <div className="col-span-2 space-y-2">
-                  <Label>Enabled Features</Label>
-                  <Input value={globalDefaults.featuresEnabled.join(", ")} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, featuresEnabled: e.target.value.split(",").map((item) => item.trim()).filter(Boolean) }))} />
+                  <Label htmlFor="adm-enabled-features-32">Enabled Features</Label>
+                  <Input id="adm-enabled-features-32" value={globalDefaults.featuresEnabled.join(", ")} onChange={(e) => setGlobalDefaults((prev) => ({ ...prev, featuresEnabled: e.target.value.split(",").map((item) => item.trim()).filter(Boolean) }))} />
                 </div>
               </div>
               <DialogFooter>
@@ -2797,7 +2869,7 @@ function BillingSection() {
           </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Create Revenue Plan</DialogTitle></DialogHeader>
-            <PlanForm onSubmit={() => createMutation.mutate(formData)} isPending={createMutation.isPending} />
+            {renderPlanForm({ onSubmit: () => createMutation.mutate(formData), isPending: createMutation.isPending })}
           </DialogContent>
           </Dialog>
         </div>
@@ -2894,9 +2966,21 @@ function BillingSection() {
                         setAdjustingCompany(company);
                         setAdjustmentForm({ amountPaise: 100000, type: "wallet_credit", description: `Manual wallet credit for ${company.name}`, paymentReference: "" });
                       }}>Adjust</Button>
-                      <Button size="sm" variant={company.account?.isBlocked ? "secondary" : "destructive"} onClick={() => blockMutation.mutate({ company, blocked: !company.account?.isBlocked })}>
-                        {company.account?.isBlocked ? "Unblock" : "Block"}
-                      </Button>
+                      {company.account?.isBlocked ? (
+                        <Button size="sm" variant="secondary" onClick={() => blockMutation.mutate({ company, blocked: false })} disabled={blockMutation.isPending}>
+                          Unblock
+                        </Button>
+                      ) : (
+                        <ConfirmAction
+                          title={`Block billing for ${company.name}?`}
+                          description="The company can't start paid calls or send paid messages until you unblock it. Its data stays."
+                          confirmLabel="Block"
+                          onConfirm={() => blockMutation.mutate({ company, blocked: true })}
+                          testId={`confirm-block-${company.id}`}
+                        >
+                          <Button size="sm" variant="destructive" disabled={blockMutation.isPending}>Block</Button>
+                        </ConfirmAction>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2920,9 +3004,8 @@ function BillingSection() {
               {b2cPlans.map((plan: any) => (
                 <PlanCard key={plan.id} plan={plan}
                   onEdit={() => { setFormData({ ...EMPTY_PLAN, ...plan, planCode: plan.planCode || "", rates: { ...EMPTY_PLAN.rates, ...(plan.rates || {}) }, freeUnits: { ...EMPTY_PLAN.freeUnits, ...(plan.freeUnits || {}) }, limits: { ...EMPTY_PLAN.limits, ...(plan.limits || {}) }, featuresEnabled: Array.isArray(plan.featuresEnabled) ? plan.featuresEnabled : EMPTY_PLAN.featuresEnabled }); setEditingPlan(plan); }}
-                  onDelete={() => setDeletingPlan(plan)}
                   onView={() => setViewingPlan(plan)}
-                  onToggle={() => updateMutation.mutate({ id: plan.id, data: { isEnabled: !plan.isEnabled } })}
+                  onToggle={() => (plan.isEnabled ? setDeletingPlan(plan) : updateMutation.mutate({ id: plan.id, data: { isEnabled: true } }))}
                 />
               ))}
             </div>
@@ -2942,9 +3025,8 @@ function BillingSection() {
               {b2bPlans.map((plan: any) => (
                 <PlanCard key={plan.id} plan={plan}
                   onEdit={() => { setFormData({ ...EMPTY_PLAN, ...plan, planCode: plan.planCode || "", rates: { ...EMPTY_PLAN.rates, ...(plan.rates || {}) }, freeUnits: { ...EMPTY_PLAN.freeUnits, ...(plan.freeUnits || {}) }, limits: { ...EMPTY_PLAN.limits, ...(plan.limits || {}) }, featuresEnabled: Array.isArray(plan.featuresEnabled) ? plan.featuresEnabled : EMPTY_PLAN.featuresEnabled }); setEditingPlan(plan); }}
-                  onDelete={() => setDeletingPlan(plan)}
                   onView={() => setViewingPlan(plan)}
-                  onToggle={() => updateMutation.mutate({ id: plan.id, data: { isEnabled: !plan.isEnabled } })}
+                  onToggle={() => (plan.isEnabled ? setDeletingPlan(plan) : updateMutation.mutate({ id: plan.id, data: { isEnabled: true } }))}
                 />
               ))}
             </div>
@@ -2956,7 +3038,7 @@ function BillingSection() {
       <Dialog open={!!editingPlan} onOpenChange={(o) => !o && setEditingPlan(null)}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Plan — {editingPlan?.name}</DialogTitle></DialogHeader>
-          <PlanForm onSubmit={() => updateMutation.mutate({ id: editingPlan.id, data: formData })} isPending={updateMutation.isPending} />
+          {renderPlanForm({ onSubmit: () => updateMutation.mutate({ id: editingPlan.id, data: formData }), isPending: updateMutation.isPending })}
         </DialogContent>
       </Dialog>
 
@@ -3002,14 +3084,14 @@ function BillingSection() {
       <Dialog open={!!deletingPlan} onOpenChange={(o) => !o && setDeletingPlan(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400"><AlertTriangle className="w-5 h-5" />Delete Plan</DialogTitle>
-            <DialogDescription>Are you sure you want to delete <strong>{deletingPlan?.name}</strong>? Active subscribers won't be affected but no new subscriptions will be possible.</DialogDescription>
+            <DialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400"><AlertTriangle className="w-5 h-5" />Turn off plan</DialogTitle>
+            <DialogDescription>Turn off <strong>{deletingPlan?.name}</strong>? Nobody can buy it any more. People who already have it keep it. Nothing is erased, and you can turn it back on from this page.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeletingPlan(null)}>Cancel</Button>
             <Button variant="destructive" onClick={() => deleteMutation.mutate(deletingPlan.id)} disabled={deleteMutation.isPending}>
               {deleteMutation.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-              Delete Plan
+              Turn off
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3045,16 +3127,16 @@ function BillingSection() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Credit Limit (paise)</Label>
-              <Input type="number" value={companyForm.creditLimitPaise} onChange={(e) => setCompanyForm((prev) => ({ ...prev, creditLimitPaise: parseInt(e.target.value || "0") }))} />
+              <Label htmlFor="adm-credit-limit-paise-33">Credit Limit (paise)</Label>
+              <Input id="adm-credit-limit-paise-33" type="number" value={companyForm.creditLimitPaise} onChange={(e) => setCompanyForm((prev) => ({ ...prev, creditLimitPaise: parseInt(e.target.value || "0") }))} />
             </div>
             <div className="space-y-2">
-              <Label>Max Concurrent Calls</Label>
-              <Input type="number" value={companyForm.maxConcurrentCalls} onChange={(e) => setCompanyForm((prev) => ({ ...prev, maxConcurrentCalls: parseInt(e.target.value || "0") }))} />
+              <Label htmlFor="adm-max-concurrent-calls-34">Max Concurrent Calls</Label>
+              <Input id="adm-max-concurrent-calls-34" type="number" value={companyForm.maxConcurrentCalls} onChange={(e) => setCompanyForm((prev) => ({ ...prev, maxConcurrentCalls: parseInt(e.target.value || "0") }))} />
             </div>
             <div className="space-y-2">
-              <Label>Daily Usage Limit (sec)</Label>
-              <Input type="number" value={companyForm.dailyUsageLimitSeconds} onChange={(e) => setCompanyForm((prev) => ({ ...prev, dailyUsageLimitSeconds: parseInt(e.target.value || "0") }))} />
+              <Label htmlFor="adm-daily-usage-limit-sec-35">Daily Usage Limit (sec)</Label>
+              <Input id="adm-daily-usage-limit-sec-35" type="number" value={companyForm.dailyUsageLimitSeconds} onChange={(e) => setCompanyForm((prev) => ({ ...prev, dailyUsageLimitSeconds: parseInt(e.target.value || "0") }))} />
             </div>
           </div>
           <DialogFooter>
@@ -3087,18 +3169,18 @@ function BillingSection() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Amount (paise)</Label>
-              <Input type="number" value={adjustmentForm.amountPaise} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, amountPaise: parseInt(e.target.value || "0") }))} />
+              <Label htmlFor="adm-amount-paise-36">Amount (paise)</Label>
+              <Input id="adm-amount-paise-36" type="number" value={adjustmentForm.amountPaise} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, amountPaise: parseInt(e.target.value || "0") }))} />
             </div>
             {adjustmentForm.type !== "wallet_debit" && adjustmentForm.amountPaise > 0 && (
               <div className="space-y-2">
-                <Label>Payment reference (UTR / invoice no.)</Label>
-                <Input value={adjustmentForm.paymentReference} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, paymentReference: e.target.value }))} placeholder="Required: the money must be received first" data-testid="input-adjust-payment-ref" />
+                <Label htmlFor="adm-payment-reference-utr-invoice--37">Payment reference (UTR / invoice no.)</Label>
+                <Input id="adm-payment-reference-utr-invoice--37" value={adjustmentForm.paymentReference} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, paymentReference: e.target.value }))} placeholder="Required: the money must be received first" data-testid="input-adjust-payment-ref" />
               </div>
             )}
             <div className="space-y-2">
-              <Label>Description</Label>
-              <Textarea value={adjustmentForm.description} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, description: e.target.value }))} rows={3} />
+              <Label htmlFor="adm-description-38">Description</Label>
+              <Textarea id="adm-description-38" value={adjustmentForm.description} onChange={(e) => setAdjustmentForm((prev) => ({ ...prev, description: e.target.value }))} rows={3} />
             </div>
           </div>
           <DialogFooter>
@@ -3114,7 +3196,7 @@ function BillingSection() {
   );
 }
 
-function PlanCard({ plan, onEdit, onDelete, onView, onToggle }: { plan: any; onEdit: () => void; onDelete: () => void; onView: () => void; onToggle: () => void }) {
+function PlanCard({ plan, onEdit, onView, onToggle }: { plan: any; onEdit: () => void; onView: () => void; onToggle: () => void }) {
   const isFree = plan.priceInPaise === 0;
   return (
     <div className={`p-4 rounded-lg border bg-card relative ${plan.isFeatured ? "border-primary/50 ring-1 ring-primary/20" : ""}`}>
@@ -3154,12 +3236,11 @@ function PlanCard({ plan, onEdit, onDelete, onView, onToggle }: { plan: any; onE
         )}
       </div>
       <div className="flex items-center gap-1 pt-2 border-t">
-        <Button size="sm" variant="ghost" className="flex-1 h-7 text-xs" onClick={onView}><Eye className="w-3 h-3 mr-1" />View</Button>
-        <Button size="sm" variant="ghost" className="flex-1 h-7 text-xs" onClick={onEdit}><Edit className="w-3 h-3 mr-1" />Edit</Button>
-        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onToggle}>
-          {plan.isEnabled ? <XCircle className="w-3 h-3 text-orange-600 dark:text-orange-400" /> : <CheckCircle className="w-3 h-3 text-green-600 dark:text-green-400" />}
+        <Button size="sm" variant="ghost" className="flex-1 h-9 text-sm" onClick={onView} data-testid={`button-view-plan-${plan.id}`}><Eye className="w-4 h-4 mr-1" />View</Button>
+        <Button size="sm" variant="ghost" className="flex-1 h-9 text-sm" onClick={onEdit} data-testid={`button-edit-plan-${plan.id}`}><Edit className="w-4 h-4 mr-1" />Edit</Button>
+        <Button size="sm" variant="ghost" className="h-9 w-9 p-0" onClick={onToggle} aria-label={plan.isEnabled ? `Turn off ${plan.name}` : `Turn on ${plan.name}`} title={plan.isEnabled ? "Turn off" : "Turn on"} data-testid={`button-toggle-plan-${plan.id}`}>
+          {plan.isEnabled ? <XCircle className="w-4 h-4 text-orange-600 dark:text-orange-400" /> : <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400" />}
         </Button>
-        <Button size="sm" variant="ghost" className="h-7 text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300" onClick={onDelete}><Trash2 className="w-3 h-3" /></Button>
       </div>
     </div>
   );
@@ -3744,8 +3825,8 @@ function IntegrationsSection() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label>Key Name</Label>
-                    <Input
+                    <Label htmlFor="adm-key-name-39">Key Name</Label>
+                    <Input id="adm-key-name-39"
                       value={newKeyData.name}
                       onChange={(e) => setNewKeyData((p) => ({ ...p, name: e.target.value }))}
                       placeholder="e.g. Production Key"
@@ -3754,8 +3835,8 @@ function IntegrationsSection() {
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Daily Quota</Label>
-                      <Input
+                      <Label htmlFor="adm-daily-quota-40">Daily Quota</Label>
+                      <Input id="adm-daily-quota-40"
                         type="number"
                         value={newKeyData.dailyQuota}
                         onChange={(e) => setNewKeyData((p) => ({ ...p, dailyQuota: parseInt(e.target.value) || 0 }))}
@@ -3763,8 +3844,8 @@ function IntegrationsSection() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Rate Limit (/min)</Label>
-                      <Input
+                      <Label htmlFor="adm-rate-limit-min-41">Rate Limit (/min)</Label>
+                      <Input id="adm-rate-limit-min-41"
                         type="number"
                         value={newKeyData.rateLimitPerMinute}
                         onChange={(e) => setNewKeyData((p) => ({ ...p, rateLimitPerMinute: parseInt(e.target.value) || 0 }))}
@@ -3773,8 +3854,8 @@ function IntegrationsSection() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>Expiry Date</Label>
-                    <Input
+                    <Label htmlFor="adm-expiry-date-42">Expiry Date</Label>
+                    <Input id="adm-expiry-date-42"
                       type="date"
                       value={newKeyData.expiresAt}
                       onChange={(e) => setNewKeyData((p) => ({ ...p, expiresAt: e.target.value }))}
@@ -4355,7 +4436,7 @@ function SettingsSection() {
                   {saveSettingsMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Update Whitelist"}
                 </Button>
               </div>
-              <p className="text-[10px] text-muted-foreground">Restrict Super Admin access to specific IP addresses for maximum security.</p>
+              <p className="text-sm text-muted-foreground">Restrict Super Admin access to specific IP addresses for maximum security.</p>
             </div>
           </div>
           <Link href="/admin/config">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -191,14 +192,16 @@ export default function PlatformConfigPage() {
               </Button>
             )}
             {config.isSet && !isEditing && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => deleteSecretMutation.mutate(config.key)}
-                data-testid={`btn-delete-${config.key}`}
+              <ConfirmAction
+                title={`Clear ${config.key}?`}
+                description="The saved value is removed. Anything that uses it stops working until you set it again."
+                confirmLabel="Clear value"
+                onConfirm={() => deleteSecretMutation.mutate(config.key)}
               >
-                <Trash2 className="w-4 h-4" />
-              </Button>
+                <Button variant="ghost" size="sm" aria-label={`Clear ${config.key}`} data-testid={`btn-delete-${config.key}`}>
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </ConfirmAction>
             )}
           </div>
         </div>

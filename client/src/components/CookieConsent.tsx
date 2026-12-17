@@ -1,82 +1,46 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Cookie, X, Settings } from "lucide-react";
+import { Cookie, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-interface CookiePreferences {
-  essential: boolean;
-  functional: boolean;
-  analytics: boolean;
-  marketing: boolean;
-}
-
+/**
+ * Storage notice for the public website.
+ *
+ * The site only uses storage it needs to work (sign-in, theme, this notice;
+ * see CookiePolicyPage). It loads no analytics, advertising or third-party
+ * trackers, so there is nothing optional to accept or reject: the notice says
+ * so and asks for nothing. If optional storage is ever added, it must stay off
+ * until the visitor turns it on here, and the Cookie Policy must be updated.
+ */
 const COOKIE_CONSENT_KEY = "neuratalk_cookie_consent";
-const COOKIE_PREFERENCES_KEY = "neuratalk_cookie_preferences";
+/** Written by the old banner, which offered switches that changed nothing. */
+const OLD_PREFERENCES_KEY = "neuratalk_cookie_preferences";
+
+/** Signed-in work areas: the notice is for website visitors, not staff tools. */
+const HIDDEN_PREFIXES = ["/app-login", "/admin", "/sys", "/company", "/enterprise", "/partner", "/investor"];
+
+export function hideCookieNoticeOn(pathname: string): boolean {
+  return HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
 
 export function CookieConsent() {
   const [showBanner, setShowBanner] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [preferences, setPreferences] = useState<CookiePreferences>({
-    essential: true,
-    functional: false,
-    analytics: false,
-    marketing: false,
-  });
 
   useEffect(() => {
-    const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
-    if (!consent) {
+    localStorage.removeItem(OLD_PREFERENCES_KEY);
+    if (!localStorage.getItem(COOKIE_CONSENT_KEY)) {
       const timer = setTimeout(() => setShowBanner(true), 1000);
       return () => clearTimeout(timer);
-    } else {
-      const savedPrefs = localStorage.getItem(COOKIE_PREFERENCES_KEY);
-      if (savedPrefs) {
-        setPreferences(JSON.parse(savedPrefs));
-      }
     }
   }, []);
 
-  const saveConsent = (accepted: boolean, prefs?: CookiePreferences) => {
-    const finalPrefs = prefs || (accepted ? {
-      essential: true,
-      functional: true,
-      analytics: true,
-      marketing: false,
-    } : {
-      essential: true,
-      functional: false,
-      analytics: false,
-      marketing: false,
-    });
-
-    localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify({
-      timestamp: new Date().toISOString(),
-      accepted,
-    }));
-    localStorage.setItem(COOKIE_PREFERENCES_KEY, JSON.stringify(finalPrefs));
-    setPreferences(finalPrefs);
+  const dismiss = () => {
+    localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify({ timestamp: new Date().toISOString(), noticeSeen: true, essentialOnly: true }));
     setShowBanner(false);
-    setShowSettings(false);
   };
 
-  const handleAcceptAll = () => {
-    saveConsent(true);
-  };
-
-  const handleRejectAll = () => {
-    saveConsent(false);
-  };
-
-  const handleSavePreferences = () => {
-    saveConsent(true, preferences);
-  };
-
-  // The mobile app's in-app login page is not a website visit; the banner
-  // would cover the OTP form.
-  if (!showBanner || window.location.pathname === "/app-login") return null;
+  if (!showBanner || hideCookieNoticeOn(window.location.pathname)) return null;
 
   return (
     <AnimatePresence>
@@ -85,118 +49,31 @@ export function CookieConsent() {
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 100, opacity: 0 }}
         className="fixed bottom-0 left-0 right-0 z-[60] p-4 md:p-6"
+        role="region"
+        aria-label="Cookie notice"
       >
-        <Card className="max-w-4xl mx-auto p-6 shadow-lg border-primary/20">
-          {!showSettings ? (
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <Cookie className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
-                  <div>
-                    <h3 className="font-semibold text-lg">Cookie Preferences</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      We only store what the site needs to work — keeping you signed in and remembering your settings.
-                      We don't use advertising or tracking cookies.
-                      Read our <a href="/cookie-policy" className="text-primary hover:underline">Cookie Policy</a>.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleRejectAll}
-                  aria-label="Close"
-                  className="flex-shrink-0"
-                  data-testid="button-cookie-close"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
-              
-              <div className="flex flex-wrap gap-3 justify-end">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowSettings(true)}
-                  data-testid="button-cookie-settings"
-                >
-                  <Settings className="w-4 h-4 mr-2" />
-                  Manage Preferences
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleRejectAll}
-                  data-testid="button-cookie-reject"
-                >
-                  Reject All
-                </Button>
-                <Button
-                  onClick={handleAcceptAll}
-                  data-testid="button-cookie-accept"
-                >
-                  Accept All
-                </Button>
+        <Card className="max-w-3xl mx-auto p-5 shadow-lg border-primary/20">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3 flex-1">
+              <Cookie className="w-6 h-6 text-primary mt-0.5 flex-shrink-0" aria-hidden="true" />
+              <div>
+                <h3 className="font-semibold">Only what the site needs</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  We store only what keeps you signed in and remembers your settings. No analytics, advertising or tracking
+                  cookies, so there is nothing to accept or reject. Details in our{" "}
+                  <a href="/cookie-policy" className="text-primary underline-offset-2 hover:underline">Cookie Policy</a>.
+                </p>
               </div>
             </div>
-          ) : (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-lg">Cookie Settings</h3>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowSettings(false)}
-                  aria-label="Close settings"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
-
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 rounded-lg bg-muted">
-                  <div>
-                    <Label className="font-medium">Essential Cookies</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Required for the website to function. Cannot be disabled.
-                    </p>
-                  </div>
-                  <Switch checked disabled data-testid="switch-cookie-essential" />
-                </div>
-
-                <div className="flex items-center justify-between p-4 rounded-lg border">
-                  <div>
-                    <Label className="font-medium">Functional Cookies</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Remember your preferences and settings.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={preferences.functional}
-                    onCheckedChange={(checked) => 
-                      setPreferences(p => ({ ...p, functional: checked }))
-                    }
-                    data-testid="switch-cookie-functional"
-                  />
-                </div>
-
-
-              </div>
-
-              <div className="flex justify-end gap-3">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowSettings(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleSavePreferences}
-                  data-testid="button-cookie-save"
-                >
-                  Save Preferences
-                </Button>
-              </div>
+            <div className="flex items-center gap-2 justify-end">
+              <Button onClick={dismiss} className="min-h-11 px-6" data-testid="button-cookie-accept">
+                Got it
+              </Button>
+              <Button variant="ghost" size="icon" onClick={dismiss} aria-label="Close cookie notice" className="h-11 w-11" data-testid="button-cookie-close">
+                <X className="w-4 h-4" />
+              </Button>
             </div>
-          )}
+          </div>
         </Card>
       </motion.div>
     </AnimatePresence>

@@ -862,7 +862,7 @@ export default function ChatPage() {
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
+              <Button variant="ghost" size="icon" data-testid="button-back" aria-label="Back">
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             </Link>

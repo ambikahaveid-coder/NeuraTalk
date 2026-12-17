@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ClipboardList, Download, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,7 @@ export default function FormsSection({ base }: { base: string }) {
               </div>
               <Button size="sm" variant="outline" onClick={() => setAnswersFor(f)} data-testid={`button-form-answers-${f.id}`}>Answers</Button>
               <Button size="icon" variant="ghost" aria-label={`Edit ${f.title}`} onClick={() => setDraft({ id: f.id, title: f.title, intro: f.intro ?? "", screens: f.screens.map((s) => s.title), fields: f.fields })}><Pencil className="w-4 h-4" /></Button>
-              <Button size="icon" variant="ghost" aria-label={`Delete ${f.title}`} onClick={() => remove.mutate(f.id)}><Trash2 className="w-4 h-4" /></Button>
+              <ConfirmAction title="Delete this form?" description="Customers can no longer open it. Answers already received stay." confirmLabel="Delete" onConfirm={() => remove.mutate(f.id)}><Button size="icon" variant="ghost" aria-label={`Delete ${f.title}`}><Trash2 className="w-4 h-4" /></Button></ConfirmAction>
             </div>
           ))}
           {!draft && <Button onClick={() => setDraft(emptyDraft())} data-testid="button-new-form"><Plus className="w-4 h-4 mr-1.5" />New form</Button>}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import QRCode from "qrcode";
 import { Switch } from "@/components/ui/switch";
 import { useUpload } from "@/hooks/use-upload";
@@ -1314,7 +1315,7 @@ function CatalogSection(props: SectionProps) {
                     {row.isAvailable ? "Shown" : "Hidden"}
                     <Switch checked={row.isAvailable} onCheckedChange={() => toggle.mutate(row)} aria-label={`Show ${row.name}`} />
                   </label>
-                  <Button size="icon" variant="ghost" aria-label={`Remove ${row.name}`} onClick={() => remove.mutate(row.id)}><Trash2 className="w-4 h-4" /></Button>
+                  <ConfirmAction title="Remove this?" description="It is removed from your business tools." confirmLabel="Remove" onConfirm={() => remove.mutate(row.id)}><Button size="icon" variant="ghost" aria-label={`Remove ${row.name}`}><Trash2 className="w-4 h-4" /></Button></ConfirmAction>
                 </li>
               ))}
             </ul>

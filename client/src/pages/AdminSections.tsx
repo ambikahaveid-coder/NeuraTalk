@@ -3,6 +3,7 @@
  * Call Logs, Languages, Feature Flags, Legal, Support, System Health
  */
 import { useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAuthToken } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -467,7 +468,7 @@ export function LanguagesSection() {
                     <p className="text-xs text-muted-foreground">{lang.code}{lang.isDefault ? " · Default" : ""}</p>
                   </div>
                 </div>
-                <Switch checked={lang.isEnabled} onCheckedChange={(checked) => toggleMutation.mutate({ id: lang.id, isEnabled: checked })} />
+                <Switch aria-label={`${lang.name} enabled`} checked={lang.isEnabled} onCheckedChange={(checked) => toggleMutation.mutate({ id: lang.id, isEnabled: checked })} />
               </div>
             ))}
           </div>
@@ -548,18 +549,18 @@ export function FeatureFlagsSection() {
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="font-medium text-sm">{flag.name?.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())}</h4>
+                      <h4 className="font-medium text-sm">{flagTitle(flag.name)}</h4>
                       {flag.killSwitch && <Badge variant="destructive" className="text-xs">KILLED</Badge>}
                       {flag.rolloutPercentage != null && flag.rolloutPercentage < 100 && <Badge variant="outline" className="text-xs">{flag.rolloutPercentage}% rollout</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{flag.description || `Controls ${flag.name} feature`}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="text-right"><p className="text-[10px] text-muted-foreground">Kill Switch</p>
-                      <Switch checked={flag.killSwitch || false} onCheckedChange={(checked) => toggleMutation.mutate({ name: flag.name, killSwitch: checked })} />
+                    <div className="text-right"><p className="text-xs text-muted-foreground">Kill switch</p>
+                      <Switch aria-label={`Kill switch: ${flag.name}`} checked={flag.killSwitch || false} onCheckedChange={(checked) => toggleMutation.mutate({ name: flag.name, killSwitch: checked })} />
                     </div>
-                    <div className="text-right"><p className="text-[10px] text-muted-foreground">Enabled</p>
-                      <Switch checked={flag.enabled} onCheckedChange={(checked) => toggleMutation.mutate({ name: flag.name, enabled: checked })} disabled={flag.killSwitch} />
+                    <div className="text-right"><p className="text-xs text-muted-foreground">Enabled</p>
+                      <Switch aria-label={`Enable ${flag.name}`} checked={flag.enabled} onCheckedChange={(checked) => toggleMutation.mutate({ name: flag.name, enabled: checked })} disabled={flag.killSwitch} />
                     </div>
                   </div>
                 </div>
@@ -648,8 +649,8 @@ export function LegalSection() {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit: {formData.key.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())}</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-2"><Label>Title</Label><Input value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} /></div>
-            <div className="space-y-2"><Label>Content (HTML/Markdown)</Label><Textarea value={formData.content} onChange={e => setFormData({ ...formData, content: e.target.value })} rows={15} className="font-mono text-sm" /></div>
+            <div className="space-y-2"><Label htmlFor="adminsecti-title-s1">Title</Label><Input id="adminsecti-title-s1" value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} /></div>
+            <div className="space-y-2"><Label htmlFor="adminsecti-content-html-markdown-s2">Content (HTML/Markdown)</Label><Textarea id="adminsecti-content-html-markdown-s2" value={formData.content} onChange={e => setFormData({ ...formData, content: e.target.value })} rows={15} className="font-mono text-sm" /></div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditingContent(null)}>Cancel</Button>
               <Button onClick={() => saveMutation.mutate(formData)} disabled={saveMutation.isPending}>
@@ -735,8 +736,8 @@ export function SupportSection() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2"><Label>Label</Label><Input value={newContact.label} onChange={e => setNewContact({ ...newContact, label: e.target.value })} placeholder="e.g. General Support" /></div>
-              <div className="space-y-2"><Label>Value</Label><Input value={newContact.value} onChange={e => setNewContact({ ...newContact, value: e.target.value })} placeholder="e.g. support@mindwhile.com" /></div>
+              <div className="space-y-2"><Label htmlFor="adminsecti-label-s3">Label</Label><Input id="adminsecti-label-s3" value={newContact.label} onChange={e => setNewContact({ ...newContact, label: e.target.value })} placeholder="e.g. General Support" /></div>
+              <div className="space-y-2"><Label htmlFor="adminsecti-value-s4">Value</Label><Input id="adminsecti-value-s4" value={newContact.value} onChange={e => setNewContact({ ...newContact, value: e.target.value })} placeholder="e.g. support@mindwhile.com" /></div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
                 <Button onClick={() => createMutation.mutate(newContact)} disabled={!newContact.label || !newContact.value || createMutation.isPending}>
@@ -759,7 +760,7 @@ export function SupportSection() {
                   </div>
                   <div><p className="font-medium">{c.label}</p><p className="text-sm text-muted-foreground">{c.value}</p><p className="text-xs text-muted-foreground capitalize">{c.type}</p></div>
                 </div>
-                <Button variant="ghost" size="sm" className="text-red-400" onClick={() => deleteMutation.mutate(c.id)}><Trash2 className="w-4 h-4" /></Button>
+                <ConfirmAction title="Delete this support contact?" description="It disappears from the help pages. This cannot be undone." confirmLabel="Delete" onConfirm={() => deleteMutation.mutate(c.id)}><Button aria-label="Delete support contact" variant="ghost" size="sm" className="text-red-400"><Trash2 className="w-4 h-4" /></Button></ConfirmAction>
               </div>
             </CardContent></Card>
           ))}
@@ -886,9 +887,9 @@ export function SystemHealthSection() {
               const isSet = configKeyMap.get(env.key) || (env.key === "DATABASE_URL" && healthData?.status === "ok");
               return (
                 <div key={env.key} className="flex items-center justify-between p-3 rounded-lg border">
-                  <div><p className="text-sm font-medium">{env.label}</p><p className="text-[10px] text-muted-foreground font-mono">{env.key}</p></div>
+                  <div><p className="text-sm font-medium">{env.label}</p><p className="text-xs text-muted-foreground font-mono">{env.key}</p></div>
                   <div className="flex items-center gap-2">
-                    {env.required && <Badge variant="outline" className="text-[10px]">Required</Badge>}
+                    {env.required && <Badge variant="outline" className="text-xs">Required</Badge>}
                     {isSet ? <CheckCircle className="w-4 h-4 text-green-500" /> : <XCircle className="w-4 h-4 text-red-400" />}
                   </div>
                 </div>
@@ -931,7 +932,7 @@ export function SlaDashboardSection() {
         <Card><CardContent className="pt-6 text-center">
           <p className="text-3xl font-bold text-primary">{data?.availability?.percent ?? "N/A"}{data?.availability?.percent !== null && data?.availability?.percent !== undefined ? "%" : ""}</p>
           <p className="text-sm text-muted-foreground">Availability</p>
-          {data?.availability?.note && <p className="text-[10px] text-muted-foreground mt-1">{data.availability.note}</p>}
+          {data?.availability?.note && <p className="text-xs text-muted-foreground mt-1">{data.availability.note}</p>}
         </CardContent></Card>
         <Card><CardContent className="pt-6 text-center">
           <p className="text-3xl font-bold text-green-500">{pct(data?.successRate?.calls)}</p>
@@ -1058,7 +1059,7 @@ export function AbuseReportsSection() {
                   <div className="flex items-center gap-2">
                     <AlertTriangle className={`w-4 h-4 ${categoryColor[r.category] || "text-muted-foreground"}`} />
                     <span className="font-medium capitalize">{r.category}</span>
-                    <Badge variant="outline" className="text-[10px] capitalize">{r.status}</Badge>
+                    <Badge variant="outline" className="text-xs capitalize">{r.status}</Badge>
                   </div>
                   <span className="text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
                 </div>
@@ -1339,16 +1340,16 @@ export function PaymentGatewaysSection() {
                   <div className="flex items-center gap-6">
                     <div className="flex items-center gap-2">
                       <Label className="text-xs text-muted-foreground">Test Mode</Label>
-                      <Switch checked={g.isTestMode} onCheckedChange={(v) => updateMutation.mutate({ id: g.id, isTestMode: v })} />
+                      <Switch aria-label={`${g.displayName ?? g.name} test mode`} checked={g.isTestMode} onCheckedChange={(v) => updateMutation.mutate({ id: g.id, isTestMode: v })} />
                     </div>
                     <div className="flex items-center gap-2">
                       <Label className="text-xs text-muted-foreground">Enabled</Label>
-                      <Switch checked={g.isEnabled} onCheckedChange={(v) => updateMutation.mutate({ id: g.id, isEnabled: v })} />
+                      <Switch aria-label={`${g.displayName ?? g.name} enabled`} checked={g.isEnabled} onCheckedChange={(v) => updateMutation.mutate({ id: g.id, isEnabled: v })} />
                     </div>
                   </div>
                 </div>
                 {(g.keyIdEnvVar || g.keySecretEnvVar) && (
-                  <div className="mt-3 pt-3 border-t flex gap-4 text-[10px] text-muted-foreground font-mono">
+                  <div className="mt-3 pt-3 border-t flex gap-4 text-xs text-muted-foreground font-mono">
                     {g.keyIdEnvVar && <span>Key ID env: {g.keyIdEnvVar}</span>}
                     {g.keySecretEnvVar && <span>Secret env: {g.keySecretEnvVar}</span>}
                   </div>
@@ -1682,12 +1683,19 @@ export function WebhooksSection() {
                     <div>
                       <p className="font-mono text-sm">{w.url}</p>
                       <div className="flex gap-1 mt-1 flex-wrap">
-                        {(w.subscribedEvents || []).map((e: string) => <Badge key={e} variant="outline" className="text-[10px]">{e}</Badge>)}
+                        {(w.subscribedEvents || []).map((e: string) => <Badge key={e} variant="outline" className="text-xs">{e}</Badge>)}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
-                      <Switch checked={w.isActive} onCheckedChange={(v) => toggleMutation.mutate({ id: w.id, isActive: v })} />
-                      <Button size="sm" variant="ghost" className="text-red-400" onClick={() => deleteMutation.mutate(w.id)}><Trash2 className="w-4 h-4" /></Button>
+                      <Switch aria-label={`Webhook ${w.url ?? w.id} active`} checked={w.isActive} onCheckedChange={(v) => toggleMutation.mutate({ id: w.id, isActive: v })} />
+                      <ConfirmAction
+                        title="Delete this webhook?"
+                        description={`NeuraTalk stops sending events to ${w.url}. The company can add it again later.`}
+                        confirmLabel="Delete webhook"
+                        onConfirm={() => deleteMutation.mutate(w.id)}
+                      >
+                        <Button size="sm" variant="ghost" className="text-red-500" aria-label={`Delete webhook ${w.url}`}><Trash2 className="w-4 h-4" /></Button>
+                      </ConfirmAction>
                     </div>
                   </CardContent>
                 </Card>
@@ -1791,7 +1799,7 @@ export function TenantsSection() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant={t.database ? "default" : "outline"} className="text-[10px]">{t.database ? "DB isolated" : "shared DB"}</Badge>
+              <Badge variant={t.database ? "default" : "outline"} className="text-xs">{t.database ? "DB isolated" : "shared DB"}</Badge>
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </div>
           </CardContent>
@@ -2002,7 +2010,7 @@ export function LocationsSection() {
               {countries.map((c: any) => (
                 <div key={c.id} className="p-2 rounded border text-sm flex items-center justify-between">
                   <span>{c.name}</span>
-                  {c.isEnabled === false && <Badge variant="outline" className="text-[10px]">disabled</Badge>}
+                  {c.isEnabled === false && <Badge variant="outline" className="text-xs">disabled</Badge>}
                 </div>
               ))}
             </div>
@@ -2027,4 +2035,12 @@ export function LocationsSection() {
       </Card>
     </div>
   );
+}
+
+/** "srtp_encryption_enabled" -> "SRTP encryption": readable flag names, acronyms kept. */
+function flagTitle(name?: string): string {
+  const ACRONYMS: Record<string, string> = { srtp: "SRTP", api: "API", vad: "VAD", sip: "SIP", pstn: "PSTN", ai: "AI", sms: "SMS", otp: "OTP", tts: "TTS", stt: "STT" };
+  const words = (name ?? "").split("_").filter((w) => w && w !== "enabled");
+  const text = words.map((w, i) => ACRONYMS[w] ?? (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" ");
+  return text || (name ?? "");
 }

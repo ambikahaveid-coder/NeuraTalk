@@ -113,11 +113,11 @@ export function PhoneLinesSection() {
                 <Button size="sm" variant="outline" onClick={() => { if (confirm("Remove the outgoing line? Outgoing phone calls will stop.")) disconnect.mutate(); }}>Remove</Button>
               </div>
             ) : null}
-            <div className="space-y-1.5"><Label>SIP host</Label><Input placeholder="e.g. your-account.voip.exotel.com" value={out.address} onChange={(e) => setOut({ ...out, address: e.target.value })} data-testid="input-sip-host" /></div>
-            <div className="space-y-1.5"><Label>Caller numbers (one per line)</Label><Input placeholder="+918040001234" value={out.numbers} onChange={(e) => setOut({ ...out, numbers: e.target.value })} data-testid="input-sip-numbers" /></div>
+            <div className="space-y-1.5"><Label htmlFor="phonelines-sip-host-s1">SIP host</Label><Input id="phonelines-sip-host-s1" placeholder="e.g. your-account.voip.exotel.com" value={out.address} onChange={(e) => setOut({ ...out, address: e.target.value })} data-testid="input-sip-host" /></div>
+            <div className="space-y-1.5"><Label htmlFor="phonelines-caller-numbers-one-per-line-s2">Caller numbers (one per line)</Label><Input id="phonelines-caller-numbers-one-per-line-s2" placeholder="+918040001234" value={out.numbers} onChange={(e) => setOut({ ...out, numbers: e.target.value })} data-testid="input-sip-numbers" /></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5"><Label>Username</Label><Input value={out.username} onChange={(e) => setOut({ ...out, username: e.target.value })} autoComplete="off" /></div>
-              <div className="space-y-1.5"><Label>Password</Label><Input type="password" value={out.password} onChange={(e) => setOut({ ...out, password: e.target.value })} autoComplete="new-password" /></div>
+              <div className="space-y-1.5"><Label htmlFor="phonelines-username-s3">Username</Label><Input id="phonelines-username-s3" value={out.username} onChange={(e) => setOut({ ...out, username: e.target.value })} autoComplete="off" /></div>
+              <div className="space-y-1.5"><Label htmlFor="phonelines-password-s4">Password</Label><Input id="phonelines-password-s4" type="password" value={out.password} onChange={(e) => setOut({ ...out, password: e.target.value })} autoComplete="new-password" /></div>
             </div>
             <div className="space-y-1.5">
               <Label>Transport</Label>
@@ -152,10 +152,10 @@ export function PhoneLinesSection() {
                 <p className={t.secured ? "text-green-600" : "text-amber-600"}>{t.secured ? "Protected" : "Open: anyone who knows the address can send calls"}</p>
               </div>
             ))}
-            <div className="space-y-1.5"><Label>Exotel IP addresses</Label><Input placeholder="e.g. 103.21.0.0/24, 52.66.1.10" value={secure.ips} onChange={(e) => setSecure({ ...secure, ips: e.target.value })} data-testid="input-allowed-ips" /></div>
+            <div className="space-y-1.5"><Label htmlFor="phonelines-exotel-ip-addresses-s5">Exotel IP addresses</Label><Input id="phonelines-exotel-ip-addresses-s5" placeholder="e.g. 103.21.0.0/24, 52.66.1.10" value={secure.ips} onChange={(e) => setSecure({ ...secure, ips: e.target.value })} data-testid="input-allowed-ips" /></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5"><Label>Username (optional)</Label><Input value={secure.username} onChange={(e) => setSecure({ ...secure, username: e.target.value })} autoComplete="off" /></div>
-              <div className="space-y-1.5"><Label>Password (optional)</Label><Input type="password" value={secure.password} onChange={(e) => setSecure({ ...secure, password: e.target.value })} autoComplete="new-password" /></div>
+              <div className="space-y-1.5"><Label htmlFor="phonelines-username-optional-s6">Username (optional)</Label><Input id="phonelines-username-optional-s6" value={secure.username} onChange={(e) => setSecure({ ...secure, username: e.target.value })} autoComplete="off" /></div>
+              <div className="space-y-1.5"><Label htmlFor="phonelines-password-optional-s7">Password (optional)</Label><Input id="phonelines-password-optional-s7" type="password" value={secure.password} onChange={(e) => setSecure({ ...secure, password: e.target.value })} autoComplete="new-password" /></div>
             </div>
             <Button variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending} data-testid="button-sync-inbound">
               {sync.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Update incoming line
@@ -178,8 +178,8 @@ export function PhoneLinesSection() {
                 <SelectContent>{(companies.data?.companies ?? []).map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5"><Label>Number</Label><Input placeholder="+918040001234" value={num.phoneNumber} onChange={(e) => setNum({ ...num, phoneNumber: e.target.value })} data-testid="input-business-number" /></div>
-            <div className="space-y-1.5"><Label>Label</Label><Input placeholder="Sales, Support…" value={num.label} onChange={(e) => setNum({ ...num, label: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label htmlFor="phonelines-number-s8">Number</Label><Input id="phonelines-number-s8" placeholder="+918040001234" value={num.phoneNumber} onChange={(e) => setNum({ ...num, phoneNumber: e.target.value })} data-testid="input-business-number" /></div>
+            <div className="space-y-1.5"><Label htmlFor="phonelines-label-s9">Label</Label><Input id="phonelines-label-s9" placeholder="Sales, Support…" value={num.label} onChange={(e) => setNum({ ...num, label: e.target.value })} /></div>
             <Button onClick={() => addNumber.mutate()} disabled={!num.orgId || !num.phoneNumber.trim() || addNumber.isPending} data-testid="button-assign-number">Assign</Button>
           </div>
           {s.numbers.length === 0 ? (

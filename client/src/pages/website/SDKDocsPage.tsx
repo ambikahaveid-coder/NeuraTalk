@@ -37,7 +37,7 @@ function CodeBlock({ code, className = "" }: { code: string; className?: string 
         className="absolute top-2 right-2 text-zinc-400 hover:text-zinc-100 opacity-0 group-hover:opacity-100 transition-opacity"
         style={{ visibility: "visible" }}
         onClick={handleCopy}
-        data-testid="button-copy-code"
+        data-testid="button-copy-code" aria-label="Copy code"
       >
         {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
       </Button>

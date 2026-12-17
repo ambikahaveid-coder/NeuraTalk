@@ -104,14 +104,14 @@ export function PartnersAdminSection() {
           {creating && (
             <div className="space-y-3 rounded-md border p-3" data-testid="new-partner-form">
               <div className="grid gap-2 sm:grid-cols-4">
-                <div><Label>Company name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Andhra Digital Pvt Ltd" /></div>
-                <div><Label>Brand shown</Label><Input value={form.brandName} onChange={(e) => setForm({ ...form, brandName: e.target.value })} placeholder="AndhraConnect" /></div>
-                <div><Label>Link name (/p/…)</Label><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} placeholder="andhraconnect" /></div>
-                <div><Label>Owner's mobile</Label><Input value={form.ownerPhone} onChange={(e) => setForm({ ...form, ownerPhone: e.target.value })} placeholder="98765 43210" /></div>
-                <div><Label>Bonus % on top-ups</Label><Input type="number" value={form.bonusPercent} onChange={(e) => setForm({ ...form, bonusPercent: e.target.value })} /></div>
-                <div><Label>Offers (paise)</Label><Input value={form.marketing} onChange={(e) => setForm({ ...form, marketing: e.target.value })} placeholder="standard" /></div>
-                <div><Label>Updates (paise)</Label><Input value={form.utility} onChange={(e) => setForm({ ...form, utility: e.target.value })} placeholder="standard" /></div>
-                <div><Label>Codes (paise)</Label><Input value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} placeholder="standard" /></div>
+                <div><Label htmlFor="partnersad-company-name-s1">Company name</Label><Input id="partnersad-company-name-s1" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Andhra Digital Pvt Ltd" /></div>
+                <div><Label htmlFor="partnersad-brand-shown-s2">Brand shown</Label><Input id="partnersad-brand-shown-s2" value={form.brandName} onChange={(e) => setForm({ ...form, brandName: e.target.value })} placeholder="AndhraConnect" /></div>
+                <div><Label htmlFor="partnersad-link-name-p-s3">Link name (/p/…)</Label><Input id="partnersad-link-name-p-s3" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} placeholder="andhraconnect" /></div>
+                <div><Label htmlFor="partnersad-owner-s-mobile-s4">Owner's mobile</Label><Input id="partnersad-owner-s-mobile-s4" value={form.ownerPhone} onChange={(e) => setForm({ ...form, ownerPhone: e.target.value })} placeholder="98765 43210" /></div>
+                <div><Label htmlFor="partnersad-bonus-on-top-ups-s5">Bonus % on top-ups</Label><Input id="partnersad-bonus-on-top-ups-s5" type="number" value={form.bonusPercent} onChange={(e) => setForm({ ...form, bonusPercent: e.target.value })} /></div>
+                <div><Label htmlFor="partnersad-offers-paise-s6">Offers (paise)</Label><Input id="partnersad-offers-paise-s6" value={form.marketing} onChange={(e) => setForm({ ...form, marketing: e.target.value })} placeholder="standard" /></div>
+                <div><Label htmlFor="partnersad-updates-paise-s7">Updates (paise)</Label><Input id="partnersad-updates-paise-s7" value={form.utility} onChange={(e) => setForm({ ...form, utility: e.target.value })} placeholder="standard" /></div>
+                <div><Label htmlFor="partnersad-codes-paise-s8">Codes (paise)</Label><Input id="partnersad-codes-paise-s8" value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value })} placeholder="standard" /></div>
               </div>
               <p className="text-xs text-muted-foreground">The owner must have signed in to NeuraTalk once with this number, and it must not run a business.</p>
               <div className="flex gap-2"><Button size="sm" disabled={create.isPending} onClick={() => create.mutate()}>Create partner</Button><Button size="sm" variant="outline" onClick={() => setCreating(false)}>Cancel</Button></div>

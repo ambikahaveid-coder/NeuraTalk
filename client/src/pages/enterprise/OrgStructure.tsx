@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -91,7 +92,7 @@ function DepartmentsTab() {
                 </div>
                 <div className="flex gap-2">
                   <Button size="icon" variant="ghost" onClick={() => openEdit(d)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove.mutate(d.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                  <ConfirmAction title="Delete this department?" description="Teams and people are not deleted, but they lose this department." confirmLabel="Delete" onConfirm={() => remove.mutate(d.id)}><Button aria-label="Delete department" size="icon" variant="ghost"><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></ConfirmAction>
                 </div>
               </CardContent>
             </Card>
@@ -181,7 +182,7 @@ function BranchesTab() {
                 </div>
                 <div className="flex gap-2">
                   <Button size="icon" variant="ghost" onClick={() => openEdit(b)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove.mutate(b.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                  <ConfirmAction title="Delete this branch?" description="People and teams lose this branch. This cannot be undone." confirmLabel="Delete" onConfirm={() => remove.mutate(b.id)}><Button aria-label="Delete branch" size="icon" variant="ghost"><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></ConfirmAction>
                 </div>
               </CardContent>
             </Card>
@@ -290,7 +291,7 @@ function TeamsTab() {
                   </div>
                   <div className="flex gap-2">
                     <Button size="icon" variant="ghost" onClick={() => openEdit(t)}><Pencil className="h-3.5 w-3.5" /></Button>
-                    <Button size="icon" variant="ghost" onClick={() => remove.mutate(t.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                    <ConfirmAction title="Delete this team?" description="Members stay in the company but leave this team." confirmLabel="Delete" onConfirm={() => remove.mutate(t.id)}><Button aria-label="Delete team" size="icon" variant="ghost"><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></ConfirmAction>
                   </div>
                 </CardContent>
               </Card>

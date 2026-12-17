@@ -163,18 +163,18 @@ export default function WebsiteLayout({ children }: WebsiteLayoutProps) {
                 Calls, chats and business messages translated into your language, in your own voice.
               </p>
               <div className="mt-5 flex gap-4">
-                <a href="https://linkedin.com/company/neuratalk" target="_blank" rel="noopener noreferrer" aria-label="NeuraTalk on LinkedIn" className="text-muted-foreground hover:text-foreground"><Linkedin className="w-5 h-5" /></a>
-                <a href="https://twitter.com/neuratalk_in" target="_blank" rel="noopener noreferrer" aria-label="NeuraTalk on X" className="text-muted-foreground hover:text-foreground"><Twitter className="w-5 h-5" /></a>
-                <a href="https://youtube.com/@neuratalk" target="_blank" rel="noopener noreferrer" aria-label="NeuraTalk on YouTube" className="text-muted-foreground hover:text-foreground"><Youtube className="w-5 h-5" /></a>
+                <a href="https://linkedin.com/company/neuratalk" target="_blank" rel="noopener noreferrer" aria-label="NeuraTalk on LinkedIn" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Linkedin className="w-5 h-5" /></a>
+                <a href="https://twitter.com/neuratalk_in" target="_blank" rel="noopener noreferrer" aria-label="NeuraTalk on X" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Twitter className="w-5 h-5" /></a>
+                <a href="https://youtube.com/@neuratalk" target="_blank" rel="noopener noreferrer" aria-label="NeuraTalk on YouTube" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Youtube className="w-5 h-5" /></a>
               </div>
             </div>
             {([["Product", footerLinks.product], ["Company", footerLinks.company], ["Help", footerLinks.resources]] as const).map(([title, links]) => (
               <div key={title}>
                 <h4 className="text-sm font-semibold">{title}</h4>
-                <ul className="mt-4 space-y-2.5">
+                <ul className="mt-3 space-y-0.5">
                   {links.map((link) => (
                     <li key={link.href + link.label}>
-                      <Link href={link.href} className="text-sm text-muted-foreground hover:text-foreground">{link.label}</Link>
+                      <Link href={link.href} className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground sm:min-h-8">{link.label}</Link>
                     </li>
                   ))}
                 </ul>
@@ -184,10 +184,10 @@ export default function WebsiteLayout({ children }: WebsiteLayoutProps) {
 
           <div className="mt-12 border-t pt-8">
             <h4 className="text-sm font-semibold">Policies</h4>
-            <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            <ul className="mt-3 grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
               {footerLinks.legal.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="text-sm text-muted-foreground hover:text-foreground">{link.label}</Link>
+                  <Link href={link.href} className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground sm:min-h-8">{link.label}</Link>
                 </li>
               ))}
             </ul>
@@ -195,8 +195,8 @@ export default function WebsiteLayout({ children }: WebsiteLayoutProps) {
 
           <div className="mt-12 grid gap-6 border-t pt-8 text-sm text-muted-foreground md:grid-cols-3">
             <div className="space-y-1.5">
-              <a href="mailto:support@mindwhile.com" className="flex items-center gap-2 hover:text-foreground"><Mail className="w-4 h-4" />support@mindwhile.com</a>
-              <a href="tel:+918143752025" className="flex items-center gap-2 hover:text-foreground"><Phone className="w-4 h-4" />+91 81437 52025</a>
+              <a href="mailto:support@mindwhile.com" className="flex min-h-10 items-center gap-2 hover:text-foreground"><Mail className="w-4 h-4" />support@mindwhile.com</a>
+              <a href="tel:+918143752025" className="flex min-h-10 items-center gap-2 hover:text-foreground"><Phone className="w-4 h-4" />+91 81437 52025</a>
             </div>
             <p className="flex items-start gap-2"><MapPin className="w-4 h-4 mt-0.5 shrink-0" /><span>Mindwhile IT Solutions Pvt Ltd, 4th Floor, Mayuri Tech Park, Mangalagiri, Guntur, AP 522503</span></p>
             <p>Calls and messages are encrypted in transit. We follow India's DPDP Act 2023.</p>

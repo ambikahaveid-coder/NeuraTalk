@@ -631,7 +631,7 @@ export default function SimCallPage() {
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur px-4 h-14 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link href="/dashboard">
-            <Button variant="ghost" size="icon" data-testid="button-back"><ArrowLeft className="w-5 h-5" /></Button>
+            <Button variant="ghost" size="icon" data-testid="button-back" aria-label="Back"><ArrowLeft className="w-5 h-5" /></Button>
           </Link>
           <div className="flex items-center gap-2">
             <PhoneCall className="w-5 h-5 text-primary" />

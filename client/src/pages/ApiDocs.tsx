@@ -556,7 +556,7 @@ export default function ApiDocs() {
                     variant="ghost"
                     className="absolute top-2 right-2"
                     onClick={() => copyToClipboard(SDK_EXAMPLES[selectedLanguage])}
-                    data-testid="button-copy-code"
+                    data-testid="button-copy-code" aria-label="Copy code"
                   >
                     <Copy className="w-4 h-4" />
                   </Button>

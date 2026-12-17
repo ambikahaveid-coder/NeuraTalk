@@ -21,7 +21,7 @@ class LanguagePreferencesScreen extends StatefulWidget {
   static const _pendingKey = 'language_pending_v1';
 
   /// Built-in list, used when the server list can't be loaded (and before login).
-  static const fallbackCodes = ['en', 'hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'ur', 'es', 'fr', 'de', 'ar', 'ja', 'ko', 'zh', 'pt', 'ru'];
+  static const fallbackCodes = ['en', 'hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'ur', 'es', 'fr', 'de', 'ar', 'ja', 'ko', 'zh', 'pt', 'ru', 'it', 'nl'];
 
   /// Language picked on the login screen, before there is an account to save it to.
   static Future<String?> pendingChoice() async {
