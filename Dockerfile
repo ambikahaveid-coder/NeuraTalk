@@ -37,7 +37,9 @@ RUN npm run build
 FROM build AS db-migrator
 COPY certs/rds-global-bundle.pem ./certs/rds-global-bundle.pem
 ENV NODE_EXTRA_CA_CERTS=/app/certs/rds-global-bundle.pem
-CMD ["sh", "-c", "node scripts/aws-target-db-setup.cjs && npm run db:push"]
+# drizzle-kit push only on a fresh database (see --is-fresh in the script);
+# then grant/own so the server's startup schema steps can run.
+CMD ["sh", "-c", "node scripts/aws-target-db-setup.cjs --is-fresh; s=$?; if [ $s -eq 0 ]; then npm run db:push || exit 1; elif [ $s -ne 3 ]; then exit 1; fi; node scripts/aws-target-db-setup.cjs"]
 
 FROM node:20-slim AS runner
 
