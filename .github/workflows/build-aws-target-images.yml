@@ -1,0 +1,55 @@
+name: Build images for target AWS account
+
+# Builds the app and DB-migration images on GitHub's runners (the target
+# account's CodeBuild quota is 0) and pushes them to the target ECR repo.
+# Deploying is done separately with scripts/aws-target-deploy.cjs.
+on:
+  push:
+    branches:
+      - aws-target-account-migration
+    paths-ignore:
+      - "docs/**"
+      - "flutter_app/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: neuratalk-target-image-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ap-southeast-2
+      ECR_URI: 775221584814.dkr.ecr.ap-southeast-2.amazonaws.com/neuratalk-target
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::775221584814:role/NeuraTalkTargetDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        shell: bash
+        run: |
+          set -euo pipefail
+          if aws ecr describe-images --repository-name neuratalk-target --image-ids imageTag="$IMAGE_TAG-migrate" >/dev/null 2>&1; then
+            echo "Images for $IMAGE_TAG already exist."; exit 0
+          fi
+          vite="$(aws secretsmanager get-secret-value --secret-id neuratalk-target/BUILD_VITE --query SecretString --output text)"
+          args=(--build-arg "GIT_COMMIT_SHA=$GITHUB_SHA")
+          while IFS= read -r line; do args+=(--build-arg "$line"); done < <(jq -r 'to_entries[] | "\(.key)=\(.value)"' <<<"$vite")
+          docker build --target runner "${args[@]}" -t "$ECR_URI:$IMAGE_TAG" .
+          docker build --target db-migrator "${args[@]}" -t "$ECR_URI:$IMAGE_TAG-migrate" .
+          docker push "$ECR_URI:$IMAGE_TAG"
+          docker push "$ECR_URI:$IMAGE_TAG-migrate"
+          echo "Pushed $ECR_URI:$IMAGE_TAG"

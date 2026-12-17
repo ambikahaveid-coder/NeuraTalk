@@ -8,6 +8,17 @@ Parameters:
   CacheNodeType:
     Type: String
     Default: cache.t4g.micro
+  DBBackupRetentionDays:
+    Type: Number
+    Default: 1
+    Description: AWS Free Plan accounts allow at most 1 day; raise to 7+ after upgrading the plan.
+  CertificateArn:
+    Type: String
+    Default: ""
+    Description: Issued ACM certificate for the public domain. When set, HTTPS is served on 443 and HTTP redirects to it.
+
+Conditions:
+  HasCertificate: !Not [!Equals [!Ref CertificateArn, ""]]
 
 Resources:
   Vpc:
@@ -106,6 +117,10 @@ Resources:
           FromPort: 80
           ToPort: 80
           CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
       SecurityGroupEgress:
         - IpProtocol: -1
           CidrIp: 0.0.0.0/0
@@ -195,7 +210,7 @@ Resources:
         - !GetAtt DatabaseSecurityGroup.GroupId
       PubliclyAccessible: false
       MultiAZ: false
-      BackupRetentionPeriod: 7
+      BackupRetentionPeriod: !Ref DBBackupRetentionDays
       AutoMinorVersionUpgrade: true
       DeletionProtection: true
       EnableCloudwatchLogsExports:
@@ -374,6 +389,27 @@ Resources:
       LoadBalancerArn: !Ref LoadBalancer
       Port: 80
       Protocol: HTTP
+      DefaultActions:
+        - !If
+          - HasCertificate
+          - Type: redirect
+            RedirectConfig:
+              Protocol: HTTPS
+              Port: "443"
+              StatusCode: HTTP_301
+          - Type: forward
+            TargetGroupArn: !Ref AppTargetGroup
+
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Condition: HasCertificate
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates:
+        - CertificateArn: !Ref CertificateArn
       DefaultActions:
         - Type: forward
           TargetGroupArn: !Ref AppTargetGroup
