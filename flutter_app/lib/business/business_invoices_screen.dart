@@ -101,7 +101,7 @@ class _BusinessInvoicesScreenState extends State<BusinessInvoicesScreen> {
                           child: _details == null
                               ? Text('Add your billing name and address. Add your GSTIN to claim input tax credit.', style: TextStyle(color: AppColors.textSecondary))
                               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text('${_details!['legalName']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                                  Text('${_details!['legalName']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                                   const SizedBox(height: 2),
                                   Text(
                                     _details!['gstin'] != null ? 'GSTIN ${_details!['gstin']}' : 'No GSTIN (unregistered)',
@@ -116,7 +116,7 @@ class _BusinessInvoicesScreenState extends State<BusinessInvoicesScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                      child: Text('INVOICES', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+                      child: Text('Invoices', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
                     ),
                     if (list.isEmpty)
                       Padding(

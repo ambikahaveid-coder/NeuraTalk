@@ -111,7 +111,7 @@ class _BusinessGroupsScreenState extends State<BusinessGroupsScreen> {
                     child: Column(children: [
                       Icon(Icons.groups_outlined, size: 56, color: AppColors.textMuted),
                       const SizedBox(height: 12),
-                      Text('No groups yet', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+                      Text('No groups yet', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
                       Text('Make a group for your regular customers (up to $_max people). They join with a link.',
                           textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
@@ -129,7 +129,7 @@ class _BusinessGroupsScreenState extends State<BusinessGroupsScreen> {
                         ? Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(12)),
-                            child: Text('${g['pendingJoinRequests']} waiting', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                            child: Text('${g['pendingJoinRequests']} waiting', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
                           )
                         : null,
                     onTap: () => _open((g['id'] as num).toInt()),
@@ -180,7 +180,7 @@ class _NewGroupSheetState extends State<_NewGroupSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('New group', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+        Text('New group', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
         const SizedBox(height: 12),
         TextField(controller: _subject, autofocus: true, maxLength: 128, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Group name', hintText: 'VIP customers')),
         TextField(controller: _description, maxLength: 2048, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Description (optional)')),
@@ -357,7 +357,7 @@ class _BusinessGroupChatScreenState extends State<BusinessGroupChatScreen> {
         decoration: ntBubbleDecoration(own: mine),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!mine)
-            Text('${sender?['username'] ?? 'Member'}', style: TextStyle(color: _nameColours[senderId % _nameColours.length], fontSize: 12.5, fontWeight: FontWeight.w700)),
+            Text('${sender?['username'] ?? 'Member'}', style: TextStyle(color: _nameColours[senderId % _nameColours.length], fontSize: 12.5, fontWeight: FontWeight.w600)),
           if (url != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -574,7 +574,7 @@ class _BusinessGroupInfoScreenState extends State<BusinessGroupInfoScreen> {
           Center(child: NtAvatar(name: '${g['subject']}', avatarUrl: g['iconUrl'] as String?, size: 96)),
           Center(child: TextButton.icon(onPressed: _changePhoto, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Change photo'))),
           ListTile(
-            title: Text('${g['subject']}', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+            title: Text('${g['subject']}', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             subtitle: Text('Group · ${people.length} of $max people'),
             trailing: const Icon(Icons.edit_outlined),
             onTap: () => _editText('subject', 'Group name', 128),
@@ -620,7 +620,7 @@ class _BusinessGroupInfoScreenState extends State<BusinessGroupInfoScreen> {
           ],
           if (requests.isNotEmpty) ...[
             Divider(color: AppColors.border),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('Waiting to join (${requests.length})', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('Waiting to join (${requests.length})', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
             if (full) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('The group is full ($max). Remove someone to let more in.', style: TextStyle(color: AppColors.red, fontSize: 12.5))),
             for (final r in requests)
               ListTile(
@@ -634,7 +634,7 @@ class _BusinessGroupInfoScreenState extends State<BusinessGroupInfoScreen> {
               ),
           ],
           Divider(color: AppColors.border),
-          Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('${people.length} of $max people', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: Text('${people.length} of $max people', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
           if (people.isEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text('Nobody yet. Share the link.', style: TextStyle(color: AppColors.textSecondary))),
           for (final p in people)
             ListTile(

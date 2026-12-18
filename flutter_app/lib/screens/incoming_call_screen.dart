@@ -243,7 +243,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 24),
                                 child: Text(displayName, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: AppColors.onAccent, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                                    style: const TextStyle(color: AppColors.onAccent, fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -0.3)),
                               ),
                               const SizedBox(height: 8),
                               Text(session.isGroup ? 'is inviting you to a group call' : 'is calling you…',

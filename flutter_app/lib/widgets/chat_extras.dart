@@ -77,7 +77,7 @@ class _CreatePollSheetState extends State<_CreatePollSheet> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text('Create poll', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+            Text('Create poll', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             TextField(
               controller: _question,
@@ -192,7 +192,7 @@ class _PollCardState extends State<PollCard> {
               style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
         ]),
         const SizedBox(height: 6),
-        Text(widget.question ?? _poll['question']?.toString() ?? '', style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+        Text(widget.question ?? _poll['question']?.toString() ?? '', style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         for (final o in options)
           Padding(
@@ -208,7 +208,7 @@ class _PollCardState extends State<PollCard> {
                         size: 20, color: mine.contains(o['id'].toString()) ? AppColors.cyan : AppColors.textMuted),
                     const SizedBox(width: 8),
                     Expanded(child: Text(o['text']?.toString() ?? '', style: TextStyle(color: AppColors.ink, fontSize: 15))),
-                    Text('${(o['votes'] as num?)?.toInt() ?? 0}', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
+                    Text('${(o['votes'] as num?)?.toInt() ?? 0}', style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                   ]),
                   const SizedBox(height: 4),
                   Padding(
@@ -321,7 +321,7 @@ class ContactCardView extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(name, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 16)),
               if (phones.isNotEmpty) Text(phones.first, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
               if (userId != null) Text('On NeuraTalk', style: TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w600)),
             ]),
@@ -458,7 +458,7 @@ class _ViewOnceViewState extends State<ViewOnceView> {
                     shape: BoxShape.circle,
                     border: Border.all(color: opened ? AppColors.textMuted : AppColors.cyan, width: 2, style: opened ? BorderStyle.solid : BorderStyle.solid),
                   ),
-                  child: Text('1', style: TextStyle(color: opened ? AppColors.textMuted : AppColors.cyan, fontWeight: FontWeight.w800, fontSize: 13)),
+                  child: Text('1', style: TextStyle(color: opened ? AppColors.textMuted : AppColors.cyan, fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
           const SizedBox(width: 10),
           Text(label, style: TextStyle(color: opened ? AppColors.textMuted : AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600,
@@ -905,7 +905,7 @@ class _StickerSheetState extends State<_StickerSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
             child: Row(children: [
-              Expanded(child: Text('My stickers', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800))),
+              Expanded(child: Text('My stickers', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600))),
               TextButton.icon(
                 onPressed: _adding ? null : _add,
                 icon: _adding ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined),

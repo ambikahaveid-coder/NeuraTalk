@@ -318,7 +318,7 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w800))),
+                Flexible(child: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w600))),
                 if (account.verified) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 18, color: AppColors.cyan, semanticLabel: 'Verified')),
               ]),
               Text('NeuraTalk Business', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600)),
@@ -431,11 +431,11 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
               Row(children: [
                 Expanded(
                   child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: AppColors.ink, fontSize: 16.5, fontWeight: waiting > 0 ? FontWeight.w800 : FontWeight.w600)),
+                      style: TextStyle(color: AppColors.ink, fontSize: 16.5, fontWeight: waiting > 0 ? FontWeight.w600 : FontWeight.w600)),
                 ),
                 const SizedBox(width: 8),
                 Text(businessWhen(last['createdAt']),
-                    style: TextStyle(color: waiting > 0 ? AppColors.cyanDark : AppColors.textSecondary, fontSize: 12.5, fontWeight: waiting > 0 ? FontWeight.w700 : FontWeight.w400)),
+                    style: TextStyle(color: waiting > 0 ? AppColors.cyanDark : AppColors.textSecondary, fontSize: 12.5, fontWeight: waiting > 0 ? FontWeight.w600 : FontWeight.w400)),
               ]),
               const SizedBox(height: 3),
               Row(children: [
@@ -454,7 +454,7 @@ class _BusinessInboxScreenState extends State<BusinessInboxScreen> {
                         alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(11)),
-                        child: Text(waiting > 99 ? '99+' : '$waiting', style: const TextStyle(color: AppColors.onAccent, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        child: Text(waiting > 99 ? '99+' : '$waiting', style: const TextStyle(color: AppColors.onAccent, fontSize: 12.5, fontWeight: FontWeight.w600)),
                       ),
                     ),
                   ),
@@ -596,7 +596,7 @@ class _NewChatSheetState extends State<_NewChatSheet> {
       padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('New chat', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text('New chat', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text('They see your business name and logo. A new conversation starts with a template NeuraTalk approved; '
               'you can type freely to customers who wrote to you in the last 24 hours.',
@@ -664,7 +664,6 @@ class BusinessConversationScreen extends StatefulWidget {
 }
 
 class _BusinessConversationScreenState extends State<BusinessConversationScreen> {
-  static const _ticks = {'queued': 'Sending', 'sent': 'Sent', 'delivered': 'Delivered', 'read': 'Seen', 'played': 'Played', 'failed': 'Not delivered'};
   final _input = TextEditingController();
   List<Map<String, dynamic>> _messages = [];
   // The business's own participant id: its reactions are keyed by it.
@@ -906,7 +905,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
             constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
-                title: Text('Send products', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                title: Text('Send products', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                 subtitle: Text('The customer sees photo and price and can add them to an order. Up to 10.', style: TextStyle(color: AppColors.textSecondary)),
               ),
               Flexible(
@@ -1026,7 +1025,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
         builder: (sheet, setSheet) => Padding(
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Labels', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('Labels', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text('Only your team sees labels. Up to 5.', style: TextStyle(color: AppColors.textSecondary)),
             const SizedBox(height: 12),
@@ -1076,7 +1075,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             NtAvatar(name: _name, avatarUrl: _avatar, size: 88, openOnTap: _avatar != null),
             const SizedBox(height: 12),
-            Text(_name, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(_name, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
             if (_phone != null) Text(prettyPhone(_phone), style: TextStyle(color: AppColors.textSecondary)),
             const SizedBox(height: 12),
             if (_labels.isNotEmpty) Wrap(spacing: 6, runSpacing: 6, children: [for (final l in _labels) LabelChip(l)]),
@@ -1227,7 +1226,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
               for (final q in matches)
                 ListTile(
                   dense: true,
-                  title: Text('/${q['shortcut']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                  title: Text('/${q['shortcut']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
                   subtitle: Text('${q['text']}', maxLines: 2, overflow: TextOverflow.ellipsis),
                   onTap: () => _input.text = '${q['text']}',
                 ),
@@ -1336,7 +1335,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
     final original = '${m['content'] ?? ''}';
     final translated = m['translatedContent'] as String?;
     final attachments = (m['attachments'] as List? ?? const []).whereType<Map>().map((a) => Map<String, dynamic>.from(a)).toList();
-    final tick = ours ? _ticks[m['deliveryToCustomer']] : null;
+    final tick = ours ? m['deliveryToCustomer']?.toString() : null;
     final link = attachments.isEmpty ? firstLinkIn(original) : null;
     final hasText = location == null && (attachments.isEmpty || !RegExp(r'^(📷|🎬|🎤|📄) ').hasMatch(original));
     // What the customer wrote stays on top; the translation has its own card.
@@ -1392,7 +1391,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
               ),
             ),
           if ((m['metadata'] as Map?)?['header'] is String)
-            Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800)),
+            Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600)),
           if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, height: 1.35)),
           // The translation, in the same bubble, under the original.
           if (hasCard) NtInlineTranslation(
@@ -1434,9 +1433,9 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
             Text('Tapped a button', style: TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic)),
           if (link != null) LinkPreviewCard(url: link),
           const SizedBox(height: 4),
-          Text(
-            [if (ours && agent != null) agent, if (m['editedAt'] != null) 'Edited', _time(m['createdAt']), if (tick != null) tick].join(' · '),
-            style: TextStyle(color: tick == 'Not delivered' ? AppColors.orange : AppColors.textMuted, fontSize: 11.5),
+          NtMessageMeta(
+            text: [if (ours && agent != null) agent, if (m['editedAt'] != null) 'Edited', _time(m['createdAt'])].join(' · '),
+            status: tick,
           ),
         ]),
       ),

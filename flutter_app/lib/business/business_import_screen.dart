@@ -103,7 +103,7 @@ class _BusinessImportScreenState extends State<BusinessImportScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
               child: Row(children: [
-                Expanded(child: Text('Pick customers (${chosen.length})', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('Pick customers (${chosen.length})', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600))),
                 FilledButton(onPressed: chosen.isEmpty ? null : () => Navigator.pop(sheet, true), child: const Text('Add')),
               ]),
             ),
@@ -181,7 +181,7 @@ class _BusinessImportScreenState extends State<BusinessImportScreen> {
             style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
         if (_rows.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Text(_source ?? '', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+          Text(_source ?? '', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           for (final r in _rows.take(5))
             ListTile(
@@ -212,7 +212,7 @@ class _BusinessImportScreenState extends State<BusinessImportScreen> {
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Added ${result['added']} customers', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 16)),
+                Text('Added ${result['added']} customers', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w600, fontSize: 16)),
                 Text('${result['onNeuraTalk']} of them already use NeuraTalk and can get your messages now.', style: TextStyle(color: AppColors.ink)),
                 if ((result['alreadyThere'] as num? ?? 0) > 0) Text('${result['alreadyThere']} were already in your list.', style: TextStyle(color: AppColors.textSecondary)),
                 if ((result['problemCount'] as num? ?? 0) > 0) ...[

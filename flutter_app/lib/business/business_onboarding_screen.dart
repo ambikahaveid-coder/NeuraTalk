@@ -194,7 +194,7 @@ class _BusinessOnboardingScreenState extends State<BusinessOnboardingScreen> {
             Icon(Icons.phone_android, size: 56, color: AppColors.cyan),
             const SizedBox(height: 16),
             Text('Use your business number', textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w800)),
+                style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             Text(_blockedReason!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 15)),
             if (phone.isNotEmpty) ...[

@@ -141,7 +141,7 @@ class _EventFormState extends State<_EventForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_editing ? 'Change event' : 'New event', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w700)),
+            Text(_editing ? 'Change event' : 'New event', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
             TextField(key: const Key('input-event-title'), controller: _title, maxLength: 80, decoration: _dec('Event name')),
             const SizedBox(height: 4),
@@ -279,11 +279,11 @@ class _EventCardState extends State<EventCard> {
       showDragHandle: true,
       builder: (_) => SafeArea(
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-          Text('Going (${going.length})', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+          Text('Going (${going.length})', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
           for (final p in going) ListTile(dense: true, leading: const Icon(Icons.check_circle_outline), title: Text('${p['name']}')),
           if (maybe.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Maybe (${maybe.length})', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+            Text('Maybe (${maybe.length})', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
             for (final p in maybe) ListTile(dense: true, leading: const Icon(Icons.help_outline), title: Text('${p['name']}')),
           ],
         ]),
@@ -323,7 +323,7 @@ class _EventCardState extends State<EventCard> {
     final counts = Map<String, dynamic>.from(e['counts'] as Map? ?? const {});
     final call = e['callLink'] as Map?;
     final titleStyle = TextStyle(
-      color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700,
+      color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600,
       decoration: canceled ? TextDecoration.lineThrough : null,
     );
     return ConstrainedBox(

@@ -95,9 +95,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
               style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add), label: const Text('New community'))),
+            Expanded(child: FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add), label: const Text('Create', maxLines: 1))),
             const SizedBox(width: 12),
-            Expanded(child: OutlinedButton.icon(onPressed: _join, icon: const Icon(Icons.link), label: const Text('Join with code'))),
+            Expanded(child: OutlinedButton.icon(onPressed: _join, icon: const Icon(Icons.link), label: const Text('Join with code', maxLines: 1))),
           ]),
           const SizedBox(height: 16),
           if (list == null) const Center(child: CircularProgressIndicator()),
@@ -107,7 +107,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
               color: AppColors.surface,
               child: ListTile(
                 leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.groups_2_outlined, color: AppColors.cyan)),
-                title: Text(c['name']?.toString() ?? '', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                title: Text(c['name']?.toString() ?? '', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                 subtitle: Text('${c['members']} member${c['members'] == 1 ? '' : 's'}${c['role'] == 'admin' ? ' · admin' : ''}', style: TextStyle(color: AppColors.textSecondary)),
                 onTap: () async {
                   await Navigator.push(context, MaterialPageRoute(builder: (_) => CommunityScreen(communityId: c['id'] as int)));
@@ -193,7 +193,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         backgroundColor: AppColors.surface,
         builder: (s) => SafeArea(
           child: ListView(shrinkWrap: true, children: [
-            Padding(padding: const EdgeInsets.all(16), child: Text('Add one of your groups', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 18))),
+            Padding(padding: const EdgeInsets.all(16), child: Text('Add one of your groups', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 18))),
             for (final g in mine)
               ListTile(
                 leading: NtAvatar(name: g['name']?.toString() ?? 'Group', size: 40),
@@ -301,14 +301,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     color: AppColors.surface,
                     child: ListTile(
                       leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.campaign_outlined, color: AppColors.cyan)),
-                      title: Text('Announcements', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                      title: Text('Announcements', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                       subtitle: Text(isAdmin ? 'Only admins post here' : 'Updates from the admins', style: TextStyle(color: AppColors.textSecondary)),
                       onTap: () => _openGroup(c['announcementGroupId'] as int),
                     ),
                   ),
                 const SizedBox(height: 12),
                 Row(children: [
-                  Expanded(child: Text('GROUPS', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6))),
+                  Expanded(child: Text('Groups', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500))),
                   if (isAdmin) TextButton.icon(onPressed: _addGroup, icon: const Icon(Icons.add), label: const Text('Add group')),
                 ]),
                 if (_groups.isEmpty) Text(isAdmin ? 'Add the groups that belong to this community.' : 'No groups yet.', style: TextStyle(color: AppColors.textMuted)),

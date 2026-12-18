@@ -30,7 +30,7 @@ class PriceTag extends StatelessWidget {
     }
     return Text.rich(
       TextSpan(children: [
-        TextSpan(text: productPrice(sale), style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: fontSize)),
+        TextSpan(text: productPrice(sale), style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w600, fontSize: fontSize)),
         const TextSpan(text: '  '),
         TextSpan(text: productPrice(price), style: TextStyle(color: AppColors.textMuted, fontSize: fontSize - 1, decoration: TextDecoration.lineThrough)),
       ]),

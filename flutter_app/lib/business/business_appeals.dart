@@ -145,7 +145,7 @@ class _AppealSheetState extends State<_AppealSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Request a review', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+        Text('Request a review', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Text('${widget.what}. Tell NeuraTalk why the decision is wrong, or what you changed. A person reviews it and you get a notification. Each decision can be reviewed once.',
             style: TextStyle(color: AppColors.textSecondary)),

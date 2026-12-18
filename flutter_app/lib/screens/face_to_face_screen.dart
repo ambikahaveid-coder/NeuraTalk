@@ -354,7 +354,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(side == _Side.me ? 'You speak' : 'They speak',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
               ),
               for (final l in _languages)
                 ListTile(
@@ -430,7 +430,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
               style: TextStyle(
                 color: (_active ?? _preferredSide) == side ? AppColors.onAccent : AppColors.textSecondary,
                 fontSize: 14.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w600,
               ),
             ),
           ),
@@ -453,7 +453,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
     if (_playing) return 'Speaking the translation…';
     if (_active == _Side.me) return 'Listening in ${_languageName(_myLanguage)}… tap to stop';
     if (_active == _Side.them) return 'Listening in ${_languageName(_theirLanguage)}… tap to stop';
-    return 'Tap to Speak';
+    return 'Tap to speak';
   }
 
   void _toggleMic() {
@@ -467,8 +467,9 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
 
   Widget _bigMic() {
     final listening = _active != null;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+    // Centred; scrolls instead of clipping when system text is very large.
+    return Center(child: SingleChildScrollView(child: Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
           onTap: _toggleMic,
@@ -487,10 +488,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
                 height: 130,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: listening
-                      ? const LinearGradient(colors: [Color(0xFFE11D48), Color(0xFFF43F5E)])
-                      : AppColors.brandGradient,
-                  boxShadow: [BoxShadow(color: AppColors.cyan.withValues(alpha: 0.35), blurRadius: 30, offset: const Offset(0, 10))],
+                  color: listening ? AppColors.red : AppColors.primaryBlue,
                 ),
                 child: _connecting
                     ? const Padding(padding: EdgeInsets.all(44), child: CircularProgressIndicator(color: AppColors.onAccent, strokeWidth: 3))
@@ -501,7 +499,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        Text(_statusText, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w700)),
+        Text(_statusText, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -512,7 +510,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
           ),
         ),
       ],
-    );
+    )));
   }
 
   Widget _smallMicRow() {
@@ -617,7 +615,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(mine ? 'Me' : 'Them', style: TextStyle(color: AppColors.cyan, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(mine ? 'Me' : 'Them', style: TextStyle(color: AppColors.cyan, fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 if (line.translated.isNotEmpty)
                   Text(line.translated, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.textPrimary)),

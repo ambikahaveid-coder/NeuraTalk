@@ -133,7 +133,6 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
           const SizedBox(height: NtSpace.m),
           _tile(
             icon: Icons.block_outlined,
-            color: AppColors.red,
             title: 'Blocked contacts',
             subtitle: "People you block can't call or message you",
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BlockedContactsScreen())),

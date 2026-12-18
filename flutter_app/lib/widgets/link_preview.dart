@@ -64,7 +64,7 @@ class LinkPreviewCard extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (title != null)
                       Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 14)),
+                          style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 14)),
                     if (description != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),

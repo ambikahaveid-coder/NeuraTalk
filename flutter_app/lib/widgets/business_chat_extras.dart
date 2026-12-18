@@ -37,7 +37,7 @@ class QuotedMessage extends StatelessWidget {
           border: Border(left: BorderSide(color: AppColors.cyan, width: 3)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(fromLabel, style: TextStyle(color: AppColors.cyan, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(fromLabel, style: TextStyle(color: AppColors.cyan, fontSize: 12, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 14, color: AppColors.textSecondary), const SizedBox(width: 4)],
@@ -221,13 +221,13 @@ class MessageListView extends StatelessWidget {
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 12), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Text('${list['button']}', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w800)),
+              child: Text('${list['button']}', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600)),
             ),
             for (final s in _sections) ...[
               if ((s['title'] ?? '').toString().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                  child: Text('${s['title']}'.toUpperCase(), style: TextStyle(color: AppColors.cyan, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  child: Text('${s['title']}'.toUpperCase(), style: TextStyle(color: AppColors.cyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 ),
               for (final r in (s['rows'] as List? ?? const []).whereType<Map>())
                 ListTile(
@@ -275,7 +275,7 @@ class ContactCardView extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${contact['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+            Text('${contact['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
             if ((contact['organization'] ?? '').toString().isNotEmpty)
               Text('${contact['organization']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
             Text(phone, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
@@ -388,7 +388,7 @@ class _PaymentCardViewState extends State<PaymentCardView> {
         Row(children: [
           Icon(Icons.currency_rupee, color: AppColors.cyan, size: 20),
           const SizedBox(width: 4),
-          Expanded(child: Text(rupeesText(p['amountPaise'] as num), style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w800))),
+          Expanded(child: Text(rupeesText(p['amountPaise'] as num), style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600))),
         ]),
         if ((p['note'] ?? '').toString().isNotEmpty) Text('${p['note']}', style: TextStyle(color: AppColors.textSecondary)),
         const SizedBox(height: 4),
@@ -396,7 +396,7 @@ class _PaymentCardViewState extends State<PaymentCardView> {
         const SizedBox(height: 6),
         Text(
           widget.businessView && status == 'customer_paid' ? 'Customer says they paid · check your bank' : widget.businessView && status == 'requested' ? 'Waiting for the customer' : (_paymentStatusText[status] ?? status),
-          style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
+          style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13),
         ),
         if (canPay) ...[
           const SizedBox(height: 8),
@@ -528,7 +528,7 @@ class AddressRequestView extends StatelessWidget {
         return Padding(
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Delivery address', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('Delivery address', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             field('name', 'Full name', max: 80),
             field('phone_number', 'Phone number', type: TextInputType.phone, max: 16),
@@ -584,7 +584,7 @@ class AddressCardView extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('🏠 Delivery address', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+        Text('🏠 Delivery address', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text('${v('name')} · ${v('phone_number')}', style: TextStyle(color: AppColors.ink)),
         if (line1.isNotEmpty) Text(line1, style: TextStyle(color: AppColors.textSecondary)),
@@ -653,7 +653,7 @@ class _OfferBannerViewState extends State<OfferBannerView> {
         const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${widget.offer['text'] ?? ''}', style: TextStyle(color: ended ? AppColors.textMuted : AppColors.ink, fontSize: 14, fontWeight: FontWeight.w700)),
+            Text('${widget.offer['text'] ?? ''}', style: TextStyle(color: ended ? AppColors.textMuted : AppColors.ink, fontSize: 14, fontWeight: FontWeight.w600)),
             if (ends != null) Text(offerCountdown(ends, DateTime.now()), style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
           ]),
         ),
@@ -708,7 +708,7 @@ class _CallPermissionViewState extends State<CallPermissionView> {
         Row(children: [
           Icon(Icons.call_outlined, size: 18, color: AppColors.cyan),
           const SizedBox(width: 6),
-          Expanded(child: Text(widget.title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+          Expanded(child: Text(widget.title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
         ]),
         if (widget.answered != null)
           Padding(padding: const EdgeInsets.only(top: 6), child: Text(widget.answered!, style: TextStyle(color: AppColors.textSecondary)))

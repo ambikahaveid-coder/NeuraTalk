@@ -171,11 +171,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
         tooltip: 'Find people on NeuraTalk',
         backgroundColor: AppColors.cyan,
         foregroundColor: AppColors.onAccent,
-        shape: const CircleBorder(),
-        elevation: 3,
-        focusElevation: 3,
-        hoverElevation: 3,
-        highlightElevation: 3,
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UserDiscoveryScreen())),
         child: const Icon(Icons.add, size: 28),
       ),
@@ -189,7 +184,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('Contacts', style: TextStyle(color: AppColors.ink, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                    child: Text('Contacts', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w500)),
                   ),
                   IconButton(
                     tooltip: 'Refresh',
@@ -199,7 +194,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 ],
               ),
             ),
-            Padding(
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Row(
                 children: [
@@ -213,7 +209,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         onSelected: (_) => setState(() => _tab = i),
                         labelStyle: TextStyle(
                           color: _tab == i ? AppColors.cyan : AppColors.textSecondary,
-                          fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w500,
                           fontSize: 14,
                         ),
                         backgroundColor: AppColors.background,
@@ -316,7 +312,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
         letter = l;
         children.add(Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-          child: Text(l, style: TextStyle(color: AppColors.textMuted, fontSize: 14, fontWeight: FontWeight.w700)),
+          child: Text(l, style: TextStyle(color: AppColors.textMuted, fontSize: 14, fontWeight: FontWeight.w600)),
         ));
       }
       children.add(e.$2 != null ? _neuraTalkTile(e.$2!, e.$1) : _inviteTile(e.$3!));
@@ -334,7 +330,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
       backgroundImage: avatarUrl != null ? CachedNetworkImageProvider('${ApiService.baseUrl}$avatarUrl') : null,
       child: avatarUrl == null
           ? (initial != null
-              ? Text(initial, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w700))
+              ? Text(initial, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w600))
               : Icon(Icons.person, color: color))
           : null,
     );
@@ -342,7 +338,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   Widget _permissionDeniedState() {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -353,7 +349,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
               child: Icon(Icons.contacts_outlined, color: AppColors.cyan, size: 40),
             ),
             const SizedBox(height: 20),
-            Text('Find friends on NeuraTalk', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w700)),
+            Text('Find friends on NeuraTalk', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text(
               'We only check phone numbers to show who already uses NeuraTalk. Names and photos never leave your phone.',
@@ -419,7 +415,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
         ),
         style: TextButton.styleFrom(
           foregroundColor: AppColors.cyan,
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           minimumSize: const Size(0, 36),
         ),

@@ -46,15 +46,14 @@ function useAuthBlob(path: string | null | undefined) {
   return url;
 }
 
-const PALETTE = ["bg-blue-500", "bg-emerald-500", "bg-orange-500", "bg-violet-500", "bg-cyan-600", "bg-pink-500"];
+// One calm colour for people without a photo (like the app), not a rainbow.
 function Avatar({ name, src, size = 44 }: { name: string; src?: string | null; size?: number }) {
   const [failed, setFailed] = useState(false);
   const initials = initialsOf(name);
-  const color = PALETTE[Math.abs(name.split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % PALETTE.length];
   return src && !failed ? (
     <img src={src} alt="" onError={() => setFailed(true)} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />
   ) : (
-    <div className={cn("rounded-full text-white flex items-center justify-center font-semibold shrink-0", color)} style={{ width: size, height: size, fontSize: size * 0.38 }}>{initials}</div>
+    <div className="rounded-full bg-primary/10 text-primary dark:bg-primary/20 flex items-center justify-center font-semibold shrink-0" style={{ width: size, height: size, fontSize: size * 0.38 }}>{initials}</div>
   );
 }
 
@@ -139,7 +138,7 @@ export default function WebAppPage() {
   return (
     <div className="h-[100dvh] w-full flex bg-muted/40 text-foreground overflow-hidden" data-testid="neuratalk-web">
       {/* Icon rail (hidden on phones; tabs at the top instead) */}
-      <nav className="hidden md:flex w-16 flex-col items-center justify-between py-3 border-r bg-background" aria-label="Sections">
+      <nav className="hidden md:flex w-16 flex-col items-center justify-between py-3 border-r bg-card" aria-label="Sections">
         <div className="flex flex-col items-center gap-1">
           {rail.map((r) => (
             <button key={r.id} type="button" title={r.label} aria-label={r.label} onClick={() => setSection(r.id)} data-testid={`rail-${r.id}`}
@@ -164,7 +163,7 @@ export default function WebAppPage() {
       </nav>
 
       {/* Left column */}
-      <aside className={cn("w-full md:w-[380px] lg:w-[420px] flex-col border-r bg-background", open && section === "chats" ? "hidden md:flex" : "flex")}>
+      <aside className={cn("w-full md:w-[380px] lg:w-[420px] flex-col border-r bg-card", open && section === "chats" ? "hidden md:flex" : "flex")}>
         <div className="md:hidden flex border-b">
           {[...rail, { id: "settings" as Section, label: "Settings", icon: <Settings className="w-5 h-5" /> }].map((r) => (
             <button key={r.id} type="button" onClick={() => setSection(r.id)} className={cn("flex-1 py-3 flex justify-center text-muted-foreground", section === r.id && "text-primary border-b-2 border-primary")} aria-label={r.label}>{r.icon}</button>
@@ -297,8 +296,9 @@ export function wallpaperCss(w: Wallpaper | undefined, dark: boolean): React.CSS
   if (w.kind === "color" && /^#[0-9a-fA-F]{6}$/.test(w.value)) return { background: `${shade}${w.value}` };
   const p = WALLPAPER_PRESETS[w.value];
   if (w.kind === "preset" && p) {
-    const [a, b] = dark ? p.dark : p.light;
-    return { background: `${shade}linear-gradient(135deg, ${a}, ${b})` };
+    const [a] = dark ? p.dark : p.light;
+    // Solid colour (the preset's main shade), same as the app; no fade.
+    return { background: `${shade}${a}` };
   }
   return null;
 }
@@ -416,7 +416,7 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
 
   return (
     <div className="flex flex-col h-full min-h-0" data-testid="web-conversation">
-      <header className="h-16 px-4 flex items-center gap-3 border-b bg-background">
+      <header className="h-16 px-4 flex items-center gap-3 border-b bg-card">
         <button type="button" onClick={onBack} className="md:hidden" aria-label="Back"><ArrowLeft className="w-5 h-5" /></button>
         <Avatar name={title} src={avatar} size={40} />
         <div className="flex-1 min-w-0">
@@ -453,7 +453,7 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
                     <span className="text-[10.5px] text-muted-foreground mt-0.5 px-1">{clock(m.createdAt)}</span>
                   </div>
                 ) : (
-                  <div className={cn("max-w-[70%] rounded-lg px-2.5 pt-1.5 pb-1 shadow-sm text-sm", m.isOwn ? "bg-primary/15 dark:bg-primary/25 rounded-tr-none" : "bg-background rounded-tl-none")} data-testid={`web-msg-${key}`}>
+                  <div className={cn("max-w-[70%] rounded-lg px-2.5 pt-1.5 pb-1 shadow-sm text-sm", m.isOwn ? "bg-primary/15 dark:bg-primary/25 rounded-tr-none" : "bg-card rounded-tl-none")} data-testid={`web-msg-${key}`}>
                     {showName && <p className="text-xs font-semibold text-primary">{m.senderName}</p>}
                     {m.assistant && !m.isDeleted && <p className="text-[11px] font-semibold text-primary" data-testid={`web-msg-ai-${key}`}>{m.isOwn ? "Sent by your AI assistant" : "AI assistant"}</p>}
                     {m.statusReply && (
@@ -483,9 +483,9 @@ function Conversation({ chat, onBack }: { chat: ChatRef; onBack: () => void }) {
       </div>
 
       {readOnly ? (
-        <div className="px-4 py-4 text-center text-sm text-muted-foreground border-t bg-background">Only admins can send messages</div>
+        <div className="px-4 py-4 text-center text-sm text-muted-foreground border-t bg-card">Only admins can send messages</div>
       ) : (
-        <form className="px-3 py-2 flex items-end gap-2 border-t bg-background" onSubmit={(e) => { e.preventDefault(); void sendText(); }}>
+        <form className="px-3 py-2 flex items-end gap-2 border-t bg-card" onSubmit={(e) => { e.preventDefault(); void sendText(); }}>
           <input ref={fileRef} type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} />
           <button type="button" aria-label="Attach" onClick={() => fileRef.current?.click()} disabled={isUploading || sending} className="p-2.5 rounded-full hover:bg-muted text-muted-foreground disabled:opacity-50" data-testid="web-attach">
             {isUploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />}

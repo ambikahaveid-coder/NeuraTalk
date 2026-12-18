@@ -32,7 +32,7 @@ Future<Map<String, dynamic>?> pickApprovedTemplate(BuildContext context, String 
       expand: false,
       initialChildSize: 0.6,
       builder: (_, controller) => ListView(controller: controller, padding: const EdgeInsets.all(16), children: [
-        Text('Send an approved template', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+        Text('Send an approved template', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text('Only templates NeuraTalk approved can start a conversation. The customer reads it in their language and can reply.',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),

@@ -124,7 +124,7 @@ class SimBindingBanner extends StatelessWidget {
                   ),
                 ]),
                 TextButtonTheme(
-                  data: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: fg, textStyle: const TextStyle(fontWeight: FontWeight.w700))),
+                  data: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: fg, textStyle: const TextStyle(fontWeight: FontWeight.w600))),
                   child: Wrap(spacing: 4, children: [
                   if (!s.permission) TextButton(onPressed: s.allowPhoneAccess, child: const Text('Allow phone access')),
                   TextButton(onPressed: s.check, child: const Text('Check again')),

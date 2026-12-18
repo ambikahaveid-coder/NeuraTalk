@@ -323,7 +323,7 @@ class _VoiceCloneScreenState extends State<VoiceCloneScreen> {
             child: Icon(Icons.record_voice_over, color: AppColors.cyan, size: 30),
           ),
           const SizedBox(height: NtSpace.l),
-          Text('Talk in your own voice', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w800)),
+          Text('Talk in your own voice', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: NtSpace.s),
           Text(
             'When you call someone who speaks another language, they hear your words translated, in your voice instead of a robot voice.',
@@ -351,6 +351,7 @@ class _VoiceCloneScreenState extends State<VoiceCloneScreen> {
       ),
       const SizedBox(height: NtSpace.m),
       NtCard(
+        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
         child: SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _learnAllowed ?? false,
@@ -358,7 +359,7 @@ class _VoiceCloneScreenState extends State<VoiceCloneScreen> {
             setState(() => _learnAllowed = value);
             if (!await VoiceConsent.setAllowed(value) && mounted) setState(() => _learnAllowed = !value);
           },
-          title: Text('Or learn it from my calls', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+          title: Text('Or learn it from my calls', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
           subtitle: Text(
             'Skip the reading: NeuraTalk learns your voice from the first half-minute you speak in a call. The recording is not kept.',
             style: TextStyle(color: AppColors.textSecondary, height: 1.35),
@@ -517,7 +518,7 @@ class _VoiceCloneScreenState extends State<VoiceCloneScreen> {
                 : Icon(icon, color: color, size: 34),
           ),
           const SizedBox(height: NtSpace.l),
-          Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
           const SizedBox(height: NtSpace.s),
           Text(body, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 15, height: 1.45)),
         ]),

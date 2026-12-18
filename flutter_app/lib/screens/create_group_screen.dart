@@ -112,7 +112,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
             onPressed: _creating ? null : _create,
             child: _creating
                 ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.cyan))
-                : Text('Create', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                : Text('Create', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -209,8 +209,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
-              _selected.isEmpty ? 'ADD MEMBERS' : '${_selected.length} SELECTED',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6),
+              _selected.isEmpty ? 'Add members' : '${_selected.length} selected',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500),
             ),
           ),
           Padding(

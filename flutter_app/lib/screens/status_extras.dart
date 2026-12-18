@@ -324,7 +324,7 @@ class _VoiceStatusComposerState extends State<VoiceStatusComposer> {
       body: SafeArea(
         child: Center(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(_clock(_seconds), style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.w700)),
+            Text(_clock(_seconds), style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -404,7 +404,7 @@ class StatusReplyQuote extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text(mine ? 'Your status' : 'Status',
-            style: TextStyle(color: AppColors.isDark ? AppColors.cyan : AppColors.cyanDark, fontSize: 12, fontWeight: FontWeight.w700)),
+            style: TextStyle(color: AppColors.isDark ? AppColors.cyan : AppColors.cyanDark, fontSize: 12, fontWeight: FontWeight.w600)),
         const SizedBox(height: 2),
         Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 15, color: AppColors.textSecondary),

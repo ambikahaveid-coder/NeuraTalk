@@ -188,7 +188,7 @@ class _AwayMessageScreenState extends State<AwayMessageScreen> with _SettingsLoa
             decoration: const InputDecoration(labelText: 'Message'),
           ),
           const SizedBox(height: 12),
-          Text('Business hours', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+          Text('Business hours', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(hours.isEmpty ? 'Not set — customers see you as always open.' : 'Customers see "Open now" or "Closed now".',
               style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
@@ -257,7 +257,7 @@ class _QuickRepliesScreenState extends State<QuickRepliesScreen> with _SettingsL
       builder: (sheet) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(index == null ? 'New quick reply' : 'Edit quick reply', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(index == null ? 'New quick reply' : 'Edit quick reply', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           TextField(controller: shortcut, maxLength: 30, decoration: const InputDecoration(labelText: 'Shortcut', prefixText: '/', hintText: 'thanks')),
           TextField(controller: text, maxLength: 2000, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Message')),
@@ -317,7 +317,7 @@ class _QuickRepliesScreenState extends State<QuickRepliesScreen> with _SettingsL
               itemBuilder: (_, i) {
                 final q = _replies[i] as Map;
                 return ListTile(
-                  title: Text('/${q['shortcut']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                  title: Text('/${q['shortcut']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
                   subtitle: Text('${q['text']}', maxLines: 2, overflow: TextOverflow.ellipsis),
                   onTap: () => _edit(i),
                 );
@@ -397,7 +397,7 @@ class _ChatSuggestionsScreenState extends State<ChatSuggestionsScreen> with _Set
         builder: (sheet) => Padding(
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(sheet).viewInsets.bottom + 20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(title, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(title, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             ...fields,
             const SizedBox(height: 12),
@@ -414,7 +414,7 @@ class _ChatSuggestionsScreenState extends State<ChatSuggestionsScreen> with _Set
         padding: const EdgeInsets.fromLTRB(16, 18, 8, 6),
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 15)),
             const SizedBox(height: 2),
             Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
           ])),
@@ -438,7 +438,7 @@ class _ChatSuggestionsScreenState extends State<ChatSuggestionsScreen> with _Set
                 onAdd: _commands.length < 30 ? () => _editCommand() : null),
             for (var i = 0; i < _commands.length; i++)
               ListTile(
-                title: Text('/${(_commands[i] as Map)['command']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                title: Text('/${(_commands[i] as Map)['command']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
                 subtitle: Text('${(_commands[i] as Map)['hint']}'),
                 onTap: () => _editCommand(i),
               ),

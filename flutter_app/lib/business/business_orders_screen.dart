@@ -129,12 +129,12 @@ class _BusinessOrdersScreenState extends State<BusinessOrdersScreen> {
           Row(children: [
             Expanded(
               child: Text('#$id · ${o['customerName'] ?? 'Customer'}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 15.5)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 15.5)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: _color(status).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-              child: Text(_labels[status] ?? status, style: TextStyle(color: _color(status), fontSize: 12, fontWeight: FontWeight.w700)),
+              child: Text(_labels[status] ?? status, style: TextStyle(color: _color(status), fontSize: 12, fontWeight: FontWeight.w600)),
             ),
           ]),
           const SizedBox(height: 2),
@@ -153,7 +153,7 @@ class _BusinessOrdersScreenState extends State<BusinessOrdersScreen> {
           Row(children: [
             Text('Total', style: TextStyle(color: AppColors.textSecondary)),
             const Spacer(),
-            Text(_rupees((o['totalPaise'] as num?) ?? 0), style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+            Text(_rupees((o['totalPaise'] as num?) ?? 0), style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
           ]),
           if (o['note'] != null) ...[
             const SizedBox(height: 6),

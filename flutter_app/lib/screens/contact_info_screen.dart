@@ -112,7 +112,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
           const SizedBox(height: 8),
           Center(child: NtAvatar(name: widget.name, avatarUrl: widget.avatarUrl, size: 112, openOnTap: widget.avatarUrl != null)),
           const SizedBox(height: 12),
-          Text(widget.name, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w800)),
+          Text(widget.name, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w600)),
           if (phone != null && phone.isNotEmpty && phone != widget.name)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -141,7 +141,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Row(children: [
-              Expanded(child: Text('Media and files', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+              Expanded(child: Text('Media and files', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
               Text('${media.length}', style: TextStyle(color: AppColors.textSecondary)),
             ]),
           ),

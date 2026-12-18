@@ -92,7 +92,7 @@ class _CallLinkSheetState extends State<_CallLinkSheet> {
             else if (l == null)
               Padding(padding: const EdgeInsets.all(12), child: CircularProgressIndicator(color: AppColors.cyan))
             else ...[
-              Text(name, key: const Key('call-link-name'), style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w700)),
+              Text(name, key: const Key('call-link-name'), style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
               Text(
                 l['usable'] == true

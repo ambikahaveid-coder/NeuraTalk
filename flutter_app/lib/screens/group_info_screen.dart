@@ -203,7 +203,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                         NtAvatar(name: _group?['name']?.toString() ?? 'Group', size: 88),
                         const SizedBox(height: 12),
                         Text(_group?['name']?.toString() ?? 'Group', textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w800)),
+                            style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 4),
                         Text('Group · ${members.length} member${members.length == 1 ? '' : 's'}',
                             style: TextStyle(color: AppColors.textSecondary, fontSize: 14.5)),
@@ -265,7 +265,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
                         leading: CircleAvatar(radius: 22, backgroundColor: AppColors.blueTint, child: Icon(Icons.person_add_outlined, color: AppColors.cyan)),
-                        title: Text('Add member', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                        title: Text('Add member', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
                         onTap: _openAddMember,
                       ),
                     ...members.map((m) {
@@ -282,7 +282,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(8)),
                                 child: Text(role[0].toUpperCase() + role.substring(1),
-                                    style: TextStyle(color: AppColors.cyan, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                                    style: TextStyle(color: AppColors.cyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
                               )
                             : null,
                         onTap: () => _showMemberActions(m),

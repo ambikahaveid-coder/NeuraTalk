@@ -54,7 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-              child: Text('Your language', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w700)),
+              child: Text('Your language', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
@@ -429,7 +429,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Welcome', style: TextStyle(color: AppColors.ink, fontSize: 26, fontWeight: FontWeight.w800)),
+        Text('Welcome', style: TextStyle(color: AppColors.ink, fontSize: 26, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Text('We\'ll text a login code to this number.',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 15, height: 1.4)),
@@ -500,7 +500,8 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
+        // Shifted back by the padding so the arrow stays lined up with the heading.
+        Transform.translate(offset: const Offset(-12, -12), child: GestureDetector(
           // A new number needs a fresh hidden page (it sends to the number it opened with).
           onTap: () => setState(() {
             _step = LoginStep.phone;
@@ -511,10 +512,12 @@ class _LoginScreenState extends State<LoginScreen> {
             _bridgeChallenge = false;
             _challengeTimer?.cancel();
           }),
-          child: Icon(Icons.arrow_back, color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 20),
-        Text('Enter the code', style: TextStyle(color: AppColors.ink, fontSize: 26, fontWeight: FontWeight.w800)),
+          // Padding makes the tap area finger-sized (48dp); the label is read by TalkBack.
+          behavior: HitTestBehavior.opaque,
+          child: Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.arrow_back, color: AppColors.textSecondary, semanticLabel: 'Change number')),
+        )),
+        const SizedBox(height: 8),
+        Text('Enter the code', style: TextStyle(color: AppColors.ink, fontSize: 26, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Text(
             _loading && _otpCtrl.text.isEmpty && _bridge != null
@@ -531,7 +534,7 @@ class _LoginScreenState extends State<LoginScreen> {
           maxLength: 6,
           textAlign: TextAlign.center,
           autofillHints: const [AutofillHints.oneTimeCode],
-          style: TextStyle(color: AppColors.ink, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 12),
+          style: TextStyle(color: AppColors.ink, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: 12),
           decoration: const InputDecoration(hintText: '------', counterText: ''),
           onSubmitted: (_) => _verifyOtp(),
         ),

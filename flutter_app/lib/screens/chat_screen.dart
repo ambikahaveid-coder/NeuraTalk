@@ -125,7 +125,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text('Earlier chats', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    child: Text('Earlier chats', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                   ),
                   for (final c in conversations)
                     ListTile(
@@ -196,7 +196,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       children: [
-        Text('What do you want to say?', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w700)),
+        Text('What do you want to say?', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600)),
         const SizedBox(height: 16),
         for (final a in _actions)
           Padding(

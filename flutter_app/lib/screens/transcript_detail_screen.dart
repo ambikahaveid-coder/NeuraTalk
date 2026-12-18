@@ -205,7 +205,7 @@ class _TranscriptDetailScreenState extends State<TranscriptDetailScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c == null ? 'Call transcript' : _peerName(),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600)),
             const SizedBox(height: 3),
             Row(children: [
               Icon(video ? Icons.videocam_outlined : Icons.call_outlined, size: 15, color: AppColors.textSecondary),
@@ -291,7 +291,7 @@ class _SegmentTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(speaker, style: TextStyle(color: mine ? AppColors.cyan : AppColors.ink, fontSize: 13.5, fontWeight: FontWeight.w700)),
+              Text(speaker, style: TextStyle(color: mine ? AppColors.cyan : AppColors.ink, fontSize: 13.5, fontWeight: FontWeight.w600)),
               const Spacer(),
               if (segment.createdAt != null)
                 Text(_formatTime(segment.createdAt!), style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
@@ -300,7 +300,7 @@ class _SegmentTile extends StatelessWidget {
           const SizedBox(height: 8),
           if (fromLang != null)
             Text('Said · ${Languages.name(fromLang)}',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2)),
           Text(segment.originalText,
               style: TextStyle(
                   color: hasTranslation ? AppColors.textSecondary : AppColors.ink, fontSize: hasTranslation ? 14.5 : 16, height: 1.4)),
@@ -308,7 +308,7 @@ class _SegmentTile extends StatelessWidget {
             const SizedBox(height: 8),
             if (toLang != null)
               Text('Heard · ${Languages.name(toLang)}',
-                  style: TextStyle(color: AppColors.cyan, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
+                  style: TextStyle(color: AppColors.cyan, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2)),
             Text(segment.translatedText, style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.4, fontWeight: FontWeight.w500)),
           ],
         ],

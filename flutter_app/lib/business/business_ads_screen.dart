@@ -139,7 +139,7 @@ class _BusinessAdsScreenState extends State<BusinessAdsScreen> {
                       NtCard(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
-                            Expanded(child: Text('${a['headline']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 15.5))),
+                            Expanded(child: Text('${a['headline']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 15.5))),
                             Text(_statusText[a['status']] ?? '${a['status']}',
                                 style: TextStyle(color: a['status'] == 'approved' ? AppColors.green : a['status'] == 'rejected' ? AppColors.red : AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600)),
                           ]),

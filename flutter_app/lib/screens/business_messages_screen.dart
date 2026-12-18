@@ -138,7 +138,7 @@ class _BusinessMessagesScreenState extends State<BusinessMessagesScreen> {
                 const SizedBox(width: 6),
                 Text('Sponsored', style: TextStyle(color: AppColors.textMuted, fontSize: 11.5, fontWeight: FontWeight.w600)),
               ]),
-              Text('${ad['headline']}', style: TextStyle(color: AppColors.ink, fontSize: 15.5, fontWeight: FontWeight.w700)),
+              Text('${ad['headline']}', style: TextStyle(color: AppColors.ink, fontSize: 15.5, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text('${ad['body']}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
               const SizedBox(height: 8),
@@ -234,7 +234,7 @@ class _BusinessMessagesScreenState extends State<BusinessMessagesScreen> {
         Expanded(
           child: Row(children: [
             Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: AppColors.ink, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600))),
+                style: TextStyle(color: AppColors.ink, fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w600))),
             if (t['verified'] == true) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 16, color: AppColors.cyan)),
           ]),
         ),
@@ -249,7 +249,7 @@ class _BusinessMessagesScreenState extends State<BusinessMessagesScreen> {
             margin: const EdgeInsets.only(left: 8),
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(color: AppColors.cyan, borderRadius: BorderRadius.circular(10)),
-            child: Text('$unread', semanticsLabel: '$unread unread', style: const TextStyle(color: AppColors.onAccent, fontSize: 12, fontWeight: FontWeight.w700)),
+            child: Text('$unread', semanticsLabel: '$unread unread', style: const TextStyle(color: AppColors.onAccent, fontSize: 12, fontWeight: FontWeight.w600)),
           ),
       ]),
       onTap: () => _open((t['businessId'] as num).toInt(), name),
@@ -291,7 +291,6 @@ class BusinessChatScreen extends StatefulWidget {
 }
 
 class _BusinessChatScreenState extends State<BusinessChatScreen> {
-  static const _ticks = {'queued': 'Sending', 'sent': 'Sent', 'delivered': 'Delivered', 'read': 'Seen', 'failed': 'Not delivered'};
 
   final _input = TextEditingController();
   List<Map<String, dynamic>> _messages = [];
@@ -462,7 +461,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Calls from ${_name ?? 'this business'}', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('Calls from ${_name ?? 'this business'}', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text('Now: ${callPermissionLabel(perm)}', style: TextStyle(color: AppColors.textSecondary)),
             CallPermissionView(
@@ -677,7 +676,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
                   controller: controller,
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Text('${_name ?? 'Business'} — catalog', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text('${_name ?? 'Business'} — catalog', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     Text('Add items and send an order. You pay the shop directly.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                     const SizedBox(height: 12),
@@ -727,7 +726,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
                                   ])
                                 : Row(mainAxisSize: MainAxisSize.min, children: [
                                     IconButton(tooltip: 'Less', icon: const Icon(Icons.remove_circle_outline), onPressed: () => change(itemId, -1)),
-                                    Text('$qty', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 16)),
+                                    Text('$qty', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 16)),
                                     IconButton(tooltip: 'More', icon: Icon(Icons.add_circle_outline, color: AppColors.cyan), onPressed: () => change(itemId, 1)),
                                   ]),
                           ),
@@ -1088,7 +1087,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
           for (final c in cmds)
             ListTile(
               dense: true,
-              title: Text('/${c['command']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+              title: Text('/${c['command']}', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
               subtitle: Text('${c['hint']}', maxLines: 2, overflow: TextOverflow.ellipsis),
               onTap: () => setState(() {
                 _input.text = '/${c['command']}';
@@ -1121,7 +1120,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
     final form = m['messageType'] == 'form' ? ((m['metadata'] as Map?)?['form'] as Map?) : null;
     final mine = _me != null && (m['senderParticipantId'] as num?)?.toInt() == _me;
     final isCode = m['category'] == 'authentication';
-    final tick = mine ? _ticks[m['deliveryToBusiness']] : null;
+    final tick = mine ? m['deliveryToBusiness']?.toString() : null;
     final original = m['content']?.toString() ?? '';
     final translated = m['translatedContent'] as String?;
     final attachments = (m['attachments'] as List? ?? const []).whereType<Map>().map((a) => Map<String, dynamic>.from(a)).toList();
@@ -1200,7 +1199,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
               if (group.$1 != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 4),
-                  child: Text(group.$1!.toUpperCase(), style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                  child: Text(group.$1!, style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
                 ),
               ProductCardsView(
                 products: group.$2,
@@ -1230,7 +1229,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
             if ((m['metadata'] as Map?)?['header'] is String)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800)),
+                child: Text('${(m['metadata'] as Map)['header']}', style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600)),
               ),
             // A contact or payment card says it all; no repeated caption.
             if (hasText) Text(original, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, height: 1.35)),
@@ -1292,10 +1291,10 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
             ),
           if (_orders[id] != null) _orderStrip(_orders[id]!),
           const SizedBox(height: 4),
-          Text(
-            // Time of day, like personal chats; the day dividers show the date.
-            [if (m['editedAt'] != null) 'Edited', formatClockTime(m['createdAt']), if (tick != null) tick].join(' · '),
-            style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+          // Time of day and ticks, like personal chats; the day dividers show the date.
+          NtMessageMeta(
+            text: [if (m['editedAt'] != null) 'Edited', formatClockTime(m['createdAt'])].join(' · '),
+            status: tick,
           ),
         ]),
       ),
@@ -1464,7 +1463,7 @@ class BusinessInfoScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Flexible(child: Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w800))),
+            Flexible(child: Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600))),
             if (verified) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.verified, color: AppColors.cyan)),
           ]),
         ),

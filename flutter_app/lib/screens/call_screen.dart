@@ -714,7 +714,7 @@ class _CallScreenState extends State<CallScreen> {
           child: ListView(shrinkWrap: true, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text("I'm speaking…", style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+              child: Text("I'm speaking…", style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             ),
             for (final c in codes)
               ListTile(
@@ -1019,7 +1019,7 @@ class _CallScreenState extends State<CallScreen> {
                       if (p.isMuted) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.mic_off, size: 14, color: Colors.white)),
                       Expanded(
                         child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
                       ),
                       if (lang != null && lang != 'auto')
                         Text('${Languages.of(lang).name}${translated ? ' ⇄' : ''}',

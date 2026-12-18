@@ -48,10 +48,31 @@ import 'package:neuratalk/business/business_tools_screen.dart';
 import 'package:neuratalk/business/business_profile_screen.dart';
 import 'package:neuratalk/business/business_verification_screen.dart';
 import 'package:neuratalk/business/business_broadcasts_screen.dart';
+import 'package:neuratalk/screens/contacts_screen.dart';
+import 'package:neuratalk/screens/group_info_screen.dart';
+import 'package:neuratalk/screens/profile_screen.dart';
+import 'package:neuratalk/screens/privacy_screen.dart';
+import 'package:neuratalk/screens/notifications_settings_screen.dart';
+import 'package:neuratalk/screens/linked_devices_screen.dart';
+import 'package:neuratalk/screens/translation_settings_screen.dart';
+import 'package:neuratalk/screens/language_preferences_screen.dart';
+import 'package:neuratalk/screens/face_to_face_screen.dart';
+import 'package:neuratalk/screens/transcript_history_screen.dart';
+import 'package:neuratalk/screens/create_group_screen.dart';
+import 'package:neuratalk/screens/user_discovery_screen.dart';
+import 'package:neuratalk/screens/edit_profile_screen.dart';
+import 'package:neuratalk/screens/blocked_contacts_screen.dart';
+import 'package:neuratalk/screens/calls_settings_screen.dart';
+import 'package:neuratalk/screens/voice_clone_screen.dart';
+import 'package:neuratalk/screens/communities_screen.dart';
+import 'package:neuratalk/screens/assistant_screen.dart';
 import 'store_assets.dart';
 
 final _fixturesPath = Platform.environment['UI_FIXTURES'];
 final _out = Platform.environment['PREVIEW_OUT'] ?? 'build/ui_audit';
+// SMALL=1: a small 360x640 dp phone. TEXT_SCALE=1.3: large system text.
+final _small = Platform.environment['SMALL'] == '1';
+final _textScale = double.tryParse(Platform.environment['TEXT_SCALE'] ?? '') ?? 1.0;
 final _only = (Platform.environment['ONLY'] ?? '').split(',').where((s) => s.isNotEmpty).toSet();
 
 Future<void> _loadFonts() async {
@@ -108,7 +129,7 @@ Future<void> _shot(WidgetTester tester, String name, Widget screen, Map<String, 
   if (_only.isNotEmpty && !_only.contains(name)) return;
   await http.runWithClient(() async {
     // Store screenshots: 1080x1920 (16:9), the phone screen under a heading.
-    tester.view.physicalSize = caption == null ? const Size(1080, 2340) : const Size(1080, 1920);
+    tester.view.physicalSize = caption != null ? const Size(1080, 1920) : _small ? const Size(945, 1680) : const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
     final auth = AuthProvider();
     await tester.runAsync(() async {
@@ -128,7 +149,10 @@ Future<void> _shot(WidgetTester tester, String name, Widget screen, Map<String, 
         theme: withIndicFallback(AppTheme.light),
         darkTheme: withIndicFallback(AppTheme.dark),
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        builder: (context, child) => ThemeSync(child: caption == null ? child! : StoreFrame(caption: caption, child: child!)),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_textScale)),
+          child: ThemeSync(child: caption == null ? child! : StoreFrame(caption: caption, child: child!)),
+        ),
         home: screen,
       ),
     ));
@@ -197,6 +221,26 @@ void main() {
     'login': (const LoginScreen(), kiran, kiranMe),
     'onboarding': (const OnboardingScreen(), kiran, kiranMe),
     'business': (const BusinessShell(), biz, bizMe),
+    // Screens reached from menus and settings.
+    'contacts': (const ContactsScreen(), kiran, kiranMe),
+    'group_info': (GroupInfoScreen(groupId: ids['groupId'] as int), kiran, kiranMe),
+    'profile': (const ProfileScreen(), kiran, kiranMe),
+    'edit_profile': (const EditProfileScreen(), kiran, kiranMe),
+    'privacy': (const PrivacyScreen(), kiran, kiranMe),
+    'notifications': (const NotificationsSettingsScreen(), kiran, kiranMe),
+    'linked_devices': (const LinkedDevicesScreen(), kiran, kiranMe),
+    'translation_settings': (const TranslationSettingsScreen(), kiran, kiranMe),
+    'chat_language': (const LanguagePreferencesScreen(), kiran, kiranMe),
+    'call_language': (const LanguagePreferencesScreen(forCalls: true), kiran, kiranMe),
+    'face_to_face': (const FaceToFaceScreen(), kiran, kiranMe),
+    'transcripts': (const TranscriptHistoryScreen(), kiran, kiranMe),
+    'create_group': (const CreateGroupScreen(), kiran, kiranMe),
+    'find_people': (const UserDiscoveryScreen(), kiran, kiranMe),
+    'blocked': (const BlockedContactsScreen(), kiran, kiranMe),
+    'calls_settings': (const CallsSettingsScreen(), kiran, kiranMe),
+    'own_voice': (const VoiceCloneScreen(), kiran, kiranMe),
+    'communities': (const CommunitiesScreen(), kiran, kiranMe),
+    'assistant': (const AssistantScreen(), kiran, kiranMe),
   };
   // Status: who can see, voice recorder, someone's update with reply and reactions, a voice update.
   {

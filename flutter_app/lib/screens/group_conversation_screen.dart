@@ -561,7 +561,7 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(groupName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600)),
                 if (business != null)
                   Row(children: [
                     Flexible(child: Text('${business['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 12))),
@@ -838,7 +838,7 @@ class _GroupMessageBubble extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(isOwn ? 0 : 38, 4, 0, 4),
             child: Column(crossAxisAlignment: isOwn ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
               if (showSender)
-                Text(senderName, style: TextStyle(color: _senderColor(senderName), fontSize: 13, fontWeight: FontWeight.w700)),
+                Text(senderName, style: TextStyle(color: _senderColor(senderName), fontSize: 13, fontWeight: FontWeight.w600)),
               if (isSticker) StickerImage(objectPath: attachmentUrl) else Text(shown, style: const TextStyle(fontSize: 44, height: 1.15)),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 if (starred) ...[Icon(Icons.star, size: 13, color: AppColors.orange), const SizedBox(width: 3)],
@@ -868,7 +868,7 @@ class _GroupMessageBubble extends StatelessWidget {
         if (showSender)
           Padding(
             padding: EdgeInsets.fromLTRB(isMedia ? 8 : 0, isMedia ? 4 : 0, 0, 3),
-            child: Text(senderName, style: TextStyle(color: _senderColor(senderName), fontSize: 13, fontWeight: FontWeight.w700)),
+            child: Text(senderName, style: TextStyle(color: _senderColor(senderName), fontSize: 13, fontWeight: FontWeight.w600)),
           ),
         if (isViewOnce)
           ViewOnceView(message: message, apiBase: apiBase, isOwn: isOwn, onOpened: onChanged)

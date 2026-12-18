@@ -51,7 +51,7 @@ class ChannelsSectionState extends State<ChannelsSection> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
         child: Row(children: [
-          Expanded(child: Text('CHANNELS', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6))),
+          Expanded(child: Text('Channels', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w500))),
           TextButton(
             onPressed: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => const ChannelDirectoryScreen()));
@@ -84,7 +84,7 @@ class ChannelsSectionState extends State<ChannelsSection> {
             style: TextStyle(color: AppColors.textSecondary),
           ),
           trailing: (c['unread'] as num? ?? 0) > 0
-              ? CircleAvatar(radius: 11, backgroundColor: AppColors.cyan, child: Text('${c['unread']}', style: const TextStyle(color: AppColors.onAccent, fontSize: 11, fontWeight: FontWeight.w700)))
+              ? CircleAvatar(radius: 11, backgroundColor: AppColors.cyan, child: Text('${c['unread']}', style: const TextStyle(color: AppColors.onAccent, fontSize: 11, fontWeight: FontWeight.w600)))
               : null,
           onTap: () => _open(c),
         ),
@@ -126,7 +126,7 @@ Future<Map<String, dynamic>?> showCreateChannelSheet(BuildContext context) {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Create a channel', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+              Text('Create a channel', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Text('Anyone can find and follow it. Followers can\'t see each other, and you only see how many there are. Each follower reads your updates in their own language.',
                   style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
@@ -426,7 +426,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
-                Flexible(child: Text(_channel['name']?.toString() ?? 'Channel', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700))),
+                Flexible(child: Text(_channel['name']?.toString() ?? 'Channel', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600))),
                 if (_channel['verified'] == true) ...[const SizedBox(width: 4), Icon(Icons.verified, size: 16, color: AppColors.cyan)],
               ]),
               Text('${_channel['followers'] ?? 0} followers', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),

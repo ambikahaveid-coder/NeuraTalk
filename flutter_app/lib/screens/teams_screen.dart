@@ -98,7 +98,7 @@ class _TeamCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text(name, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(
                       '$members member${members == 1 ? '' : 's'}${aiEnabled ? ' · Live translation on' : ''}',
@@ -204,7 +204,7 @@ class _CallButton extends StatelessWidget {
           children: [
             Icon(icon, size: 18, color: filled ? AppColors.background : AppColors.cyan),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(color: filled ? AppColors.background : AppColors.cyan, fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(label, style: TextStyle(color: filled ? AppColors.background : AppColors.cyan, fontWeight: FontWeight.w600, fontSize: 13)),
           ],
         ),
       ),

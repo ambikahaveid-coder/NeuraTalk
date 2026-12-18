@@ -1029,7 +1029,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Live', style: TextStyle(color: on ? AppColors.ink : AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w700)),
+                  Text('Live', style: TextStyle(color: on ? AppColors.ink : AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w600)),
                   // Sized to what it shows (Transform.scale kept the full-size width).
                   SizedBox(
                     height: 28,
@@ -1085,7 +1085,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(displayName, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+                    Text(displayName, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
                     if (!provider.peerTyping && provider.peerRecentlyActive)
                       Row(children: [
                         Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
@@ -1318,7 +1318,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Replying to', style: TextStyle(color: AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w700)),
+                Text('Replying to', style: TextStyle(color: AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w600)),
                 Text(text, style: TextStyle(color: AppColors.textSecondary, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
@@ -1513,7 +1513,7 @@ class _ForwardPickerState extends State<_ForwardPicker> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
             child: Row(children: [
-              Expanded(child: Text('Forward to…', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700))),
+              Expanded(child: Text('Forward to…', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600))),
               Text('${_selected.length}/5', style: TextStyle(color: AppColors.textSecondary)),
             ]),
           ),
@@ -1997,7 +1997,7 @@ class _TranslatePreviewSheet extends StatelessWidget {
                   child: const Icon(Icons.translate, size: 18, color: AppColors.onAccent),
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Text('They will read ($language)', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('They will read ($language)', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600))),
               ]),
               const SizedBox(height: 14),
               Text('You wrote', style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),

@@ -148,13 +148,13 @@ class AssistantChatCardState extends State<AssistantChatCard> {
                     Row(children: [
                       Flexible(
                         child: Text('My AI assistant', maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 15.5)),
+                            style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 15.5)),
                       ),
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(6)),
-                        child: Text('AI', style: TextStyle(color: AppColors.cyan, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                        child: Text('AI', style: TextStyle(color: AppColors.cyan, fontSize: 10.5, fontWeight: FontWeight.w600)),
                       ),
                     ]),
                     const SizedBox(height: 2),
@@ -204,9 +204,7 @@ class _RobotAvatar extends StatelessWidget {
           height: 46,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: active
-                ? AppColors.brandGradient
-                : LinearGradient(colors: [AppColors.textMuted.withValues(alpha: 0.5), AppColors.textMuted.withValues(alpha: 0.3)]),
+            color: active ? AppColors.primaryBlue : AppColors.textMuted.withValues(alpha: 0.45),
           ),
           alignment: Alignment.center,
           child: const Icon(Icons.smart_toy_outlined, color: AppColors.onAccent, size: 26),
@@ -230,7 +228,7 @@ class _RobotAvatar extends StatelessWidget {
               constraints: const BoxConstraints(minWidth: 18),
               decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(9)),
               child: Text(badge > 99 ? '99+' : '$badge', textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600)),
             ),
           ),
       ]),

@@ -170,7 +170,7 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+            Text(title, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text(body, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
           ]),
@@ -189,7 +189,7 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_eligible ? 'You can ask for the blue tick' : 'Before you ask', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+        Text(_eligible ? 'You can ask for the blue tick' : 'Before you ask', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         for (final c in _checks)
           Padding(
@@ -281,7 +281,7 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
                           TextField(controller: _docNumber, maxLength: 40, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Registration number (GSTIN / Udyam / licence no.)')),
                           TextField(controller: _pan, maxLength: 10, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'PAN (business, or owner for a proprietorship)')),
                           const SizedBox(height: 8),
-                          Text('DOCUMENTS · PDF, JPG or PNG · up to 5 MB each', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+                          Text('DOCUMENTS · PDF, JPG or PNG · up to 5 MB each', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
                           _docRow('business_proof', required: true),
                           _docRow('pan', required: true),
                           _docRow('owner_id', required: false),

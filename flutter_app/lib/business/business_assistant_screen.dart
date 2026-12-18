@@ -160,7 +160,7 @@ class _BusinessAssistantScreenState extends State<BusinessAssistantScreen> {
                     SwitchListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                       value: enabled,
-                      title: Text('AI receptionist on', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                      title: Text('AI receptionist on', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                       onChanged: _saving ? null : (v) => _save({'enabled': v}),
                     ),
                     if (enabled) ...[
@@ -231,7 +231,7 @@ class _BusinessAssistantScreenState extends State<BusinessAssistantScreen> {
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                       leading: Icon(Icons.inbox_outlined, color: AppColors.cyan),
-                      title: Text('Conversations it handled', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                      title: Text('Conversations it handled', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                       subtitle: Text('Requests, handovers, call summaries', style: TextStyle(color: AppColors.textSecondary)),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AssistantInboxScreen(base: _base))),

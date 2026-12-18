@@ -112,7 +112,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           if (upi.isNotEmpty) ...[
             Text('1. Pay ${rupeesText(price)} to NeuraTalk\'s UPI ID:', style: TextStyle(color: AppColors.textSecondary)),
             Row(children: [
-              Expanded(child: SelectableText(upi, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+              Expanded(child: SelectableText(upi, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
               IconButton(icon: const Icon(Icons.copy, size: 18), tooltip: 'Copy', onPressed: () => Clipboard.setData(ClipboardData(text: upi))),
             ]),
             TextButton.icon(
@@ -190,7 +190,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     SwitchListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                       value: enabled,
-                      title: Text('Assistant on', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                      title: Text('Assistant on', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                       onChanged: _saving ? null : (v) => _save({'enabled': v}),
                     ),
                     if (enabled) ...[
@@ -259,7 +259,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                       leading: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: Icon(Icons.inbox_outlined, color: AppColors.cyan)),
-                      title: Text('Messages taken', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                      title: Text('Messages taken', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                       subtitle: Text('Chats and calls your assistant answered', style: TextStyle(color: AppColors.textSecondary)),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () async {
@@ -328,7 +328,7 @@ class _AssistantInboxScreenState extends State<AssistantInboxScreen> {
                             ),
                             title: Text(
                               '${it['importance'] == 'urgent' ? '🚨 ' : ''}${it['counterpartName'] ?? 'Someone'}${it['handoff'] == true ? ' · needs a person' : ''}',
-                              style: TextStyle(color: AppColors.ink, fontWeight: it['readAt'] == null ? FontWeight.w800 : FontWeight.w600),
+                              style: TextStyle(color: AppColors.ink, fontWeight: it['readAt'] == null ? FontWeight.w600 : FontWeight.w600),
                             ),
                             subtitle: Text('${it['summary'] ?? 'Still talking…'}', style: TextStyle(color: AppColors.textSecondary)),
                             childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

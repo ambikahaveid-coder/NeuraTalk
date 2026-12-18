@@ -32,13 +32,13 @@ class FormMessageCard extends StatelessWidget {
       Row(children: [
         Icon(Icons.assignment_outlined, color: AppColors.cyan, size: 20),
         const SizedBox(width: 6),
-        Flexible(child: Text(form['title']?.toString() ?? 'Form', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 15))),
+        Flexible(child: Text(form['title']?.toString() ?? 'Form', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 15))),
       ]),
       if ((form['intro'] ?? '').toString().isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 4), child: Text(form['intro'].toString(), style: TextStyle(color: AppColors.textSecondary))),
       const SizedBox(height: 8),
       if (submitted)
-        Row(children: [Icon(Icons.check_circle, color: AppColors.green, size: 18), const SizedBox(width: 6), Text('Sent', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700))])
+        Row(children: [Icon(Icons.check_circle, color: AppColors.green, size: 18), const SizedBox(width: 6), Text('Sent', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w600))])
       else if (onSubmit != null)
         FilledButton.tonal(
           onPressed: () async {
@@ -292,7 +292,7 @@ class _FillFormSheetState extends State<_FillFormSheet> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text(screenTitle, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(screenTitle, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
             if (_screenCount > 1) Text('Step $_screen of $_screenCount', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
             if (_screen == 1 && (widget.form['intro'] ?? '').toString().isNotEmpty)
               Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.form['intro'].toString(), style: TextStyle(color: AppColors.textSecondary))),
@@ -334,7 +334,7 @@ Future<int?> pickBusinessForm(BuildContext context, String base) async {
     backgroundColor: AppColors.surface,
     builder: (s) => SafeArea(
       child: ListView(shrinkWrap: true, children: [
-        Padding(padding: const EdgeInsets.all(16), child: Text('Send a form', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800))),
+        Padding(padding: const EdgeInsets.all(16), child: Text('Send a form', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600))),
         for (final f in forms)
           ListTile(
             leading: Icon(Icons.assignment_outlined, color: AppColors.cyan),
@@ -402,7 +402,7 @@ class _BusinessFormsScreenState extends State<BusinessFormsScreen> {
                   color: AppColors.surface,
                   child: ListTile(
                     leading: Icon(Icons.assignment_outlined, color: AppColors.cyan),
-                    title: Text(f['title']?.toString() ?? '', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                    title: Text(f['title']?.toString() ?? '', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                     subtitle: Text('${(f['fields'] as List?)?.length ?? 0} questions · ${f['responses'] ?? 0} answers', style: TextStyle(color: AppColors.textSecondary)),
                     trailing: PopupMenuButton<String>(
                       onSelected: (v) async {
@@ -584,7 +584,7 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
         TextField(controller: _intro, maxLength: 300, maxLines: 2, style: TextStyle(color: AppColors.ink), decoration: const InputDecoration(labelText: 'Short note (optional)')),
         const SizedBox(height: 8),
         Row(children: [
-          Expanded(child: Text(_screenTitles.length > 1 ? 'Screens (${_screenTitles.length})' : 'One screen', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+          Expanded(child: Text(_screenTitles.length > 1 ? 'Screens (${_screenTitles.length})' : 'One screen', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
           if (_screenTitles.length < 8)
             TextButton.icon(
               onPressed: () => setState(() => _screenTitles.isEmpty ? _screenTitles.addAll(['Details', '']) : _screenTitles.add('')),
@@ -618,7 +618,7 @@ class _FormBuilderScreenState extends State<_FormBuilderScreen> {
             ),
           ]),
         const SizedBox(height: 8),
-        Text('Questions', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+        Text('Questions', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -710,7 +710,7 @@ class _FormResponsesScreenState extends State<_FormResponsesScreen> {
                         padding: const EdgeInsets.all(12),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('${r['customerName'] ?? 'Customer'}${when == null ? '' : ' · ${when.day}/${when.month}/${when.year}'}',
-                              style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                              style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
                           for (final a in answers)
                             if ((a['value'] ?? '').toString().isNotEmpty)

@@ -273,7 +273,7 @@ class _GroupInviteSheetState extends State<_GroupInviteSheet> {
                 : Column(mainAxisSize: MainAxisSize.min, children: [
                     NtAvatar(name: g['name']?.toString() ?? 'Group', size: 72),
                     const SizedBox(height: 12),
-                    Text(g['name']?.toString() ?? 'Group', textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+                    Text(g['name']?.toString() ?? 'Group', textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     if (biz != null)
                       Row(mainAxisSize: MainAxisSize.min, children: [
@@ -399,7 +399,7 @@ class _BroadcastListsScreenState extends State<BroadcastListsScreen> {
                       ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                         leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.campaign_outlined, color: AppColors.cyan)),
-                        title: Text(l['name']?.toString() ?? 'List', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                        title: Text(l['name']?.toString() ?? 'List', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                         subtitle: Text(
                           ((l['members'] as List?) ?? const []).map((m) => (m as Map)['name']).join(', '),
                           maxLines: 1,

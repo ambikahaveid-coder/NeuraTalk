@@ -120,7 +120,7 @@ class NtAvatar extends StatelessWidget {
           backgroundColor: color.withValues(alpha: AppColors.isDark ? 0.28 : 0.14),
           // The letter shows while the photo loads, offline, or if it fails.
           child: letter != null
-              ? Text(letter, style: TextStyle(color: color, fontSize: size * 0.4, fontWeight: FontWeight.w700))
+              ? Text(letter, style: TextStyle(color: color, fontSize: size * 0.4, fontWeight: FontWeight.w600))
               : Icon(Icons.person, color: color, size: size * 0.5),
         ),
         if (avatarUrl != null)
@@ -183,7 +183,7 @@ class NtEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = error ? AppColors.red : AppColors.cyan;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(NtSpace.xxxl),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
@@ -193,7 +193,7 @@ class NtEmptyState extends StatelessWidget {
             child: Icon(icon, color: tint, size: 34),
           ),
           const SizedBox(height: NtSpace.xl),
-          Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w700)),
+          Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w600)),
           const SizedBox(height: NtSpace.s),
           Text(message, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 15, height: 1.45)),
           if (actionLabel != null && onAction != null) ...[
@@ -220,7 +220,7 @@ class NtSectionHeader extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(inset ? NtSpace.xs : NtSpace.xl, NtSpace.xxl, NtSpace.s, NtSpace.s),
       child: Row(children: [
-        Expanded(child: Text(title, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700))),
+        Expanded(child: Text(title, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600))),
         if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
       ]),
     );
@@ -412,7 +412,7 @@ NavigationBarThemeData ntNavigationBarTheme() {
       (states) => TextStyle(
         fontFamily: 'Inter',
         fontSize: 12,
-        fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+        fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
         color: states.contains(WidgetState.selected) ? selected : unselected,
       ),
     ),
@@ -475,15 +475,16 @@ class NtFilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppColors.onAccent : AppColors.ink;
+    // Selected = light tint + blue text (as WhatsApp/Arattai), not a solid block.
+    final fg = selected ? (AppColors.isDark ? AppColors.cyan : AppColors.cyanDark) : AppColors.textSecondary;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Semantics(
         selected: selected,
         button: true,
         child: Material(
-          color: selected ? AppColors.cyan : AppColors.surface,
-          shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.cyan : AppColors.border)),
+          color: selected ? AppColors.blueTint : AppColors.surface,
+          shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.blueTint : AppColors.border)),
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: onTap,
@@ -491,10 +492,10 @@ class NtFilterPill extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (icon != null) ...[Icon(icon, size: 17, color: selected ? fg : AppColors.textSecondary), const SizedBox(width: 6)],
-                Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+                Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
                 if (count > 0) ...[
                   const SizedBox(width: 6),
-                  Text(count > 99 ? '99+' : '$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
+                  Text(count > 99 ? '99+' : '$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w500)),
                 ],
               ]),
             ),
@@ -505,7 +506,7 @@ class NtFilterPill extends StatelessWidget {
   }
 }
 
-/// "YOUR BUSINESS" above a group of rows.
+/// "Your business" above a group of rows: quiet grey, sentence case.
 class NtGroupLabel extends StatelessWidget {
   final String title;
   const NtGroupLabel(this.title, {super.key});
@@ -515,12 +516,12 @@ class NtGroupLabel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 6),
         child: Semantics(
           header: true,
-          child: Text(title.toUpperCase(), style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+          child: Text(title, style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
         ),
       );
 }
 
-/// Menu row with the icon on a soft blue tile (Me, Neura AI, business Tools).
+/// Menu row: plain grey line icon, title and one quiet line (Me, Neura AI, business Tools).
 class NtMenuRow extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -531,18 +532,12 @@ class NtMenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = danger ? AppColors.red : AppColors.cyan;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(color: danger ? AppColors.red.withValues(alpha: 0.1) : AppColors.blueTint, borderRadius: BorderRadius.circular(13)),
-        child: Icon(icon, color: tint, size: 23),
-      ),
-      title: Text(title, style: TextStyle(color: danger ? AppColors.red : AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      minLeadingWidth: 40,
+      leading: Icon(icon, color: danger ? AppColors.red : AppColors.textSecondary, size: 24),
+      title: Text(title, style: TextStyle(color: danger ? AppColors.red : AppColors.ink, fontSize: 16, fontWeight: FontWeight.w500)),
       subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-      trailing: onTap == null || danger ? null : Icon(Icons.chevron_right, color: AppColors.textMuted),
       onTap: onTap,
     );
   }

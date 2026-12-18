@@ -107,7 +107,8 @@ class WallpaperView extends StatelessWidget {
       final p = wallpaperPresets.firstWhere((x) => x.id == value, orElse: () => wallpaperPresets.first);
       final colors = dark ? p.dark : p.light;
       base = DecoratedBox(
-        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors)),
+        // Solid colour (the preset's main shade), like any calm chat app; no fade.
+        decoration: BoxDecoration(color: colors.first),
         child: p.doodle ? CustomPaint(painter: _DoodlePainter((dark || p.id == 'night') ? Colors.white.withValues(alpha: 0.05) : AppColors.navy.withValues(alpha: 0.05))) : null,
       );
     } else {
@@ -269,7 +270,7 @@ class _WallpaperPickerScreenState extends State<WallpaperPickerScreen> {
           ),
         ),
         const SizedBox(height: 20),
-        Text('Wallpapers', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+        Text('Wallpapers', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         GridView.count(
           crossAxisCount: 4,
@@ -295,7 +296,7 @@ class _WallpaperPickerScreenState extends State<WallpaperPickerScreen> {
           ],
         ),
         const SizedBox(height: 20),
-        Text('Solid colours', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+        Text('Solid colours', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         GridView.count(
           crossAxisCount: 6,
@@ -314,7 +315,7 @@ class _WallpaperPickerScreenState extends State<WallpaperPickerScreen> {
         ),
         if (_kind != 'none') ...[
           const SizedBox(height: 20),
-          Text('Dim (for dark mode)', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+          Text('Dim (for dark mode)', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
           Slider(value: _dim, min: 0, max: 80, divisions: 8, label: '${_dim.round()}%', activeColor: AppColors.cyan, onChanged: (v) => setState(() => _dim = v)),
         ],
       ]),

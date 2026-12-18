@@ -144,7 +144,7 @@ class BusinessIdentityCard extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Flexible(child: Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: AppColors.ink, fontSize: 18.5, fontWeight: FontWeight.w800))),
+                        style: TextStyle(color: AppColors.ink, fontSize: 18.5, fontWeight: FontWeight.w600))),
                     if (account.verified)
                       Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 19, color: AppColors.cyan, semanticLabel: 'Verified')),
                   ]),
@@ -154,7 +154,7 @@ class BusinessIdentityCard extends StatelessWidget {
                   ],
                   if (account.logoUrl == null) ...[
                     const SizedBox(height: 3),
-                    Text('Add your logo', style: TextStyle(color: AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text('Add your logo', style: TextStyle(color: AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w600)),
                   ],
                 ]),
               ),
@@ -241,11 +241,11 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
         Row(children: [
           Icon(Icons.health_and_safety_outlined, color: AppColors.cyan),
           const SizedBox(width: 8),
-          Expanded(child: Text('Account health', style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700))),
+          Expanded(child: Text('Account health', style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-            child: Text('Quality $label', style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12.5)),
+            child: Text('Quality $label', style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12.5)),
           ),
         ]),
         const SizedBox(height: 10),
@@ -281,7 +281,7 @@ class _AccountHealthCardState extends State<_AccountHealthCard> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: AppColors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
+                Text(title, style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text('${r['reason'] ?? ''}', style: TextStyle(color: AppColors.ink, fontSize: 14, height: 1.35)),
                 if (level == 'restricted')
@@ -389,7 +389,7 @@ class _VerificationCardState extends State<_VerificationCard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
               requested ? 'Verification requested' : 'Get the verified tick',
-              style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700),
+              style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 2),
             Text(
@@ -431,7 +431,7 @@ class BusinessLinkScreen extends StatelessWidget {
                   child: Column(children: [
                     QrImageView(data: link, size: 220, backgroundColor: Colors.white),
                     const SizedBox(height: 8),
-                    Text(account.name, style: const TextStyle(color: Colors.black, fontSize: 17, fontWeight: FontWeight.w700)),
+                    Text(account.name, style: const TextStyle(color: Colors.black, fontSize: 17, fontWeight: FontWeight.w600)),
                     const Text('Scan to chat on NeuraTalk', style: TextStyle(color: Colors.black54)),
                   ]),
                 ),
@@ -508,20 +508,18 @@ class _BusinessStatsScreenState extends State<BusinessStatsScreen> {
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     Text('Last 30 days', style: TextStyle(color: AppColors.textMuted)),
                     const SizedBox(height: 12),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 1.5,
-                      children: [
-                        _tile('Sent', s['sent'], Icons.send_outlined),
-                        _tile('Delivered', s['delivered'], Icons.done_all),
-                        _tile('Read', s['read'], Icons.visibility_outlined),
-                        _tile('Received', s['received'], Icons.call_received),
-                      ],
-                    ),
+                    // Two per row; each tile grows with large system text instead of clipping.
+                    Row(children: [
+                      Expanded(child: _tile('Sent', s['sent'], Icons.send_outlined)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _tile('Delivered', s['delivered'], Icons.done_all)),
+                    ]),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: _tile('Read', s['read'], Icons.visibility_outlined)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _tile('Received', s['received'], Icons.call_received)),
+                    ]),
                     const SizedBox(height: 12),
                     _tile('Customer chats (all time)', s['chats'], Icons.forum_outlined),
                   ]),
@@ -535,7 +533,7 @@ class _BusinessStatsScreenState extends State<BusinessStatsScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(icon, color: AppColors.cyan),
           const SizedBox(height: 6),
-          Text('${value ?? 0}', style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w800)),
+          Text('${value ?? 0}', style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w600)),
           Text(label, style: TextStyle(color: AppColors.textSecondary)),
         ]),
       );

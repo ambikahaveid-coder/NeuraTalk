@@ -178,7 +178,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         width: 22, height: 22,
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onAccent),
                       )
-                    : const Text('Save', style: TextStyle(color: AppColors.onAccent, fontWeight: FontWeight.w700, fontSize: 16)),
+                    : const Text('Save', style: TextStyle(color: AppColors.onAccent, fontWeight: FontWeight.w600, fontSize: 16)),
               ),
             ),
           ],

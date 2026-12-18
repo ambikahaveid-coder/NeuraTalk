@@ -55,7 +55,7 @@ class _GroupChatListScreenState extends State<GroupChatListScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(_showLocked ? 'Locked groups' : 'Groups'),
-        leading: _showLocked ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _showLocked = false)) : null,
+        leading: _showLocked ? IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Back', onPressed: () => setState(() => _showLocked = false)) : null,
       ),
       floatingActionButton: provider.groups.isEmpty
           ? null
@@ -65,7 +65,7 @@ class _GroupChatListScreenState extends State<GroupChatListScreen> {
               backgroundColor: AppColors.cyan,
               foregroundColor: AppColors.onAccent,
               icon: const Icon(Icons.group_add_outlined),
-              label: const Text('New group', style: TextStyle(fontWeight: FontWeight.w700)),
+              label: const Text('New group', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
       body: RefreshIndicator(
         onRefresh: provider.loadGroups,
@@ -93,7 +93,7 @@ class _GroupChatListScreenState extends State<GroupChatListScreen> {
                           if (!_showLocked && lockedCount > 0)
                             ListTile(
                               leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.lock_outline, color: AppColors.cyan)),
-                              title: Text('Locked groups', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                              title: Text('Locked groups', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                               subtitle: Text('Open with your secret code', style: TextStyle(color: AppColors.textSecondary)),
                               onTap: () async {
                                 if (await ChatLock.instance.verify(context) && mounted) setState(() => _showLocked = true);

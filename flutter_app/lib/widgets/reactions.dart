@@ -117,7 +117,7 @@ class MentionText extends StatelessWidget {
         continue;
       }
       if (at > i) spans.add(TextSpan(text: text.substring(i, at)));
-      spans.add(TextSpan(text: '@$hit', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)));
+      spans.add(TextSpan(text: '@$hit', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)));
       i = at + 1 + hit.length;
     }
     if (i < text.length) spans.add(TextSpan(text: text.substring(i)));

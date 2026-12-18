@@ -93,7 +93,7 @@ class _TwoStepPinScreenState extends State<TwoStepPinScreen> {
         child: ListView(padding: const EdgeInsets.all(24), children: [
           Icon(Icons.lock_outline, size: 56, color: AppColors.cyan),
           const SizedBox(height: 16),
-          Text('Enter your PIN', textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w800)),
+          Text('Enter your PIN', textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Text('This account is protected with a 6-digit PIN.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 24),
@@ -225,7 +225,7 @@ class _TwoStepSettingsScreenState extends State<TwoStepSettingsScreen> {
               Icon(on ? Icons.verified_user : Icons.lock_outline, size: 56, color: on ? AppColors.green : AppColors.cyan),
               const SizedBox(height: 12),
               Text(on ? 'Two-step verification is on' : 'Add a PIN to your account',
-                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Text(
                 'After the SMS code, NeuraTalk will also ask for your 6-digit PIN. '

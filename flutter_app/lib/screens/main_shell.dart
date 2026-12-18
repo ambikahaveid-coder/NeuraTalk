@@ -109,7 +109,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             (states) => TextStyle(
               fontFamily: 'Inter',
               fontSize: 12.5,
-              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
               color: states.contains(WidgetState.selected) ? selected : unselected,
             ),
           ),
@@ -153,7 +153,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 Widget _withUnread(int unread, Widget icon) {
   if (unread <= 0) return icon;
   return Badge(
-    label: Text(unread > 99 ? '99+' : '$unread', style: const TextStyle(fontWeight: FontWeight.w700)),
+    label: Text(unread > 99 ? '99+' : '$unread', style: const TextStyle(fontWeight: FontWeight.w600)),
     backgroundColor: AppColors.cyan,
     textColor: AppColors.onAccent,
     child: icon,

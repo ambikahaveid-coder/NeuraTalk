@@ -27,7 +27,7 @@ class CallBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -0.4), radius: 1.05, colors: [Color(0xFF1F4F87), AppColors.navy]),
+          color: AppColors.navy,
         ),
         child: child,
       );
@@ -62,11 +62,11 @@ class CallAvatar extends StatelessWidget {
     final t = name.trim();
     final letter = t.isNotEmpty && RegExp(r'\p{L}', unicode: true).hasMatch(t.characters.first) ? t.characters.first.toUpperCase() : null;
     final fallback = letter != null
-        ? Text(letter, style: TextStyle(color: AppColors.onAccent, fontSize: size * 0.4, fontWeight: FontWeight.w700))
+        ? Text(letter, style: TextStyle(color: AppColors.onAccent, fontSize: size * 0.4, fontWeight: FontWeight.w600))
         : Icon(Icons.person, color: AppColors.onAccent, size: size * 0.48);
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: const BoxDecoration(gradient: AppColors.brandGradient, shape: BoxShape.circle),
+      decoration: const BoxDecoration(color: AppColors.primaryBlue, shape: BoxShape.circle),
       child: Container(
         width: size,
         height: size,
@@ -383,7 +383,7 @@ class CallView extends StatelessWidget {
                       margin: const EdgeInsets.only(top: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                       decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(20)),
-                      child: const Text('Reconnecting…', style: TextStyle(color: AppColors.onAccent, fontSize: 14, fontWeight: FontWeight.w700)),
+                      child: const Text('Reconnecting…', style: TextStyle(color: AppColors.onAccent, fontSize: 14, fontWeight: FontWeight.w600)),
                     ),
                   ),
               ]),
@@ -400,7 +400,7 @@ class CallView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(children: [
           Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.onAccent, fontSize: 18, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: AppColors.onAccent, fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 3),
           _timerRow(fontSize: 14),
         ]),
@@ -455,7 +455,7 @@ class CallView extends StatelessWidget {
                 if (ringing && error == null && !small) CallPulse(child: avatar) else avatar,
                 SizedBox(height: small ? 12 : 22),
                 Text(name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.onAccent, fontSize: small ? 21 : 28, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                    style: TextStyle(color: AppColors.onAccent, fontSize: small ? 21 : 28, fontWeight: FontWeight.w600, letterSpacing: -0.3)),
                 const SizedBox(height: 8),
                 if (error != null) ...[
                   Padding(
@@ -568,7 +568,7 @@ class CallView extends StatelessWidget {
               const SizedBox(height: 2),
             ],
             Text(l.translated + (l.partial ? ' …' : ''),
-                style: TextStyle(color: _accentOnDark, fontSize: latest ? 18 : 15.5, height: 1.35, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: _accentOnDark, fontSize: latest ? 18 : 15.5, height: 1.35, fontWeight: FontWeight.w600)),
           ]),
         ),
       );

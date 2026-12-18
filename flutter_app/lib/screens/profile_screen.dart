@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../theme/app_theme.dart';
@@ -59,93 +58,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final avatarUrl = user?['avatarUrl'] as String?;
     final business = SettingsScreen.isBusiness(user);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: AppColors.backgroundMid,
+    return Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(title: const Text('Profile')),
         body: RefreshIndicator(
           onRefresh: _load,
           color: AppColors.cyan,
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 250,
-                    child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: RadialGradient(
-                        center: Alignment(0.6, 1.4),
-                        radius: 1.3,
-                        colors: [Color(0xFF2453C9), Color(0xFF13245A), AppColors.navy],
-                        stops: [0, 0.45, 1],
-                      ),
-                    ),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.arrow_back, color: AppColors.onAccent),
-                            onPressed: () => Navigator.maybePop(context),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                            child: Row(
-                              children: [
-                                GestureDetector(
-                                  // Photo: open it full screen (zoomable). No photo yet: add one.
-                                  onTap: () => avatarUrl != null
-                                      ? _go(MediaViewerScreen(objectPath: avatarUrl, name: 'photo.jpg', title: hasName ? username : null))
-                                      : _go(const EditProfileScreen()),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: const BoxDecoration(color: AppColors.onAccent, shape: BoxShape.circle),
-                                    child: CircleAvatar(
-                                      radius: 34,
-                                      backgroundColor: AppColors.navySoft,
-                                      backgroundImage: avatarUrl != null ? CachedNetworkImageProvider('${ApiService.baseUrl}$avatarUrl') : null,
-                                      child: avatarUrl == null
-                                          ? Text(hasName ? username.characters.first.toUpperCase() : '?',
-                                              style: const TextStyle(color: AppColors.onAccent, fontSize: 26, fontWeight: FontWeight.w700))
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(hasName ? username : 'Add your name', maxLines: 1, overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(color: AppColors.onAccent, fontSize: 22, fontWeight: FontWeight.w700)),
-                                      const SizedBox(height: 2),
-                                      Text(business ? 'Business account' : 'Personal account',
-                                          style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 14)),
-                                      if (contact.isNotEmpty)
-                                        Text(contact, style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 13.5)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+              // Photo, name and number on the plain page, like a contact card.
+              const SizedBox(height: 8),
+              Center(
+                child: Semantics(
+                  button: true,
+                  label: avatarUrl != null ? 'Open photo' : 'Add a photo',
+                  child: GestureDetector(
+                    // Photo: open it full screen (zoomable). No photo yet: add one.
+                    onTap: () => avatarUrl != null
+                        ? _go(MediaViewerScreen(objectPath: avatarUrl, name: 'photo.jpg', title: hasName ? username : null))
+                        : _go(const EditProfileScreen()),
+                    child: CircleAvatar(
+                      radius: 56,
+                      backgroundColor: AppColors.blueTint,
+                      backgroundImage: avatarUrl != null ? CachedNetworkImageProvider('${ApiService.baseUrl}$avatarUrl') : null,
+                      child: avatarUrl == null
+                          ? Text(hasName ? username.characters.first.toUpperCase() : '?',
+                              style: TextStyle(color: AppColors.cyan, fontSize: 40, fontWeight: FontWeight.w600))
+                          : null,
                     ),
                   ),
-                  ),
-                  // The card sits in the flow (not floating), so the gap below
-                  // it stays the same whatever its height or the text size.
-                  Padding(padding: const EdgeInsets.fromLTRB(16, 200, 16, 0), child: _planCard()),
-                ],
+                ),
               ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(hasName ? username : 'Add your name', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                [business ? 'Business account' : 'Personal account', if (contact.isNotEmpty) contact].join(' · '),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
+              ),
+              const SizedBox(height: 24),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _planCard()),
               const SizedBox(height: 16),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _stats()),
               const SizedBox(height: 16),
@@ -154,26 +112,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Material(
                   color: AppColors.surface,
                   clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: AppColors.border)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.border)),
                   child: Column(
                     children: [
-                      _row(Icons.workspace_premium_outlined, 'Manage Subscription', () => _go(const WalletScreen())),
+                      _row(Icons.workspace_premium_outlined, 'Plans and minutes', () => _go(const WalletScreen())),
                       const Divider(height: 1, indent: 60),
                       _row(Icons.edit_outlined, hasName ? 'Edit profile' : 'Add your name and photo', () => _go(const EditProfileScreen())),
                       const Divider(height: 1, indent: 60),
-                      _row(Icons.history, 'Call History & Transcripts', () => _go(const TranscriptHistoryScreen())),
+                      _row(Icons.history, 'Call history and transcripts', () => _go(const TranscriptHistoryScreen())),
                       const Divider(height: 1, indent: 60),
                       if (business) ...[
                         _row(Icons.groups_outlined, 'Teams', () => _go(const TeamsScreen())),
                         const Divider(height: 1, indent: 60),
                       ],
-                      _row(Icons.person_add_alt_1_outlined, 'Invite Friends', () {
+                      _row(Icons.person_add_alt_1_outlined, 'Invite friends', () {
                         Share.share("I use NeuraTalk for calls and chat translated live into my language. Try it: https://neuratalk.in");
                       }),
                       const Divider(height: 1, indent: 60),
                       ListTile(
                         leading: const Icon(Icons.logout, color: AppColors.red),
-                        title: const Text('Logout', style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
+                        title: const Text('Log out', style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w500)),
                         onTap: () => SettingsScreen.confirmLogout(context),
                       ),
                     ],
@@ -184,7 +142,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -199,41 +156,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : 'Choose a plan for more translated minutes';
     return Material(
       color: AppColors.surface,
-      elevation: 6,
-      shadowColor: AppColors.navy.withValues(alpha: 0.25),
-      borderRadius: BorderRadius.circular(18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppColors.border)),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
         onTap: () => _go(const WalletScreen()),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(color: const Color(0xFFF59E0B).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.workspace_premium, color: Color(0xFFF59E0B), size: 28),
-              ),
-              const SizedBox(width: 14),
+              Icon(Icons.workspace_premium_outlined, color: AppColors.textSecondary, size: 24),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+                    Text(title, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
                   ],
                 ),
               ),
               if (active)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('Active', style: TextStyle(color: AppColors.onAccent, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                )
+                const Text('Active', style: TextStyle(color: AppColors.green, fontSize: 14, fontWeight: FontWeight.w600))
               else if (_wallet != null)
-                Text('Upgrade', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                Text('Upgrade', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -258,14 +204,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
       child: Row(
         children: [
           for (var i = 0; i < items.length; i++) ...[
             Expanded(
               child: Column(
                 children: [
-                  Text(items[i].$1, style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w800)),
+                  Text(items[i].$1, style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text(items[i].$2, style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                 ],
@@ -280,8 +226,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _row(IconData icon, String title, VoidCallback onTap) {
     return ListTile(
-      leading: Icon(icon, color: AppColors.ink),
-      title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      leading: Icon(icon, color: AppColors.textSecondary),
+      title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
       trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
       onTap: onTap,
     );

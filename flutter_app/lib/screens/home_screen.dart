@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(NtSpace.xl, NtSpace.xl, NtSpace.xl, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(firstName != null ? '$_greeting, $firstName' : _greeting,
-                      style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
+                      style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.4)),
                   const SizedBox(height: 6),
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
@@ -249,12 +249,12 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 28,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: AppColors.cyan.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: Text('$n', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w800, fontSize: 13.5)),
+              child: Text('$n', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600, fontSize: 13.5)),
             ),
             const SizedBox(width: NtSpace.m),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+                Text(title, style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(body, style: TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.4)),
               ]),
@@ -306,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(children: [
                 Expanded(
                   child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w600)),
+                      style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w600)),
                 ),
                 Text(_when(thread['lastMessageAt']),
                     style: TextStyle(color: unread > 0 ? AppColors.cyan : AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),

@@ -244,7 +244,6 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
         onPressed: _add,
         backgroundColor: AppColors.cyan,
         foregroundColor: AppColors.onAccent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: const Icon(Icons.add, size: 28),
       ),
       body: RefreshIndicator(
@@ -264,7 +263,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                     child: CircleAvatar(radius: 11, backgroundColor: AppColors.cyan, child: const Icon(Icons.add, size: 16, color: AppColors.onAccent)),
                   ),
               ]),
-              title: Text('My status', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+              title: Text('My status', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
               subtitle: Text(
                 _mine.isEmpty ? 'Share an update · it disappears after 24 hours' : '${_mine.length} update${_mine.length == 1 ? '' : 's'} · ${_ago(_mine.last['createdAt'])}',
                 style: TextStyle(color: AppColors.textSecondary),
@@ -310,7 +309,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(text.toUpperCase(), style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+        child: Text(text, style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w500)),
       );
 }
 
@@ -541,7 +540,7 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('Viewed by ${viewers.length}', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+            child: Text('Viewed by ${viewers.length}', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600)),
           ),
           if (viewers.isEmpty)
             Padding(padding: const EdgeInsets.only(bottom: 24), child: Text('No views yet', style: TextStyle(color: AppColors.textSecondary)))
@@ -659,7 +658,7 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
               right: 4,
               top: 18,
               child: Row(children: [
-                IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
+                IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), tooltip: 'Back', onPressed: () => Navigator.pop(context)),
                 DecoratedBox(
                   decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                   child: NtAvatar(name: widget.name, avatarUrl: widget.avatarUrl, size: 36),
@@ -667,7 +666,7 @@ class _StatusViewerState extends State<StatusViewer> with SingleTickerProviderSt
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(widget.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                    Text(widget.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
                     Text(_UpdatesScreenState._ago(u['createdAt']), style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
                   ]),
                 ),

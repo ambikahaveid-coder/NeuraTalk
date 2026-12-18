@@ -167,7 +167,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       backgroundColor: AppColors.surface,
       builder: (s) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(title: Text('Disappearing messages', style: TextStyle(fontWeight: FontWeight.w700))),
+          const ListTile(title: Text('Disappearing messages', style: TextStyle(fontWeight: FontWeight.w600))),
           for (final (label, secs) in [('Off', 0), ('1 hour', 3600), ('1 day', 86400), ('7 days', 604800)])
             RadioListTile<int>(value: secs, groupValue: _timerSeconds, title: Text(label), onChanged: (v) => Navigator.pop(s, v)),
         ]),
@@ -188,7 +188,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
           Text('Compare this with ${widget.peerName}, in person or on a call. If both phones show the same numbers, nobody is in the middle.',
               style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 16),
-          SelectableText(_safety ?? '—', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 1.5, height: 1.5, fontFamily: 'monospace')),
+          SelectableText(_safety ?? '—', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.5, fontFamily: 'monospace')),
         ]),
         actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Done'))],
       ),

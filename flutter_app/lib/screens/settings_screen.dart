@@ -53,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
             ? 'Detected automatically'
             : 'You speak ${Languages.of(callCode).name} on calls';
     final rows = <_Row>[
-      _Row(Icons.person_outline, 'Account', 'Profile, plan and minutes', () => _go(context, const ProfileScreen())),
+      _Row(Icons.person_outline, 'Account', 'Name, photo and phone number', () => _go(context, const ProfileScreen())),
       _Row(Icons.language, 'Chat language', 'Messages in ${lang.name}', () => _go(context, const LanguagePreferencesScreen())),
       _Row(Icons.record_voice_over_outlined, 'Call language', callSubtitle, () => _go(context, const LanguagePreferencesScreen(forCalls: true))),
       _Row(Icons.translate, 'Translation', 'Auto-translate chats and calls', () => _go(context, const TranslationSettingsScreen())),
@@ -66,7 +66,7 @@ class SettingsScreen extends StatelessWidget {
       _Row(Icons.devices_other, 'Linked devices', 'Use NeuraTalk on your computer; sign devices out', () => _go(context, const LinkedDevicesScreen())),
       _Row(Icons.fingerprint, 'Passkeys', 'Sign in with fingerprint or face instead of a code', () => _go(context, const PasskeysScreen())),
       _Row(Icons.star_outline, 'Starred messages', 'Messages you starred in any chat', () => _go(context, const StarredMessagesScreen())),
-      _Row(Icons.record_voice_over_outlined, 'Your voice', 'Translated calls in your own voice', () => _go(context, const VoiceCloneScreen())),
+      _Row(Icons.graphic_eq, 'Your voice', 'Translated calls in your own voice', () => _go(context, const VoiceCloneScreen())),
       _Row(Icons.ring_volume_outlined, 'Calls when the app is closed', 'Allow notifications, full-screen calls, no battery limit', () => CallReadiness.ensure(context, force: true)),
       if (isBusiness(user)) _Row(Icons.groups_outlined, 'Teams', 'Your organisation\'s teams', () => _go(context, const TeamsScreen())),
       _Row(Icons.help_outline, 'Help and support', 'FAQs, contact us', () => _openWebPage(context, '/help')),
@@ -81,43 +81,15 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
-              child: Text('Me', style: TextStyle(color: AppColors.ink, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+              child: Text('Me', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w500)),
             ),
             _ProfileCard(user: user, onTap: () => _go(context, const ProfileScreen())),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-              child: Text('SETTINGS', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
-            ),
-            for (var i = 0; i < rows.length; i++) ...[
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), color: AppColors.blueTint),
-                  child: Icon(rows[i].icon, color: AppColors.cyan, size: 22),
-                ),
-                title: Text(rows[i].title, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
-                subtitle: Text(rows[i].subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
-                trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
-                onTap: rows[i].onTap,
-              ),
-              if (i < rows.length - 1) const Divider(height: 1, indent: 84, endIndent: 20),
-            ],
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.red.withValues(alpha: 0.08)),
-                child: const Icon(Icons.logout, color: AppColors.red, size: 22),
-              ),
-              title: const Text('Logout', style: TextStyle(color: AppColors.red, fontSize: 16, fontWeight: FontWeight.w700)),
-              onTap: () => confirmLogout(context),
-            ),
-            const SizedBox(height: 12),
-            Center(child: Text('NeuraTalk v2.0.0 · Mindwhile IT Solutions', style: TextStyle(color: AppColors.textMuted, fontSize: 13))),
+            const Divider(height: 1),
+            for (final row in rows) NtMenuRow(icon: row.icon, title: row.title, subtitle: row.subtitle, onTap: row.onTap),
+            const Divider(height: 1),
+            NtMenuRow(icon: Icons.logout, title: 'Log out', danger: true, onTap: () => confirmLogout(context)),
+            const SizedBox(height: 16),
+            Center(child: Text('NeuraTalk · Mindwhile IT Solutions', style: TextStyle(color: AppColors.textMuted, fontSize: 13))),
           ],
         ),
       ),
@@ -142,7 +114,7 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Appearance', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+              child: Text('Appearance', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             ),
             for (final (mode, icon) in const [
               (ThemeMode.light, Icons.light_mode_outlined),
@@ -204,35 +176,29 @@ class _ProfileCard extends StatelessWidget {
     final contact = user?['phone'] != null ? prettyPhone(user?['phone']) : (user?['email'] ?? '').toString();
     final username = (user?['displayName'] ?? user?['username'] ?? '').toString();
     final name = username.isNotEmpty && username != contact ? username : 'Add your name';
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
+    // A plain row, like the rest of Me: photo, name, number. The whole row opens the profile.
+    return Material(
         color: Colors.transparent,
         child: Ink(
-          decoration: BoxDecoration(gradient: AppColors.aiCardGradient, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
           child: InkWell(
             key: const Key('me-profile-card'),
-            borderRadius: BorderRadius.circular(18),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 8, 16, 16),
               child: Row(children: [
                 NtAvatar(name: name == 'Add your name' ? contact : name, avatarUrl: user?['avatarUrl'] as String?, size: 60),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 3),
                     Text(contact, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.textSecondary, fontSize: 14.5)),
                   ]),
                 ),
-                Text('Profile', style: TextStyle(color: AppColors.isDark ? AppColors.cyan : AppColors.cyanDark, fontSize: 14.5, fontWeight: FontWeight.w600)),
-                Icon(Icons.chevron_right, color: AppColors.isDark ? AppColors.cyan : AppColors.cyanDark),
               ]),
             ),
           ),
         ),
-      ),
     );
   }
 }

@@ -203,10 +203,10 @@ class _P2pPaymentCardState extends State<P2pPaymentCard> {
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(_iAsked ? 'You requested' : 'Requested from you', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-        Text(rupeesText(p['amountPaise'] as num), style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w800)),
+        Text(rupeesText(p['amountPaise'] as num), style: TextStyle(color: AppColors.ink, fontSize: 24, fontWeight: FontWeight.w600)),
         if ((p['note'] ?? '').toString().isNotEmpty) Text('${p['note']}', style: TextStyle(color: AppColors.textSecondary)),
         const SizedBox(height: 4),
-        Text(_statusText[status] ?? status, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
+        Text(_statusText[status] ?? status, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
         if (_iPay && status == 'requested') ...[
           const SizedBox(height: 8),
           FilledButton.icon(onPressed: _busy ? null : _pay, icon: const Icon(Icons.payment), label: const Text('Pay with UPI app')),

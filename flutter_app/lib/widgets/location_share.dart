@@ -151,7 +151,7 @@ class _ShareLocationSheetState extends State<_ShareLocationSheet> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Share location', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text('Share location', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text('Only this chat sees it. You can open it in Google Maps.',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
@@ -188,7 +188,7 @@ class _ShareLocationSheetState extends State<_ShareLocationSheet> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(pos == null ? 'Finding you…' : (_address ?? 'Your current location'),
                       maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+                      style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text(pos == null ? 'Using GPS' : 'Accurate to about ${pos.accuracy.round()} m',
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
@@ -267,7 +267,7 @@ class ChatLocationAttachment extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+                        style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text('Open in Google Maps', style: TextStyle(color: AppColors.cyan, fontSize: 13, fontWeight: FontWeight.w600)),
                   ]),

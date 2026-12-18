@@ -190,7 +190,7 @@ class _LiveLocationBubbleState extends State<LiveLocationBubble> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(l == null ? 'Live location' : isActive ? 'Live until $untilText' : 'Live location ended',
-                        style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+                        style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w600)),
                     if (l != null)
                       Text(isActive ? _ago(l['secondsSinceUpdate']) : 'Last seen here · ${_ago(l['secondsSinceUpdate']).replaceFirst('updated ', '')}',
                           style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),

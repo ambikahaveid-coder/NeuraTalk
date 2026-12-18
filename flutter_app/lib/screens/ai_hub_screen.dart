@@ -37,12 +37,12 @@ class _AiHubScreenState extends State<AiHubScreen> {
             _askCard(),
             const SizedBox(height: 8),
             _section('Translate'),
-            _tile(Icons.translate, 'Live Translation', 'Chats and calls in your language. Original always kept.',
+            _tile(Icons.translate, 'Live translation', 'Chats and calls in your language. Original always kept.',
                 () => _open(const TranslationSettingsScreen()), key: 'ai-live-translation'),
             _tile(Icons.record_voice_over_outlined, 'Talk in person', 'One phone, two languages, face to face.',
                 () => _open(const FaceToFaceScreen()), key: 'ai-face-to-face'),
             _tile(Icons.language, 'My languages', 'What you read and speak.', () => _open(const LanguagePreferencesScreen()), key: 'ai-languages'),
-            _section('Voice & calls'),
+            _section('Voice and calls'),
             _tile(Icons.graphic_eq, 'Your own voice', 'Translated calls in your voice, not a robot.', () => _open(const VoiceCloneScreen()), key: 'ai-own-voice'),
             _tile(Icons.description_outlined, 'Call transcripts', 'Read back what was said, in both languages.',
                 () => _open(const TranscriptHistoryScreen()), key: 'ai-transcripts'),
@@ -74,7 +74,7 @@ class _AiHubScreenState extends State<AiHubScreen> {
                   Row(children: [
                     Icon(Icons.auto_awesome, color: AppColors.cyan, size: 30),
                     const SizedBox(width: 12),
-                    Expanded(child: Text('Ask Neura AI', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w700))),
+                    Expanded(child: Text('Ask Neura AI', style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600))),
                   ]),
                   const SizedBox(height: 6),
                   Text('Translate, summarize, write a reply or explain a message.',
@@ -97,22 +97,18 @@ class _AiHubScreenState extends State<AiHubScreen> {
 
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-        child: Text(title.toUpperCase(),
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+        child: Text(title,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
       );
 
   Widget _tile(IconData icon, String title, String subtitle, VoidCallback onTap, {required String key}) => ListTile(
         key: Key(key),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(13)),
-          child: Icon(icon, color: AppColors.cyan, size: 23),
-        ),
-        title: Text(title, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5)),
-        trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
+        // Same calm row as Me: plain grey line icon, no tile, no chevron.
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        minLeadingWidth: 40,
+        leading: Icon(icon, color: AppColors.textSecondary, size: 24),
+        title: Text(title, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w500)),
+        subtitle: Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
         onTap: onTap,
       );
 }

@@ -137,7 +137,9 @@ class _SlidePage extends StatelessWidget {
               TextSpan(text: slide.highlight, style: TextStyle(color: AppColors.cyan)),
               TextSpan(text: slide.trailing),
             ]),
-            style: TextStyle(color: AppColors.ink, fontSize: 38, fontWeight: FontWeight.w800, height: 1.12, letterSpacing: -0.5),
+            style: TextStyle(color: AppColors.ink, fontSize: 38, fontWeight: FontWeight.w600, height: 1.12, letterSpacing: -0.5),
+            // Already display-sized: grows at most 30% so words never break mid-word.
+            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
           ),
           const SizedBox(height: 14),
           Text(slide.subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 16, height: 1.5)),
@@ -214,7 +216,7 @@ class _DemoBubble extends StatelessWidget {
           Text(shown, style: TextStyle(color: AppColors.textPrimary, fontSize: 15, height: 1.3, fontWeight: FontWeight.w500)),
           if (original != null) ...[
             const SizedBox(height: 5),
-            Text(originalLabel ?? 'Original', style: TextStyle(color: AppColors.cyan, fontSize: 10.5, fontWeight: FontWeight.w700)),
+            Text(originalLabel ?? 'Original', style: TextStyle(color: AppColors.cyan, fontSize: 10.5, fontWeight: FontWeight.w600)),
             Text(original!, style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.3)),
           ],
         ]),
@@ -264,12 +266,12 @@ class _VoiceDemo extends StatelessWidget {
           ),
       ]),
       const SizedBox(height: 14),
-      Text('YOU SAID', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+      Text('YOU SAID', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.6)),
       const SizedBox(height: 3),
       Text('Kal meeting hai, but I will call you after lunch.',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 14.5, height: 1.35)),
       const SizedBox(height: 12),
-      Text('THEY HEAR · TELUGU', style: TextStyle(color: AppColors.cyan, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+      Text('THEY HEAR · TELUGU', style: TextStyle(color: AppColors.cyan, fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.6)),
       const SizedBox(height: 3),
       Text('రేపు మీటింగ్ ఉంది, కానీ లంచ్ తర్వాత మీకు కాల్ చేస్తాను.',
           style: TextStyle(color: AppColors.ink, fontSize: 16, height: 1.4, fontWeight: FontWeight.w600)),
@@ -294,7 +296,7 @@ class _FaceToFaceDemo extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label,
               style: TextStyle(
-                  color: dark ? const Color(0xFF7CC4FF) : AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                  color: dark ? const Color(0xFF7CC4FF) : AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
           const SizedBox(height: 6),
           Text(text, style: TextStyle(color: dark ? Colors.white : AppColors.ink, fontSize: 16, height: 1.35, fontWeight: FontWeight.w600)),
         ]),

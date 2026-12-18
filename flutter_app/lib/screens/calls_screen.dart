@@ -93,7 +93,7 @@ class _CallsScreenState extends State<CallsScreen> {
         title: const Text('Calls'),
         actions: [
           IconButton(
-            icon: Icon(Icons.description_outlined, color: AppColors.textSecondary),
+            icon: Icon(Icons.closed_caption_outlined, color: AppColors.textSecondary),
             tooltip: 'Call transcripts',
             onPressed: () => Navigator.push(
               context,
@@ -117,14 +117,13 @@ class _CallsScreenState extends State<CallsScreen> {
           ],
         ),
       ),
-      // Same round button as on Chats.
+      // Same rounded-square button as on Chats.
       floatingActionButton: FloatingActionButton(
         heroTag: 'new-call',
         tooltip: 'New call',
         onPressed: _showNewCall,
         backgroundColor: AppColors.cyan,
         foregroundColor: AppColors.onAccent,
-        shape: const CircleBorder(),
         child: const Icon(Icons.add_call),
       ),
     );
@@ -145,40 +144,43 @@ class _CallsScreenState extends State<CallsScreen> {
     );
   }
 
+  /// Quick actions as a row of round buttons (Android chat-app standard): same
+  /// three destinations as before, much lighter than two big tinted cards.
   Widget _shortcuts() {
-    Widget card({Key? key, required IconData icon, required String title, required String text, required Widget Function() open}) => Expanded(
-          child: DecoratedBox(
-            decoration: BoxDecoration(gradient: AppColors.aiCardGradient, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.borderBright)),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: key,
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => open())),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    CircleAvatar(radius: 20, backgroundColor: AppColors.cyan, child: Icon(icon, color: AppColors.onAccent, size: 21)),
-                    const SizedBox(height: 12),
-                    Text(title, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text(text, style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.35)),
-                  ]),
-                ),
+    Widget action({Key? key, required IconData icon, required String label, required VoidCallback onTap}) => Expanded(
+          child: Semantics(
+            button: true,
+            label: label,
+            excludeSemantics: true,
+            child: InkWell(
+              key: key,
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: AppColors.surfaceElevated, shape: BoxShape.circle),
+                    child: Icon(icon, color: AppColors.ink, size: 24),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(label, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                ]),
               ),
             ),
           ),
         );
+    void push(Widget Function() open) => Navigator.push(context, MaterialPageRoute(builder: (_) => open()));
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          card(icon: Icons.record_voice_over, title: 'Face to face', text: 'Talk with someone next to you, each in your own language', open: () => const FaceToFaceScreen()),
-          const SizedBox(width: 12),
-          card(key: const Key('tile-call-links'), icon: Icons.link, title: 'Call link', text: 'Share a link so anyone can join your call', open: () => const CallLinksScreen()),
-        ]),
-      ),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        action(icon: Icons.call_outlined, label: 'Call', onTap: _showNewCall),
+        action(icon: Icons.record_voice_over_outlined, label: 'Face to face', onTap: () => push(() => const FaceToFaceScreen())),
+        action(key: const Key('tile-call-links'), icon: Icons.link, label: 'Call link', onTap: () => push(() => const CallLinksScreen())),
+      ]),
     );
   }
 
@@ -224,7 +226,7 @@ class _CallsScreenState extends State<CallsScreen> {
         if (d.isNotEmpty) {
           out.add(Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-            child: Text(d, style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5, fontWeight: FontWeight.w700)),
+            child: Text(d, style: TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w500)),
           ));
         }
       }
@@ -379,7 +381,7 @@ class _CallTile extends StatelessWidget {
         count > 1 ? '$name ($count)' : name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: missed ? AppColors.red : AppColors.ink, fontSize: 16.5, fontWeight: FontWeight.w700),
+        style: TextStyle(color: missed ? AppColors.red : AppColors.ink, fontSize: 16.5, fontWeight: FontWeight.w500),
       ),
       subtitle: Row(
         children: [
@@ -401,8 +403,8 @@ class _CallTile extends StatelessWidget {
           ? null
           : IconButton(
               tooltip: video ? 'Video call back' : 'Call back',
-              style: IconButton.styleFrom(backgroundColor: AppColors.blueTint, minimumSize: const Size(44, 44)),
-              icon: Icon(video ? Icons.videocam : Icons.call, color: AppColors.cyan, size: 21),
+              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+              icon: Icon(video ? Icons.videocam_outlined : Icons.call_outlined, color: AppColors.ink, size: 24),
               onPressed: () => onCallBack!(video),
             ),
     );
@@ -542,7 +544,7 @@ class _DialPadState extends State<_DialPad> {
                   child: Text(
                     'New call',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                 ),
                 const SizedBox(width: 48), // balances the close icon so the title stays centered
@@ -555,7 +557,7 @@ class _DialPadState extends State<_DialPad> {
                 Flexible(
                   child: Text(
                     _digits.isEmpty ? 'Enter number' : _displayNumber,
-                    style: TextStyle(color: _digits.isEmpty ? AppColors.textMuted : AppColors.ink, fontSize: 28, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: _digits.isEmpty ? AppColors.textMuted : AppColors.ink, fontSize: 28, fontWeight: FontWeight.w600),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

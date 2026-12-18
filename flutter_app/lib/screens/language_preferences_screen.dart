@@ -208,8 +208,8 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-                child: Text(widget.forCalls ? 'Call\nLanguage' : 'Choose Your\nLanguage',
-                    style: TextStyle(color: AppColors.ink, fontSize: 32, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.5)),
+                child: Text(widget.forCalls ? 'Call language' : (widget.firstRun ? 'Choose your language' : 'Chat language'),
+                    style: TextStyle(color: AppColors.ink, fontSize: widget.firstRun ? 28 : 22, fontWeight: widget.firstRun ? FontWeight.w600 : FontWeight.w600, height: 1.2, letterSpacing: widget.firstRun ? -0.4 : 0)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
@@ -241,10 +241,10 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
                     ? Center(child: CircularProgressIndicator(color: AppColors.cyan))
                     : _loadFailed
                         ? Center(
-                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Text("Couldn't load call languages.", style: TextStyle(color: AppColors.textSecondary)),
                               TextButton(onPressed: _load, child: const Text('Try again')),
-                            ]),
+                            ])),
                           )
                         : visible.isEmpty
                         ? Center(child: Text('No language matches your search', style: TextStyle(color: AppColors.textMuted)))

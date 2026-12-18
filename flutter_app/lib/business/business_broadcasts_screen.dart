@@ -98,7 +98,7 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
   static Widget _tag(String text, Color color) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-        child: Text(text, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+        child: Text(text, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600)),
       );
 
   static (String, Color) _templateStatus(Map<String, dynamic> t) {
@@ -321,7 +321,7 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                       child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                          child: Text('SEND AN APPROVED TEMPLATE', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+                          child: Text('Send an approved template', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
                         ),
                         if (approved.isEmpty)
                           Padding(
@@ -343,7 +343,7 @@ class _BusinessBroadcastsScreenState extends State<BusinessBroadcastsScreen> {
                           ])),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                          child: Text('RECENT BROADCASTS', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+                          child: Text('Recent broadcasts', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
                         ),
                         if (_broadcasts.isEmpty)
                           Padding(padding: const EdgeInsets.all(16), child: Text('None yet.', style: TextStyle(color: AppColors.textSecondary))),
@@ -447,7 +447,7 @@ class _NewTemplateScreenState extends State<_NewTemplateScreen> {
         expand: false,
         initialChildSize: 0.7,
         builder: (_, controller) => ListView(controller: controller, padding: const EdgeInsets.all(16), children: [
-          Text('Ready templates', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+          Text('Ready templates', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text('Pick one, change anything, then send it for review.', style: TextStyle(color: AppColors.textSecondary)),
           const SizedBox(height: 8),
@@ -642,7 +642,7 @@ class _NewTemplateScreenState extends State<_NewTemplateScreen> {
         if (_mediaPath != null)
           TextButton(onPressed: () => setState(() { _mediaPath = null; _mediaName = null; }), child: const Text('Remove the file')),
         const SizedBox(height: 12),
-        Text('BUTTONS (OPTIONAL, UP TO 10)', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+        Text('Buttons (optional, up to 10)', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
         const SizedBox(height: 6),
         for (final b in _buttons) _buttonEditor(b),
         if (_buttons.length < 10)

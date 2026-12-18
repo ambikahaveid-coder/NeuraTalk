@@ -121,10 +121,11 @@ class AppColors {
     colors: [Color(0xFF5DB4FF), Color(0xFF2788F5), Color(0xFF1667D8)],
   );
 
-  /// Soft Ice Blue card fill used for the Neura AI card and highlights.
+  /// Flat Ice Blue fill for the Neura AI card and highlights. Kept as a
+  /// "gradient" of one colour so every card stays flat without a fade.
   static LinearGradient get aiCardGradient => isDark
-      ? const LinearGradient(colors: [Color(0xFF16314F), Color(0xFF172233)])
-      : const LinearGradient(colors: [Color(0xFFEAF5FF), Color(0xFFF6FAFF)]);
+      ? const LinearGradient(colors: [Color(0xFF172A40), Color(0xFF172A40)])
+      : const LinearGradient(colors: [Color(0xFFEAF5FF), Color(0xFFEAF5FF)]);
 }
 
 /// The user's Appearance choice (Light / Dark / System), saved on the device.
@@ -245,14 +246,15 @@ class AppTheme {
         scrolledUnderElevation: 1,
         centerTitle: false,
         systemOverlayStyle: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        titleTextStyle: t(22, FontWeight.w700, p.ink),
+        // Calm medium weight, like WhatsApp/Arattai page titles (not bold).
+        titleTextStyle: t(22, FontWeight.w500, p.ink),
         iconTheme: IconThemeData(color: p.ink, size: 26),
       ),
       dividerTheme: DividerThemeData(color: p.border, thickness: 1),
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: t(20, FontWeight.w700, p.ink),
+        titleTextStyle: t(20, FontWeight.w600, p.ink),
         contentTextStyle: t(16, FontWeight.w400, p.textSecondary),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -273,15 +275,15 @@ class AppTheme {
       listTileTheme: ListTileThemeData(
         iconColor: p.textSecondary,
         textColor: p.ink,
-        titleTextStyle: t(17, FontWeight.w600, p.ink),
+        titleTextStyle: t(17, FontWeight.w500, p.ink),
         subtitleTextStyle: t(15, FontWeight.w400, p.textSecondary),
       ),
       // Slightly larger than Material defaults for readability (elderly users).
       textTheme: TextTheme(
-        headlineLarge: t(32, FontWeight.w800, p.ink),
-        headlineMedium: t(24, FontWeight.w700, p.ink),
-        titleLarge: t(20, FontWeight.w700, p.ink),
-        titleMedium: t(17, FontWeight.w600, p.ink),
+        headlineLarge: t(32, FontWeight.w600, p.ink),
+        headlineMedium: t(24, FontWeight.w600, p.ink),
+        titleLarge: t(20, FontWeight.w600, p.ink),
+        titleMedium: t(17, FontWeight.w500, p.ink),
         bodyLarge: t(17, FontWeight.w400, p.ink),
         bodyMedium: t(15, FontWeight.w400, p.textSecondary),
         bodySmall: t(13, FontWeight.w400, p.textMuted),
@@ -307,7 +309,7 @@ class AppTheme {
           disabledForegroundColor: p.textMuted,
           minimumSize: const Size(double.infinity, 56),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w600),
           elevation: 0,
         ),
       ),
@@ -326,7 +328,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
-          textStyle: WidgetStatePropertyAll(const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700)),
+          textStyle: WidgetStatePropertyAll(const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600)),
           minimumSize: const WidgetStatePropertyAll(Size(64, 46)),
         ),
       ),
@@ -334,16 +336,16 @@ class AppTheme {
         backgroundColor: p.accent,
         foregroundColor: AppColors.onAccent,
         elevation: 2,
-        // Round when only an icon, a pill with text.
-        shape: const StadiumBorder(),
-        extendedTextStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
+        // Rounded square, the Android standard WhatsApp and Arattai use.
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        extendedTextStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
       ),
       tabBarTheme: TabBarThemeData(
         labelColor: link,
         unselectedLabelColor: p.textSecondary,
         indicatorColor: p.accent,
         dividerColor: p.border,
-        labelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15.5, fontWeight: FontWeight.w700),
+        labelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15.5, fontWeight: FontWeight.w600),
         unselectedLabelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15.5, fontWeight: FontWeight.w600),
       ),
       // Same pills as the filters on Chats and Calls.

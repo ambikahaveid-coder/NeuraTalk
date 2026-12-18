@@ -153,12 +153,12 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         _card(child: Row(children: [
           CircleAvatar(
             backgroundColor: AppColors.blueTint,
-            child: Text('${partner['brandName']}'.isEmpty ? '?' : '${partner['brandName']}'.substring(0, 1), style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w800)),
+            child: Text('${partner['brandName']}'.isEmpty ? '?' : '${partner['brandName']}'.substring(0, 1), style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Managed by ${partner['brandName']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+              Text('Managed by ${partner['brandName']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
               Text(
                 'You buy credit and plans from ${partner['brandName']}. Help: ${[partner['supportEmail'], partner['supportPhone']].where((v) => v != null && '$v'.isNotEmpty).join(' · ')}',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
@@ -191,7 +191,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Balance', style: TextStyle(color: AppColors.onAccent, fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text(_rs(d['balancePaise'] as num), style: const TextStyle(color: AppColors.onAccent, fontSize: 36, fontWeight: FontWeight.w800)),
+          Text(_rs(d['balancePaise'] as num), style: const TextStyle(color: AppColors.onAccent, fontSize: 36, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(
             [if (d['daysLeft'] != null) 'About ${d['daysLeft']} days at your usual pace', 'Spent in 30 days: ${_rs(d['spent30dPaise'] as num)}'].join('\n'),
@@ -202,7 +202,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
       _card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Your plan (AI translated calls)', style: TextStyle(color: AppColors.textSecondary)),
         const SizedBox(height: 4),
-        Text('${plan?['name'] ?? 'No plan'}', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+        Text('${plan?['name'] ?? 'No plan'}', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
         if (plan != null)
           Text(
             '${plan['minutesRemaining'] ?? 0} AI minutes left'
@@ -215,7 +215,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
       ])),
       _card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text('Price per delivered message', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700))),
+          Expanded(child: Text('Price per delivered message', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
           if (rates['special'] == true) Chip(label: const Text('Special rate'), visualDensity: VisualDensity.compact, backgroundColor: AppColors.blueTint),
         ]),
         const SizedBox(height: 6),
@@ -271,7 +271,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
               Icon(Icons.receipt_long_outlined, color: AppColors.cyan),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('GST invoices', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                Text('GST invoices', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                 Text('An invoice for every confirmed payment. Add your GSTIN here.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
               ])),
               const Icon(Icons.chevron_right),
@@ -291,7 +291,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
             dense: true,
             title: Text(_category[e.key] ?? e.key, style: TextStyle(color: AppColors.ink)),
             subtitle: Text('${e.value.$1} messages', style: TextStyle(color: AppColors.textSecondary)),
-            trailing: Text(_rs(e.value.$2), style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+            trailing: Text(_rs(e.value.$2), style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
           ),
     ]);
   }
@@ -300,7 +300,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [
           Expanded(child: Text(label, style: TextStyle(color: AppColors.textPrimary))),
-          Text(value, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+          Text(value, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
         ]),
       );
 
@@ -425,7 +425,7 @@ class _BuyScreenState extends State<_BuyScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text(widget.pack != null ? 'Buy ${widget.pack!['name']}' : 'Buy credit')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('1. Pay ${widget.seller}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 16)),
+        Text('1. Pay ${widget.seller}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 16)),
         const SizedBox(height: 8),
         if (widget.pack == null)
           TextField(
@@ -456,7 +456,7 @@ class _BuyScreenState extends State<_BuyScreen> {
         _copy('IFSC', '${p['ifsc'] ?? ''}'),
         if ('${p['note'] ?? ''}'.isNotEmpty) Text('${p['note']}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
         const SizedBox(height: 20),
-        Text('2. Tell us how you paid', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700, fontSize: 16)),
+        Text('2. Tell us how you paid', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 16)),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           initialValue: _method,

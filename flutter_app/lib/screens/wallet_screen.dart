@@ -145,7 +145,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   children: [
                     _walletCard(),
                     const SizedBox(height: 24),
-                    Text('Plans', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text('Plans', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 12),
                     if (_plansError != null)
                       _errorCard(_plansError!, _load)
@@ -206,35 +206,32 @@ class _WalletScreenState extends State<WalletScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: AppColors.brandGradient,
-        borderRadius: BorderRadius.circular(20),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(planName ?? 'No active plan', style: const TextStyle(color: AppColors.onAccent, fontSize: 15, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
+          Text(planName ?? 'No active plan', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text('$minutes AI minutes left', maxLines: 1, style: const TextStyle(color: AppColors.onAccent, fontSize: 34, fontWeight: FontWeight.w800)),
+            child: Text('$minutes AI minutes left', maxLines: 1, style: TextStyle(color: AppColors.ink, fontSize: 28, fontWeight: FontWeight.w600)),
           ),
-          const SizedBox(height: 4),
-          const Text('For translated calls and chats. Calls and chats without translation are free.',
-              style: TextStyle(color: AppColors.onAccent, fontSize: 13, height: 1.35)),
+          const SizedBox(height: 6),
+          Text('For translated calls and chats. Calls and chats without translation are free.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.4)),
           if (balance > 0) ...[
             const SizedBox(height: 4),
-            Text('Wallet balance ₹${balance.toStringAsFixed(2)}', style: const TextStyle(color: AppColors.onAccent, fontSize: 14)),
+            Text('Wallet balance ₹${balance.toStringAsFixed(2)}', style: TextStyle(color: AppColors.ink, fontSize: 14)),
           ],
           const SizedBox(height: 20),
-          ElevatedButton(
+          FilledButton(
             onPressed: () => _openCheckout(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.onAccent,
-              foregroundColor: AppColors.teal,
-              minimumSize: const Size(140, 44),
-            ),
-            child: const Text('Add minutes', style: TextStyle(fontWeight: FontWeight.w700)),
+            style: FilledButton.styleFrom(minimumSize: const Size(140, 44)),
+            child: const Text('Add minutes'),
           ),
         ],
       ),
@@ -288,8 +285,9 @@ class _PlanCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(name, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
-              Text(price, style: TextStyle(color: AppColors.cyan, fontSize: 18, fontWeight: FontWeight.w800)),
+              Flexible(child: Text(name, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600))),
+              const SizedBox(width: 12),
+              Flexible(child: Text(price, textAlign: TextAlign.end, style: TextStyle(color: AppColors.cyan, fontSize: 18, fontWeight: FontWeight.w600))),
             ],
           ),
           const SizedBox(height: 4),
@@ -306,7 +304,9 @@ class _PlanCard extends StatelessWidget {
             )),
           ],
           const SizedBox(height: 16),
-          if (isFree)
+          if (isFree && [minutesLabel, ...features].any((f) => f.toLowerCase().contains('new account')))
+            const SizedBox.shrink()
+          else if (isFree)
             Text('Given once to every new account', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600))
           else
           SizedBox(

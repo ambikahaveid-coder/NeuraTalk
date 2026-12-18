@@ -111,7 +111,7 @@ class _BusinessPaymentsScreenState extends State<BusinessPaymentsScreen> {
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                       leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.account_balance_outlined, color: AppColors.cyan)),
-                      title: Text(_settings == null ? 'Add your UPI ID' : '${_settings!['upiId']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                      title: Text(_settings == null ? 'Add your UPI ID' : '${_settings!['upiId']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                       subtitle: Text(_settings == null ? 'Needed before you can ask customers to pay' : 'Shown as ${_settings!['payeeName']}', style: TextStyle(color: AppColors.textSecondary)),
                       trailing: Icon(Icons.edit_outlined, color: AppColors.textMuted),
                       onTap: () async {
@@ -133,12 +133,12 @@ class _BusinessPaymentsScreenState extends State<BusinessPaymentsScreen> {
                       child: Row(children: [
                         Expanded(child: NtCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('Received', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-                          Text(rupeesText(received), style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+                          Text(rupeesText(received), style: TextStyle(color: AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
                         ]))),
                         const SizedBox(width: 12),
                         Expanded(child: NtCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('To check', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-                          Text('$toCheck', style: TextStyle(color: toCheck > 0 ? AppColors.orange : AppColors.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+                          Text('$toCheck', style: TextStyle(color: toCheck > 0 ? AppColors.orange : AppColors.ink, fontSize: 20, fontWeight: FontWeight.w600)),
                         ]))),
                       ]),
                     ),
@@ -148,7 +148,7 @@ class _BusinessPaymentsScreenState extends State<BusinessPaymentsScreen> {
                     for (final p in _requests)
                       ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                        title: Text('${rupeesText(p['amountPaise'] as num)} · ${p['customerName'] ?? 'Customer'}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                        title: Text('${rupeesText(p['amountPaise'] as num)} · ${p['customerName'] ?? 'Customer'}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                         subtitle: Text(
                           [
                             _label[p['status']] ?? p['status'],

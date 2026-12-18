@@ -85,7 +85,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
       final diff = DateTime(now.year, now.month, now.day).difference(DateTime(dt.year, dt.month, dt.day)).inDays;
       if (diff == 0) {
         final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-        return '$hour12:${dt.minute.toString().padLeft(2, '0')} ${dt.hour < 12 ? 'am' : 'pm'}';
+        return '$hour12:${dt.minute.toString().padLeft(2, '0')} ${dt.hour < 12 ? 'AM' : 'PM'}';
       }
       if (diff == 1) return 'Yesterday';
       if (diff < 7) return const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][dt.weekday - 1];
@@ -236,7 +236,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
             : Text(_showLocked ? 'Locked chats' : _showArchived ? 'Archived' : widget.title),
         leading: _mainList
             ? null
-            : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() { _showArchived = false; _showLocked = false; })),
+            : IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Back', onPressed: () => setState(() { _showArchived = false; _showLocked = false; })),
         actions: [
           // Neura AI is reached from the search box ("Ask Neura AI") and the AI
           // tab; no separate header button or card here (one entry, not four).
@@ -257,9 +257,6 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UserDiscoveryScreen())),
               backgroundColor: AppColors.cyan,
               foregroundColor: AppColors.onAccent,
-              elevation: 0,
-              highlightElevation: 0,
-              shape: const CircleBorder(),
               child: const Icon(Icons.add_comment_outlined),
             )
           : null,
@@ -282,7 +279,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
                       if (_mainList && ChatLock.instance.count > 0 && _query.isEmpty && _filter == _Filter.all)
                         ListTile(
                           leading: CircleAvatar(backgroundColor: AppColors.blueTint, child: Icon(Icons.lock_outline, color: AppColors.cyan)),
-                          title: Text('Locked chats', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700)),
+                          title: Text('Locked chats', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
                           subtitle: Text('Open with your secret code', style: TextStyle(color: AppColors.textSecondary)),
                           onTap: () async {
                             if (await ChatLock.instance.verify(context) && mounted) setState(() => _showLocked = true);
@@ -382,15 +379,16 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
     final unread = _unreadChats(provider);
     Widget chip(_Filter f, String label, {IconData? icon, int? count}) {
       final selected = _filter == f;
-      final fg = selected ? AppColors.onAccent : AppColors.ink;
+      // Selected = light tint + blue text (as WhatsApp/Arattai), not a solid block.
+      final fg = selected ? (AppColors.isDark ? AppColors.cyan : AppColors.cyanDark) : AppColors.textSecondary;
       return Padding(
         padding: const EdgeInsets.only(right: 8),
         child: Semantics(
           selected: selected,
           button: true,
           child: Material(
-            color: selected ? AppColors.cyan : AppColors.surface,
-            shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.cyan : AppColors.border)),
+            color: selected ? AppColors.blueTint : AppColors.surface,
+            shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.blueTint : AppColors.border)),
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: () => setState(() => _filter = f),
@@ -398,10 +396,10 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (icon != null) ...[Icon(icon, size: 17, color: selected ? fg : AppColors.textSecondary), const SizedBox(width: 6)],
-                  Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+                  Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
                   if (count != null && count > 0) ...[
                     const SizedBox(width: 6),
-                    Text(count > 99 ? '99+' : '$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text(count > 99 ? '99+' : '$count', style: TextStyle(color: selected ? fg : AppColors.cyanDark, fontSize: 14, fontWeight: FontWeight.w500)),
                   ],
                 ]),
               ),
@@ -444,7 +442,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
       child: Column(children: [
         Icon(icon, size: 40, color: AppColors.textMuted),
         const SizedBox(height: 12),
-        Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+        Text(title, textAlign: TextAlign.center, style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w600)),
         if (message.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(message, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
@@ -463,7 +461,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
               child: Icon(Icons.forum_outlined, color: AppColors.cyan, size: 40),
             ),
             const SizedBox(height: 20),
-            Text('No conversations yet', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('No conversations yet', style: TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text('Find someone on NeuraTalk to start chatting', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary, fontSize: 15)),
             const SizedBox(height: 24),
@@ -480,7 +478,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
         constraints: const BoxConstraints(minWidth: 22),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(color: muted ? AppColors.textMuted : AppColors.cyan, borderRadius: BorderRadius.circular(11)),
-        child: Text(unread > 99 ? '99+' : '$unread', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.onAccent, fontSize: 12, fontWeight: FontWeight.w700)),
+        child: Text(unread > 99 ? '99+' : '$unread', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.onAccent, fontSize: 12, fontWeight: FontWeight.w600)),
       );
 
   /// One chat row: avatar, name + time, preview + badge.
@@ -523,7 +521,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
   }
 
   Text _nameText(String name, int unread) => Text(name,
-      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600));
+      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w500));
 
   Text _previewText(String text, int unread) => Text(text,
       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: unread > 0 ? AppColors.textPrimary : AppColors.textSecondary, fontSize: NtType.secondary));

@@ -105,3 +105,35 @@ InputDecoration ntComposerDecoration(String hint) => InputDecoration(
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
     );
+
+/// Time + delivery ticks under a message, the same in every chat:
+/// clock = sending, one tick = sent, two grey = delivered, two blue = read.
+/// "Not delivered" stays in words because the sender has to act on it.
+class NtMessageMeta extends StatelessWidget {
+  final String text;
+  final String? status;
+  const NtMessageMeta({super.key, required this.text, this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = status == 'failed';
+    final style = TextStyle(color: failed ? AppColors.orange : AppColors.textMuted, fontSize: 11.5);
+    final icon = switch (status) {
+      'queued' => Icons.schedule,
+      'sent' => Icons.done,
+      'delivered' || 'read' || 'played' => Icons.done_all,
+      _ => null,
+    };
+    final label = switch (status) {
+      'queued' => 'Sending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'read' => 'Read', 'played' => 'Played', _ => null,
+    };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Text(failed ? '$text · Not delivered' : text, style: style)),
+      if (icon != null) ...[
+        const SizedBox(width: 3),
+        Icon(icon, size: 15, semanticLabel: label,
+            color: status == 'read' || status == 'played' ? AppColors.cyan : AppColors.textMuted),
+      ],
+    ]);
+  }
+}
