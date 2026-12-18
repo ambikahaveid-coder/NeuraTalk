@@ -9,7 +9,12 @@
 //
 // Usage: node scripts/aws-target-deploy.cjs [--skip-migrate]
 // Env:   AWS_PROFILE (default neuratalk-target), AWS_REGION (default ap-southeast-2),
-//        PUBLIC_BASE_URL (default http://<load balancer DNS>)
+//        PUBLIC_BASE_URL (default http://<load balancer DNS>),
+//        NT_STACK (default neuratalk-target = production). Any other value, e.g.
+//        neuratalk-staging, deploys to that separate stack in staging mode:
+//        NEURATALK_ENV=staging (LiveKit refused unless LIVEKIT_ALLOWED_HOSTS in
+//        <stack>/PROVIDERS names it), 2 app instances, and IMAGE_TAG images are
+//        read from the production image repository (same code, nothing copied).
 "use strict";
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -18,10 +23,13 @@ const path = require("path");
 
 const PROFILE = process.env.AWS_PROFILE || "neuratalk-target";
 const REGION = process.env.AWS_REGION || "ap-southeast-2";
-const STACK = "neuratalk-target";
-const CLUSTER = "neuratalk-target";
-const SERVICE = "neuratalk-target";
-const FAMILY = "neuratalk-target";
+const PROD_STACK = "neuratalk-target";
+const STACK = process.env.NT_STACK || PROD_STACK;
+const STAGING = STACK !== PROD_STACK;
+const CLUSTER = STACK;
+const SERVICE = STACK;
+const FAMILY = STACK;
+const DESIRED_COUNT = STAGING ? "2" : "1";
 const skipMigrate = process.argv.includes("--skip-migrate");
 
 function aws(args, { json = true, input } = {}) {
@@ -49,12 +57,17 @@ async function main() {
   const providerKeys = Object.keys(
     JSON.parse(aws(["secretsmanager", "get-secret-value", "--secret-id", providers.ARN]).SecretString),
   );
+  if (STAGING && !providerKeys.includes("LIVEKIT_ALLOWED_HOSTS")) {
+    throw new Error(`${STACK}/PROVIDERS must contain LIVEKIT_ALLOWED_HOSTS naming the staging LiveKit host only.`);
+  }
+  console.log(`Target stack: ${STACK}${STAGING ? " (STAGING)" : " (PRODUCTION)"}`);
   const baseUrl = process.env.PUBLIC_BASE_URL || `http://${o.LoadBalancerDnsName}`;
   const sha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   // IMAGE_TAG: use images already in ECR (built by the GitHub workflow
   // build-aws-target-images.yml) instead of pushing local ones.
   const prebuilt = process.env.IMAGE_TAG;
   const tag = prebuilt || `${sha.slice(0, 12)}-${Date.now()}`;
+  if (STAGING && !prebuilt) throw new Error("Staging deploys use IMAGE_TAG (images built by GitHub into the production repository).");
 
   // The task execution role must be able to read the provider secret.
   const execRoleName = o.TaskExecutionRoleArn.split("/").pop();
@@ -70,9 +83,11 @@ async function main() {
     { json: false },
   );
 
+  // Staging runs the exact images GitHub built into the production repository.
+  const repoUri = STAGING ? o.EcrRepositoryUri.replace(/\/[^/]+$/, `/${PROD_STACK}`) : o.EcrRepositoryUri;
   if (prebuilt) {
-    console.log(`\n== Using prebuilt images ${o.EcrRepositoryUri}:${tag}`);
-    aws(["ecr", "describe-images", "--repository-name", "neuratalk-target", "--image-ids", `imageTag=${tag}`, `imageTag=${tag}-migrate`]);
+    console.log(`\n== Using prebuilt images ${repoUri}:${tag}`);
+    aws(["ecr", "describe-images", "--repository-name", PROD_STACK, "--image-ids", `imageTag=${tag}`, `imageTag=${tag}-migrate`]);
   } else {
     console.log(`\n== Pushing images ${o.EcrRepositoryUri}:${tag}`);
     const registry = o.EcrRepositoryUri.split("/")[0];
@@ -110,7 +125,7 @@ async function main() {
         taskRoleArn: o.TaskRoleArn,
         containerDefinitions: [{
           name: "neuratalk",
-          image: `${o.EcrRepositoryUri}:${tag}-migrate`,
+          image: `${repoUri}:${tag}-migrate`,
           essential: true,
           environment: [{ name: "APP_DATABASE_USER", value: "neuratalk_app" }],
           secrets: [
@@ -143,6 +158,7 @@ async function main() {
   console.log("\n== Deploying application");
   const env = {
     NODE_ENV: "production",
+    NEURATALK_ENV: STAGING ? "staging" : "production",
     PORT: "5000",
     AWS_REGION: REGION,
     APP_BASE_URL: baseUrl,
@@ -166,7 +182,7 @@ async function main() {
       taskRoleArn: o.TaskRoleArn,
       containerDefinitions: [{
         name: "neuratalk",
-        image: `${o.EcrRepositoryUri}:${tag}`,
+        image: `${repoUri}:${tag}`,
         essential: true,
         portMappings: [{ containerPort: 5000, protocol: "tcp" }],
         environment: Object.entries(env).map(([name, value]) => ({ name, value })),
@@ -187,11 +203,11 @@ async function main() {
 
   const existing = aws(["ecs", "describe-services", "--cluster", CLUSTER, "--services", SERVICE]).services?.[0];
   if (existing?.status === "ACTIVE") {
-    aws(["ecs", "update-service", "--cluster", CLUSTER, "--service", SERVICE, "--task-definition", appDef, "--desired-count", "1"]);
+    aws(["ecs", "update-service", "--cluster", CLUSTER, "--service", SERVICE, "--task-definition", appDef, "--desired-count", DESIRED_COUNT]);
   } else {
     aws([
       "ecs", "create-service", "--cluster", CLUSTER, "--service-name", SERVICE,
-      "--task-definition", appDef, "--desired-count", "1", "--launch-type", "FARGATE",
+      "--task-definition", appDef, "--desired-count", DESIRED_COUNT, "--launch-type", "FARGATE",
       "--deployment-configuration", "maximumPercent=200,minimumHealthyPercent=100,deploymentCircuitBreaker={enable=true,rollback=true}",
       "--health-check-grace-period-seconds", "90",
       "--network-configuration", tmpJson("net", network),

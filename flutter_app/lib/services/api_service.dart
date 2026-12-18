@@ -5,7 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiService {
-  static const String baseUrl = 'https://neuratalk.in';
+  // Staging builds pass --dart-define=API_BASE_URL=https://staging.neuratalk.in;
+  // release builds leave it unset and talk to production.
+  static const String baseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://neuratalk.in');
   static const String _secureTokenKey = 'auth_token';
   // Legacy plaintext key the token used to be stored under. Only ever read
   // once, during the one-time migration in init() — never written to again.
