@@ -21,6 +21,7 @@ export interface BusinessThread {
   businessId: number;
   businessName: string;
   logoUrl: string | null;
+  verified?: boolean;
   lastMessage: { content: string; createdAt: string | null; fromBusiness: boolean } | null;
   unreadCount: number;
 }
@@ -162,7 +163,10 @@ export default function BusinessMessagesPage() {
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className={`truncate ${thread.unreadCount ? "font-semibold" : "font-medium"}`}>{thread.businessName}</span>
+                      <span className={`min-w-0 flex items-center gap-1 ${thread.unreadCount ? "font-semibold" : "font-medium"}`}>
+                        <span className="truncate">{thread.businessName}</span>
+                        {thread.verified && <BadgeCheck className="w-4 h-4 text-primary shrink-0" aria-label="Verified" />}
+                      </span>
                       <span className="text-xs text-muted-foreground shrink-0">{formatWhen(thread.lastMessage?.createdAt)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
