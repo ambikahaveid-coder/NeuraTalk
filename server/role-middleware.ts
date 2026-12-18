@@ -40,6 +40,8 @@ export interface AuthenticatedUser {
   phone: string | null;
   avatarUrl: string | null;
   preferredLanguage?: string | null;
+  /** Language spoken on calls; null = follow preferredLanguage when voice-ready. */
+  callLanguage?: string | null;
   pushNotificationsEnabled?: boolean;
   translationEnabled?: boolean;
   role: string;
@@ -507,6 +509,40 @@ export async function cleanupExpiredSessions(): Promise<number> {
 }
 
 /**
+ * The login session behind a stream ticket. The ticket is used up here
+ * (single use); the session must still exist, be unexpired, belong to the
+ * same user, not be revoked and match the requested tenant.
+ * The ticket value is never logged.
+ */
+async function sessionFromSseTicket(
+  ticket: string,
+  streamPath: string,
+  options?: SessionValidationOptions,
+): Promise<Awaited<ReturnType<typeof getSessionDetails>>> {
+  try {
+    const { consumeSseTicket } = await import("./modules/calls/sse-ticket");
+    const claim = await consumeSseTicket(ticket, streamPath);
+    if (!claim) return null;
+    const session = await db.query.userSessions.findFirst({
+      where: and(
+        eq(userSessions.id, claim.sessionId),
+        eq(userSessions.userId, claim.userId),
+        gt(userSessions.expiresAt, new Date()),
+      ),
+    });
+    if (!session) return null;
+    const { isTokenRevoked } = await import("./session-management");
+    if (session.token && isTokenRevoked(session.token)) return null;
+    if (options?.requestedTenantId && session.organizationId && session.organizationId !== options.requestedTenantId) return null;
+    if (options?.requestedTenantSlug && session.tenantSlug && session.tenantSlug !== options.requestedTenantSlug) return null;
+    return session;
+  } catch (error) {
+    logger.error("Session", "Failed to check stream ticket", error as Error);
+    return null;
+  }
+}
+
+/**
  * Load user from session/token into request
  * This is the base authentication middleware
  *
@@ -543,20 +579,28 @@ export async function loadUser(
       /^\/api\/business\/\d+\/conversations\/stream$/,
     ];
     const matchesSseQueryAuthPath = SSE_QUERY_AUTH_PATHS.has(req.path) || SSE_QUERY_AUTH_PATTERNS.some((pattern) => pattern.test(req.path));
-    const queryAuth = matchesSseQueryAuthPath && typeof req.query?.auth === "string"
-      ? req.query.auth
-      : null;
-    const authHeader = queryAuth
-      ? `Bearer ${queryAuth}`
-      : req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      next();
-      return;
-    }
-
-    const token = authHeader.slice(7);
+    // These streams open with a short single-use ticket bound to the stream
+    // (POST /api/realtime/stream-ticket), not the login token. The old
+    // ?auth=<login token> form is refused unless SSE_LEGACY_QUERY_TOKEN=allow
+    // (an emergency rollback lever only: it puts login tokens back in URLs).
     const requestedBinding = extractRequestedTenantBinding(req);
-    const session = await getSessionDetails(token, requestedBinding);
+    let session: Awaited<ReturnType<typeof getSessionDetails>> = null;
+    if (matchesSseQueryAuthPath && typeof req.query?.ticket === "string") {
+      session = await sessionFromSseTicket(req.query.ticket, req.path, requestedBinding);
+    } else {
+      const allowQueryToken = matchesSseQueryAuthPath && process.env.SSE_LEGACY_QUERY_TOKEN === "allow";
+      const queryAuth = allowQueryToken && typeof req.query?.auth === "string"
+        ? req.query.auth
+        : null;
+      const authHeader = queryAuth
+        ? `Bearer ${queryAuth}`
+        : req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        next();
+        return;
+      }
+      session = await getSessionDetails(authHeader.slice(7), requestedBinding);
+    }
 
     if (!session) {
       next();
@@ -598,6 +642,7 @@ export async function loadUser(
       phone: user.phone,
       avatarUrl: user.avatarUrl,
       preferredLanguage: user.preferredLanguage,
+      callLanguage: (user as { callLanguage?: string | null }).callLanguage ?? null,
       pushNotificationsEnabled: user.pushNotificationsEnabled,
       translationEnabled: user.translationEnabled,
       role: user.role,
@@ -644,6 +689,7 @@ export async function buildApiActorUser(userId: number): Promise<Request["user"]
     phone: user.phone,
     avatarUrl: user.avatarUrl,
     preferredLanguage: user.preferredLanguage,
+    callLanguage: (user as { callLanguage?: string | null }).callLanguage ?? null,
     pushNotificationsEnabled: user.pushNotificationsEnabled,
     translationEnabled: user.translationEnabled,
     role: user.role,

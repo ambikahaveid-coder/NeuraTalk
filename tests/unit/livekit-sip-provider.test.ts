@@ -21,6 +21,18 @@ describe("LiveKit SIP provider", () => {
     process.env.LIVEKIT_URL = "wss://example.livekit.cloud";
     process.env.LIVEKIT_API_KEY = "k";
     process.env.LIVEKIT_API_SECRET = "s";
+    // The SDK is faked above (no network). Tests run as NEURATALK "test", where
+    // only local or explicitly listed LiveKit hosts may be used.
+    process.env.LIVEKIT_ALLOWED_HOSTS = "example.livekit.cloud";
+  });
+
+  it("refuses a LiveKit host that isn't local or listed (test/local safety guard)", async () => {
+    delete process.env.LIVEKIT_ALLOWED_HOSTS;
+    process.env.LIVEKIT_URL = "wss://someone-elses-project.livekit.cloud";
+    const mod = await import("../../server/pstn/livekit-sip");
+    mod.setLiveKitOutboundTrunkId("ST_out");
+    await expect(new mod.LiveKitSipProvider().initiateCall({ to: "+919876543210", from: "", callbackUrl: "", internalCallId: "call-x" })).rejects.toThrow();
+    expect(createSipParticipant).not.toHaveBeenCalled();
   });
 
   it("refuses to dial when no outbound trunk is connected", async () => {

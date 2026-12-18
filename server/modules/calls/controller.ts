@@ -3,6 +3,7 @@
  * Validates input, delegates to service, maps result to HTTP.
  */
 
+import { callLanguageRequiredBody, firstNonVoiceLanguage, isCallLanguageRequired, languageForInitiator } from "../../call-language";
 import { zodMessage } from "../zod-message";
 import type { Request, Response } from "express";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
@@ -54,7 +55,7 @@ import { CALL_STATUS, PERMISSIONS, bridgedCalls, users } from "@shared/schema";
 import { normalizePhoneNumber } from "@shared/phone";
 import { isBlocked } from "../../blocking";
 import * as svc from "./service";
-import { logSetupLatency as logConnectStageLatency, elapsedMs as connectElapsedMs } from "./smart-router";
+import { logSetupLatency as logConnectStageLatency, elapsedMs as connectElapsedMs, readSmartCallForRing } from "./smart-router";
 import { getMetricsSnapshot, getVoiceMetricsSnapshot } from "./metrics";
 import {
   isTerminalSmartCallState,
@@ -67,7 +68,8 @@ import {
   buildUnifiedSessionFromSmartCall,
 } from "./session-view";
 import { isPSTNAvailable } from "../../pstn/registry";
-import { subscribeToRemoteIncomingCalls } from "../messaging/realtime";
+import { openIncomingStream } from "./incoming-stream";
+import { INCOMING_CALLS_STREAM, issueSseTicket, ticketStreamPath } from "./sse-ticket";
 import { isLegacyTwilioBridgeEnabled } from "../../call-platform-config";
 import { verifyWebhook as verifyLiveKitWebhook } from "../../livekit-service";
 
@@ -89,6 +91,9 @@ const initiateSchema = z.object({
   enableRecording: z.boolean().optional(),
   // From the business app, calling a customer: the customer sees the business name.
   asBusiness: z.boolean().optional(),
+  // Sent by clients that can show a call-language picker. They get
+  // CALL_LANGUAGE_REQUIRED (409) instead of a call in auto-detect.
+  callLanguageAware: z.boolean().optional(),
 });
 
 function mapMsg91StatusToSmartState(providerStatus: string): typeof SMART_CALL_STATE[keyof typeof SMART_CALL_STATE] | null {
@@ -365,6 +370,9 @@ function sendAccessDenied(res: Response) {
 }
 
 function respondWithInitiateError(res: Response, error: unknown) {
+  if (isCallLanguageRequired(error)) {
+    return res.status(409).json(callLanguageRequiredBody((error as any).offending));
+  }
   const message = error instanceof Error ? error.message : String(error || "Call initiate failed");
 
   if (message.includes("LIVEKIT_UNAVAILABLE") || message.includes("livekit timed out") || message.includes("livekit-control-plane")) {
@@ -488,6 +496,7 @@ export async function initiate(req: Request, res: Response) {
       callerNumber: (user as any).phone || "",
       calleeIdentifier: parsed.data.calleeIdentifier,
       callerLanguage: parsed.data.myLanguage,
+      callLanguageAware: parsed.data.callLanguageAware === true,
       calleeLanguage: parsed.data.theirLanguage,
       translationEnabled: parsed.data.translationEnabled,
       callerTranslationMode: parsed.data.translationEnabled === false ? "off" : parsed.data.translationMode,
@@ -574,27 +583,30 @@ function conferenceResponse(
 
 export async function conference(req: Request, res: Response) {
   try {
-    const { hostLanguage, participantIds, title, callType } = req.body as {
+    const { hostLanguage: requestedHostLanguage, participantIds, title, callType, callLanguageAware } = req.body as {
       hostLanguage?: string;
       participantIds: string[];
       title?: string;
       callType?: string;
+      callLanguageAware?: boolean;
     };
     if (!Array.isArray(participantIds)) {
       return res.status(400).json({ message: "participantIds required" });
     }
     const user = req.user!;
     const type = callType === "video" ? "video" : "voice";
+    const hostLanguage = languageForInitiator(user, requestedHostLanguage, callLanguageAware === true);
     const result = await svc.initiateConference({
       hostId: String(user.id),
       hostUsername: user.displayName?.trim() || user.username,
-      hostLanguage: hostLanguage || "auto",
+      hostLanguage,
       participantIds,
       title,
       callType: type,
     });
-    res.json(conferenceResponse(user, result, { participantIds, title, hostLanguage: hostLanguage || "auto", callType: type }));
+    res.json(conferenceResponse(user, result, { participantIds, title, hostLanguage, callType: type }));
   } catch (e: any) {
+    if (isCallLanguageRequired(e)) return res.status(409).json(callLanguageRequiredBody(e.offending));
     logger.error("CallConference", `Failed: ${e?.message}`, e);
     res.status(500).json({ message: e?.message ?? "Conference failed" });
   }
@@ -631,7 +643,7 @@ export async function groupCall(req: Request, res: Response) {
           : `Group calls support up to ${GROUP_CALL_MAX_OTHERS.voice + 1} people.`,
       });
     }
-    const hostLanguage = String(user.preferredLanguage || "auto").toLowerCase();
+    const hostLanguage = languageForInitiator(user, null, req.body?.callLanguageAware === true);
     const result = await svc.initiateConference({
       hostId: String(user.id),
       hostUsername: user.displayName?.trim() || user.username,
@@ -642,6 +654,7 @@ export async function groupCall(req: Request, res: Response) {
     });
     res.json(conferenceResponse(user, result, { participantIds, title: group.name, hostLanguage, callType: type, groupId }));
   } catch (e: any) {
+    if (isCallLanguageRequired(e)) return res.status(409).json(callLanguageRequiredBody(e.offending));
     logger.error("GroupCall", `Failed: ${e?.message}`, e);
     const busy = e?.message === "CONCURRENT_CALL_RESTRICTED";
     res.status(busy ? 409 : e?.message === "PAYMENT_REQUIRED" || e?.message === "INSUFFICIENT_BALANCE" ? 402 : 500)
@@ -846,6 +859,12 @@ export async function connect(req: Request, res: Response) {
       logConnectStageLatency(rawCallId, call?.joinMethod ?? "pending", "connect_call_lookup", connectElapsedMs(lookupStartNs));
       if (!call) return res.status(404).json({ error: "Call not found" });
       if (!canAccessSmartCall(req.user!, call)) return sendAccessDenied(res);
+      // A call that has already ended can't be joined (e.g. answered from the
+      // lock screen after the caller hung up): say so plainly, no room token.
+      const currentState = normalizeSmartCallState(call.status);
+      if (currentState && isTerminalSmartCallState(currentState)) {
+        return res.status(409).json({ error: "This call has ended.", code: "CALL_ENDED" });
+      }
       // The AI assistant already answered for the callee, who now picks up
       // themselves: no state change -- they join, and the assistant steps aside.
       const meta = (call.metadata ?? {}) as Record<string, unknown>;
@@ -869,6 +888,13 @@ export async function connect(req: Request, res: Response) {
         });
       } catch (error: any) {
         logConnectStageLatency(rawCallId, call.joinMethod, "connect_state_transition", connectElapsedMs(transitionStartNs), { success: false });
+        // Lost a race with the hang-up (the transition re-checks the latest
+        // state atomically): tell the app plainly that the call is over.
+        const latest = await svc.getSmartCall(rawCallId).catch(() => null);
+        const latestState = normalizeSmartCallState(latest?.status);
+        if (!latest || (latestState && isTerminalSmartCallState(latestState))) {
+          return res.status(409).json({ error: "This call has ended.", code: "CALL_ENDED" });
+        }
         return res.status(409).json({ error: error?.message ?? "Invalid call transition" });
       }
       // updateSmartCallStatus() covers persistence (mutateSmartCall) and, for
@@ -999,7 +1025,7 @@ export async function reject(req: Request, res: Response) {
 // person answers from the lock screen (does not depend on the read-once queue).
 export async function incomingById(req: Request, res: Response) {
   const entry = await svc.getIncomingCallForCallee(String(req.user!.id), String(req.params.callId));
-  if (!entry) return res.status(404).json({ error: "This call is no longer ringing for you" });
+  if (!entry) return res.status(404).json({ error: "This call is no longer ringing for you", code: "CALL_NOT_RINGING" });
   res.json({ incoming: entry });
 }
 
@@ -1008,47 +1034,41 @@ export async function incoming(req: Request, res: Response) {
   res.json({ incoming: next });
 }
 
-// SSE endpoint — client keeps this connection open, server pushes instantly when call arrives
-// Falls back to polling gracefully if SSE disconnects
+// SSE endpoint: the page keeps this open and the server pushes rings and
+// "call ended" notices (see incoming-stream.ts). The page falls back to polling.
 export async function incomingStream(req: Request, res: Response) {
-  const userId = String(req.user!.id);
+  await openIncomingStream(req, res);
+}
 
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-  res.setHeader("X-Accel-Buffering", "no"); // disable nginx buffering
-  res.flushHeaders();
-
-  // Send any already-queued call immediately on connect
-  const pending = await svc.popIncomingCall(userId).catch(() => null);
-  if (pending) {
-    res.write(`data: ${JSON.stringify({ incoming: pending })}\n\n`);
-  } else {
-    res.write(`: connected\n\n`); // comment keeps connection alive
+// A short, single-use ticket for opening one live-update stream (EventSource
+// can't send the Authorization header, and the login token must not go in a URL).
+async function sendStreamTicket(req: Request, res: Response, stream: string) {
+  const sessionId = req.user?.sessionId;
+  if (!sessionId) {
+    return res.status(403).json({ error: "Sign in again to get live updates here.", code: "SESSION_REQUIRED" });
   }
+  try {
+    const { ticket, expiresInSeconds } = await issueSseTicket(req.user!.id, sessionId, stream);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ticket, expiresInSeconds });
+  } catch (error) {
+    logger.error("Calls", "Could not issue stream ticket", error as Error);
+    res.status(503).json({ error: "Could not start live updates. Try again.", code: "TICKET_UNAVAILABLE" });
+  }
+}
 
-  const heartbeat = setInterval(() => {
-    if (!res.writableEnded) res.write(`: heartbeat\n\n`);
-  }, 25_000);
+export async function incomingStreamTicket(req: Request, res: Response) {
+  return sendStreamTicket(req, res, INCOMING_CALLS_STREAM);
+}
 
-  const onIncoming = (entry: unknown) => {
-    if (!res.writableEnded) {
-      res.write(`data: ${JSON.stringify({ incoming: entry })}\n\n`);
-    }
-  };
-
-  svc.incomingCallBus.on(`incoming:${userId}`, onIncoming);
-  // Calls created on another server instance arrive through Redis.
-  const unsubscribeRemote = subscribeToRemoteIncomingCalls(userId, onIncoming);
-
-  const cleanup = () => {
-    clearInterval(heartbeat);
-    svc.incomingCallBus.off(`incoming:${userId}`, onIncoming);
-    unsubscribeRemote();
-  };
-
-  req.on("close", cleanup);
-  req.on("error", cleanup);
+// POST /api/realtime/stream-ticket { stream: "/api/personal-chats/stream" | ... }
+// Who may read the stream is still checked by the stream's own route.
+export async function streamTicket(req: Request, res: Response) {
+  const stream = ticketStreamPath(req.body?.stream);
+  if (!stream) {
+    return res.status(400).json({ error: "Unknown live-update stream.", code: "INVALID_STREAM" });
+  }
+  return sendStreamTicket(req, res, stream);
 }
 
 function verifyMsg91WebhookSignature(req: Request): boolean {
@@ -1234,6 +1254,23 @@ export async function msg91VoiceWebhook(req: Request, res: Response) {
  * complement to the stale-media watchdog: it ends the call and finalizes
  * billing immediately instead of waiting for the poll interval.
  */
+async function enforceEndedCallRoom(callId: string, identity: string): Promise<void> {
+  try {
+    const record = await readSmartCallForRing(callId);
+    const state = normalizeSmartCallState(record?.status);
+    const over = !record || (state !== null && isTerminalSmartCallState(state));
+    if (!over) return;
+    const { removeParticipant, endCallRoom } = await import("../../livekit-service");
+    logger.warn("LiveKitWebhook", `join into ended call ${callId} refused: removing participant`, { callId, status: record?.status ?? "missing" });
+    await removeParticipant(callId, identity).catch(() => undefined);
+    await endCallRoom(callId).catch(() => undefined);
+  } catch (error) {
+    // Couldn't read the call (Redis trouble): leave the participant; the
+    // room still empties when the call is cleaned up.
+    logger.warn("LiveKitWebhook", `ended-call join check failed for ${callId}: ${String(error)}`);
+  }
+}
+
 export async function livekitWebhook(req: Request, res: Response) {
   try {
     const rawBody = req.rawBody instanceof Buffer ? req.rawBody.toString("utf8") : JSON.stringify(req.body);
@@ -1256,6 +1293,13 @@ export async function livekitWebhook(req: Request, res: Response) {
 
     const callId = event.room?.name;
     if (callId && svc.isSmartCallId(callId)) {
+      if (event.event === "participant_joined" && event.participant?.identity) {
+        // A room pass can't be revoked once issued (it is valid for its TTL),
+        // so a pass handed out just before a hang-up could still be used to
+        // join. The join itself is checked here: someone who joins the room
+        // of a call that is over is removed, and the room closed.
+        await enforceEndedCallRoom(callId, event.participant.identity);
+      }
       if (event.event === "room_finished") {
         await svc.endCallById(callId, "room_finished").catch((error) => {
           logger.warn("LiveKitWebhook", `endCallById failed for ${callId}: ${String(error)}`);
@@ -2102,6 +2146,12 @@ export async function translate(req: Request, res: Response) {
       res.status(400).json({ error: "Missing required fields: audio, sourceLanguage, targetLanguage" });
       return;
     }
+    // Spoken call translation: text-only languages are refused (server/call-language.ts).
+    const notVoiceReady = firstNonVoiceLanguage(sourceLanguage, targetLanguage);
+    if (notVoiceReady) {
+      res.status(409).json(callLanguageRequiredBody(notVoiceReady));
+      return;
+    }
 
     const pipelineStart = Date.now();
 
@@ -2375,6 +2425,11 @@ export async function translateNatural(req: Request, res: Response) {
 
     if (!audio || !sourceLanguage || !targetLanguage) {
       res.status(400).json({ error: "Missing required fields" });
+      return;
+    }
+    const notVoiceReady = firstNonVoiceLanguage(sourceLanguage, targetLanguage);
+    if (notVoiceReady) {
+      res.status(409).json(callLanguageRequiredBody(notVoiceReady));
       return;
     }
 

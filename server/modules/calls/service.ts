@@ -22,6 +22,9 @@ import {
   isActiveSmartCall as routerIsActiveSmartCall,
   resolveCalleeForTransfer as routerResolveCalleeForTransfer,
   setCallHold as routerSetCallHold,
+  readSmartCallForRing,
+  getCallSideInfo as routerGetCallSideInfo,
+  smartCallEvents,
   type CallInitiateRequest,
   type CallInitiateResponse,
   type SmartCallRecord,
@@ -31,11 +34,13 @@ import { storage } from "../../storage";
 import { db } from "../../db";
 import { getRedisClient } from "../../redis";
 import { logger } from "../../observability";
-import { publishIncomingCallEvent } from "../messaging/realtime";
+import { publishIncomingCallCancel, publishIncomingCallEvent } from "../messaging/realtime";
+import { SMART_CALL_STATE, isTerminalSmartCallState, normalizeSmartCallState } from "./lifecycle";
 import { registeredDevices, auditLogs, users } from "@shared/schema";
 import { eq, and, or, sql } from "drizzle-orm";
 import type { StrictBillingPlanConfig } from "../../billing-config";
 import type { ListenerTranslationMode } from "../../translation/translation-service";
+import { languageForOtherParty } from "../../call-language";
 
 // SSE notification bus — emits "incoming:<userId>" when a call arrives
 export const incomingCallBus = new EventEmitter();
@@ -180,38 +185,136 @@ async function removeIncomingCallFromRedis(userId: string, callId: string): Prom
 // queue above is read-once ("pop"): with the app, a lock-screen Accept and
 // a web tab all checking it, one of them took the entry and the device the
 // person actually answered on found nothing -- the call never connected.
+// Kept per person: a group call rings several people, and one shared
+// record per call used to hold only the last person rung.
 const INCOMING_BY_CALL_KEY_PREFIX = "incoming_call:";
 const incomingByCall = new Map<string, { userId: string; entry: IncomingCallEntry }>();
+const byCallKey = (callId: string, userId: string) => `${INCOMING_BY_CALL_KEY_PREFIX}${callId}:${userId}`;
 
 async function rememberIncomingCall(userId: string, entry: IncomingCallEntry): Promise<void> {
-  incomingByCall.set(entry.callId, { userId, entry });
+  const key = byCallKey(entry.callId, userId);
+  incomingByCall.set(key, { userId, entry });
   setTimeout(() => {
-    if (incomingByCall.get(entry.callId)?.entry === entry) incomingByCall.delete(entry.callId);
+    if (incomingByCall.get(key)?.entry === entry) incomingByCall.delete(key);
   }, INCOMING_TTL_MS * 2).unref?.();
   try {
-    await getRedisClient().set(`${INCOMING_BY_CALL_KEY_PREFIX}${entry.callId}`, JSON.stringify({ userId, entry }), "EX", INCOMING_QUEUE_TTL_SECONDS);
+    await getRedisClient().set(key, JSON.stringify({ userId, entry }), "EX", INCOMING_QUEUE_TTL_SECONDS);
   } catch (error) {
     logger.warn("CallsService", `incoming call record Redis write failed for ${entry.callId}: ${String(error)}`);
   }
 }
 
-/** The join details of a call ringing for this user (null if not theirs / expired). */
+/**
+ * Whether a call may still ring, from the call record (the authority):
+ * "over" once it ended -- or, for a 1:1 call, once it was answered (except
+ * by the person's AI assistant, which they can still take over from).
+ * "unavailable" when the record can't be read (Redis down): rings are then
+ * held back (fail closed). While Redis is down a call can't be created or
+ * answered anyway, so such a ring could only be a ghost.
+ * "unknown" for ids that aren't smart calls (older call paths): delivered as before.
+ */
+export type RingState = "ringing" | "over" | "unknown" | "unavailable";
+
+export async function getRingState(callId: string): Promise<RingState> {
+  if (!routerIsSmartCallId(callId)) return "unknown";
+  let record: SmartCallRecord | null;
+  try {
+    record = await readSmartCallForRing(callId);
+  } catch {
+    return "unavailable";
+  }
+  if (!record) return "over";
+  const state = normalizeSmartCallState(record.status);
+  if (!state) return "unknown";
+  if (isTerminalSmartCallState(state)) return "over";
+  if (record.joinMethod !== "conference" && (state === SMART_CALL_STATE.ANSWERED || state === SMART_CALL_STATE.ACTIVE)) {
+    const side = await routerGetCallSideInfo(callId).catch(() => ({} as Record<string, unknown>));
+    const answeredBy = (side as { answeredBy?: unknown }).answeredBy ?? (record.metadata as Record<string, unknown> | undefined)?.answeredBy;
+    return answeredBy === "assistant" ? "ringing" : "over";
+  }
+  return "ringing";
+}
+
+/** The join details of a call ringing for this user (null if not theirs, expired or over). */
 export async function getIncomingCallForCallee(userId: string, callId: string): Promise<IncomingCallEntry | null> {
-  let record = incomingByCall.get(callId) ?? null;
+  let record = incomingByCall.get(byCallKey(callId, userId)) ?? null;
   if (!record) {
     try {
-      const raw = await getRedisClient().get(`${INCOMING_BY_CALL_KEY_PREFIX}${callId}`);
+      const client = getRedisClient();
+      const raw = (await client.get(byCallKey(callId, userId)))
+        // Written by a server still running the previous version (one record per call).
+        ?? (await client.get(`${INCOMING_BY_CALL_KEY_PREFIX}${callId}`));
       record = raw ? JSON.parse(raw) : null;
     } catch {
       record = null;
     }
   }
   if (!record || record.userId !== userId) return null;
+  const state = await getRingState(callId);
+  if (state === "over" || state === "unavailable") return null;
   return record.entry;
 }
 
+// Who was rung for each call, so ending the call can un-ring all of them.
+const INCOMING_RECIPIENTS_KEY_PREFIX = "incoming_call_users:";
+const incomingRecipients = new Map<string, Set<string>>();
+
+async function rememberRecipient(callId: string, userId: string): Promise<void> {
+  const set = incomingRecipients.get(callId) ?? new Set<string>();
+  set.add(userId);
+  incomingRecipients.set(callId, set);
+  setTimeout(() => {
+    if (incomingRecipients.get(callId) === set) incomingRecipients.delete(callId);
+  }, INCOMING_QUEUE_TTL_SECONDS * 1000).unref?.();
+  try {
+    await getRedisClient().multi()
+      .sadd(`${INCOMING_RECIPIENTS_KEY_PREFIX}${callId}`, userId)
+      .expire(`${INCOMING_RECIPIENTS_KEY_PREFIX}${callId}`, INCOMING_QUEUE_TTL_SECONDS)
+      .exec();
+  } catch (error) {
+    logger.warn("CallsService", `incoming recipients Redis write failed for ${callId}: ${String(error)}`);
+  }
+}
+
+/**
+ * A call ended: remove its rings from every queue and lock-screen record,
+ * and tell open streams (here and on other instances) to stop ringing.
+ */
+export async function cancelIncomingRingsForCall(callId: string): Promise<string[]> {
+  const userIds = new Set(incomingRecipients.get(callId) ?? []);
+  incomingRecipients.delete(callId);
+  try {
+    const client = getRedisClient();
+    for (const u of await client.smembers(`${INCOMING_RECIPIENTS_KEY_PREFIX}${callId}`)) userIds.add(u);
+    await client.del(`${INCOMING_RECIPIENTS_KEY_PREFIX}${callId}`, `${INCOMING_BY_CALL_KEY_PREFIX}${callId}`);
+  } catch (error) {
+    logger.warn("CallsService", `incoming recipients Redis read failed for ${callId}: ${String(error)}`);
+  }
+  for (const userId of Array.from(userIds)) {
+    removeIncomingCallFromMemory(userId, callId);
+    incomingByCall.delete(byCallKey(callId, userId));
+    await removeIncomingCallFromRedis(userId, callId);
+    try {
+      await getRedisClient().del(byCallKey(callId, userId));
+    } catch {
+      // The ring state check still refuses an ended call.
+    }
+    incomingCallBus.emit(`cancel:${userId}`, callId);
+    publishIncomingCallCancel(userId, callId);
+  }
+  return Array.from(userIds);
+}
+
+smartCallEvents.on("call_terminal", (event: { callId?: string }) => {
+  if (!event?.callId) return;
+  void cancelIncomingRingsForCall(event.callId).catch((error) => {
+    logger.warn("CallsService", `cancel rings failed for ${event.callId}: ${String(error)}`);
+  });
+});
+
 export async function queueIncomingCall(userId: string, payload: Omit<IncomingCallEntry, "expiresAt">): Promise<void> {
   const entry: IncomingCallEntry = { ...payload, expiresAt: Date.now() + INCOMING_TTL_MS };
+  await rememberRecipient(entry.callId, userId);
   await rememberIncomingCall(userId, entry);
   const persisted = await queueIncomingCallInRedis(userId, entry);
   if (!persisted) {
@@ -219,6 +322,17 @@ export async function queueIncomingCall(userId: string, payload: Omit<IncomingCa
   } else {
     removeIncomingCallFromMemory(userId, entry.callId);
   }
+
+  // The caller may have hung up while this was being written: then the
+  // end-of-call clean-up already ran, so undo this ring instead of sending it.
+  const ringState = await getRingState(entry.callId);
+  if (ringState === "over") {
+    await cancelIncomingRingsForCall(entry.callId);
+    return;
+  }
+  // Call record unreadable right now: keep the ring queued (a later poll
+  // re-checks it) but don't push it live.
+  if (ringState === "unavailable") return;
 
   // Ring open SSE connections immediately: this instance's directly, other
   // instances' through Redis (the callee's stream may live on another server).
@@ -253,13 +367,26 @@ export async function getIncomingCallQueueDepth(): Promise<number> {
   }
 }
 
-export async function popIncomingCall(userId: string): Promise<IncomingCallEntry | null> {
+async function popIncomingCallRaw(userId: string): Promise<IncomingCallEntry | null> {
   const redisEntry = await popIncomingCallFromRedis(userId);
   if (redisEntry) {
     return redisEntry;
   }
 
   return popIncomingCallFromMemory(userId);
+}
+
+/** The next call still ringing for this user; rings for calls that are over are dropped. */
+export async function popIncomingCall(userId: string): Promise<IncomingCallEntry | null> {
+  for (let i = 0; i < 20; i++) {
+    const entry = await popIncomingCallRaw(userId);
+    if (!entry) return null;
+    const state = await getRingState(entry.callId);
+    if (state === "ringing" || state === "unknown") return entry;
+    // "over": dropped. "unavailable" (Redis down): dropped too -- the call
+    // can't be answered without Redis, and the caller's side times out.
+  }
+  return null;
 }
 
 export async function removeIncomingCall(userId: string, callId: string): Promise<void> {
@@ -315,6 +442,8 @@ export interface InitiateCallParams {
   calleeIdentifier: string;
   calleeDisplayName?: string;
   callerLanguage?: string;
+  /** Client can ask the caller for a call language (CALL_LANGUAGE_REQUIRED). */
+  callLanguageAware?: boolean;
   calleeLanguage?: string;
   translationEnabled?: boolean;
   callerTranslationMode?: ListenerTranslationMode;
@@ -334,6 +463,7 @@ export async function initiateCall(params: InitiateCallParams): Promise<CallInit
     callerId: params.callerId,
     callerNumber: params.callerNumber,
     callerLanguage: params.callerLanguage || "auto",
+    callLanguageAware: params.callLanguageAware,
     calleeIdentifier: params.calleeIdentifier,
     calleeLanguage: params.calleeLanguage || "auto",
     translationEnabled: params.translationEnabled,
@@ -354,18 +484,14 @@ export async function initiateCall(params: InitiateCallParams): Promise<CallInit
   if (result.joinMethod === "app_to_app") {
     const callee = await resolveCalleeUser(params.calleeIdentifier);
     if (callee && result.livekitUrl) {
-      // params.calleeLanguage is the app's client-guessed "theirLanguage",
-      // which the client always sends as the literal string "auto" -- that
-      // is truthy, so `||` never fell through to the callee's own real
-      // preferredLanguage, pinning the translator bot's STT to English
-      // regardless of what language the callee actually speaks.
-      const requestedCalleeLanguage = params.calleeLanguage?.trim().toLowerCase();
+      // params.calleeLanguage is the app's client-guessed "theirLanguage"
+      // (usually "auto"). Same rule as the router: the callee's call
+      // language, else a voice-ready chat language, else auto-detect --
+      // never a text-only language (server/call-language.ts).
       const calleeToken = await issueAccessToken(result.callId, {
         userId: String(callee.id),
         displayName: (callee as any).displayName?.trim() || (callee as any).username || String(callee.id),
-        language: (requestedCalleeLanguage && requestedCalleeLanguage !== "auto"
-          ? requestedCalleeLanguage
-          : (callee as any).preferredLanguage) || "auto",
+        language: languageForOtherParty(callee as any, params.calleeLanguage),
         // Voice by default: the callee may be on the mobile app, which has
         // no subtitle UI; web callees switch mode via participant metadata.
         translationMode: params.calleeTranslationMode

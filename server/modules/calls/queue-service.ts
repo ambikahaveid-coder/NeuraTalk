@@ -18,6 +18,7 @@
  * wait-time returned by getQueueStatus, the same way a REST-only ACD
  * integration would.
  */
+import { languageForOtherParty } from "../../call-language";
 import { eq, and, lte } from "drizzle-orm";
 import { db } from "../../db";
 import { getRedisClient } from "../../redis";
@@ -294,7 +295,7 @@ async function assignCallToAgent(callId: string, agentUserId: number, organizati
     userId: String(agentUserId),
     displayName: agentUser?.username || String(agentUserId),
     role: "callee",
-    language: (agentUser as any)?.preferredLanguage || "auto",
+    language: languageForOtherParty(agentUser as any),
   });
 
   await queueIncomingCall(String(agentUserId), {

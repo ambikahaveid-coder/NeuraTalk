@@ -9,6 +9,7 @@
  * It's an ordinary NeuraTalk group call: free, translation only on the
  * starter's AI minutes, same as any group call.
  */
+import { languageForInitiator, isCallLanguageRequired, callLanguageRequiredBody } from "../../call-language";
 import type { Express, Request, Response } from "express";
 import crypto from "crypto";
 import { sql } from "drizzle-orm";
@@ -192,7 +193,7 @@ export function registerCallLinkRoutes(app: Express): void {
         const started = await svc.initiateConference({
           hostId: me,
           hostUsername: user.displayName?.trim() || user.username,
-          hostLanguage: String(user.preferredLanguage || "auto").toLowerCase(),
+          hostLanguage: languageForInitiator(user, null, req.body?.callLanguageAware === true),
           participantIds: [],
           title: link.title || `${link.creator_name || "NeuraTalk"}'s call`,
           callType,
@@ -211,6 +212,7 @@ export function registerCallLinkRoutes(app: Express): void {
       }
       return res.status(409).json({ error: "Couldn't join just now. Try again." });
     } catch (e: any) {
+      if (isCallLanguageRequired(e)) return res.status(409).json(callLanguageRequiredBody(e.offending));
       const busy = e?.message === "CONCURRENT_CALL_RESTRICTED";
       if (!busy) logger.error("CallLinks", `join failed: ${e?.message}`, e);
       return res.status(busy ? 409 : e?.message === "PAYMENT_REQUIRED" || e?.message === "INSUFFICIENT_BALANCE" ? 402 : 500)

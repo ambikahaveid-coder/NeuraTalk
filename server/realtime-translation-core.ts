@@ -1,4 +1,5 @@
 import WebSocket from "ws";
+import { isTextOnly } from "./call-language";
 import { Agent as UndiciAgent, fetch as undiciFetch } from "undici";
 import type { AudioFrame } from "@livekit/rtc-node";
 import { getAzureVoice } from "./azure-service";
@@ -561,7 +562,12 @@ export const ELEVENLABS_REALTIME_LANGUAGES = new Set([
 ]);
 
 export function canSpeakInClonedVoice(language: string): boolean {
-  return ELEVENLABS_REALTIME_LANGUAGES.has(language.trim().toLowerCase().split(/[-_]/)[0]);
+  const base = language.trim().toLowerCase().split(/[-_]/)[0];
+  // Odia, Italian and Dutch are chat-only in NeuraTalk until their voice
+  // output is tested (server/call-language.ts): the provider lists them, but
+  // a call never speaks them -- the listener gets captions instead.
+  if (isTextOnly(base)) return false;
+  return ELEVENLABS_REALTIME_LANGUAGES.has(base);
 }
 
 

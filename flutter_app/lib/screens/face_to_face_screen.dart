@@ -14,6 +14,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/languages.dart';
+import 'language_preferences_screen.dart';
 
 /// Two people, one phone: each taps their side and speaks; the phone shows
 /// and speaks the translation. Streams 16 kHz PCM to /ws/face-to-face and
@@ -67,10 +68,14 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
   @override
   void initState() {
     super.initState();
-    final profileLanguage = context.read<AuthProvider>().user?['preferredLanguage']?.toString();
-    if (profileLanguage != null && profileLanguage.isNotEmpty) {
-      _myLanguage = profileLanguage;
-      _theirLanguage = profileLanguage == 'en' ? 'hi' : 'en';
+    // Face-to-Face speaks aloud, so it starts from the CALL language, never a
+    // chat-only one (Odia, Italian, Dutch). None yet: the defaults above,
+    // which the person can change in the pickers.
+    final callLanguage = LanguagePreferencesScreen.effectiveCallLanguage(context.read<AuthProvider>().user);
+    if (callLanguage != null && callLanguage.isNotEmpty && callLanguage != 'auto' &&
+        !const {'or', 'it', 'nl'}.contains(callLanguage)) {
+      _myLanguage = callLanguage;
+      _theirLanguage = callLanguage == 'en' ? 'hi' : 'en';
     }
     _playerDoneSub = _player.onPlayerComplete.listen((_) => _playNext());
     _loadLanguages();

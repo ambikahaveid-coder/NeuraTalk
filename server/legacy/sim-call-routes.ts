@@ -1,5 +1,6 @@
 import { type Express, type Request, type Response } from "express";
 import { initiateSimCall, endSimCall, getSimCallStatus } from "./twilio-sim-bridge";
+import { callLanguageRequiredBody, isVoiceReady } from "../call-language";
 
 // Parse Twilio error codes into user-friendly messages
 function parseTwilioError(error: any): { message: string; code: string; isTrialLimit: boolean } {
@@ -66,6 +67,14 @@ export function registerSimCallRoutes(app: Express) {
 
       if (!phoneNumber || !callerLanguage || !receiverLanguage) {
         return res.status(400).json({ error: "Phone number and languages are required" });
+      }
+      // Both sides hear translated speech: a text-only language (Odia,
+      // Italian, Dutch) can't be used here (server/call-language.ts).
+      const notVoiceReady = [callerLanguage, receiverLanguage]
+        .map((l) => String(l))
+        .find((l) => l.trim().toLowerCase() !== "auto" && !isVoiceReady(l));
+      if (notVoiceReady) {
+        return res.status(409).json(callLanguageRequiredBody(notVoiceReady));
       }
 
       const callerIdentifier = req.user?.phone || req.user?.email || `user_${userId}`;

@@ -43,4 +43,15 @@ class Languages {
   }
 
   static String name(String? code) => of(code).name;
+
+  /// Chat-only languages: translated as text, but not spoken (Listen, calls)
+  /// until their voice output is verified. Mirrors server/call-language.ts;
+  /// the server refuses them too (422 SPEECH_LANGUAGE_NOT_SUPPORTED).
+  static const Set<String> textOnly = {'or', 'it', 'nl'};
+
+  /// True when NeuraTalk can read text aloud in this language.
+  static bool canSpeak(String? code) {
+    final base = (code ?? 'en').split(RegExp('[-_]')).first.toLowerCase();
+    return _byCode.containsKey(base) && !textOnly.contains(base);
+  }
 }

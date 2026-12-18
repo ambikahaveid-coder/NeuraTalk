@@ -125,11 +125,22 @@ class FakeEventSource {
   }
 }
 
+// Stream-ticket requests the page made (it asks for one per stream connection).
+let ticketRequests: string[] = [];
+
 beforeEach(() => {
   vi.restoreAllMocks();
   toastSpy.mockClear();
   mockFetch.mockClear();
-  vi.stubGlobal("fetch", mockFetch);
+  // Stream tickets: answered here, everything else goes to the test's mockFetch.
+  ticketRequests = [];
+  vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url) === "/api/realtime/stream-ticket") {
+      ticketRequests.push(JSON.parse(String(init?.body ?? "{}")).stream);
+      return jsonResponse({ ticket: `t${ticketRequests.length}`, expiresInSeconds: 30 });
+    }
+    return mockFetch(url, init);
+  });
   mockAuthUser = { id: 42 }; // default: plain agent, no role -- isAdmin resolves false
 });
 
@@ -546,7 +557,10 @@ describe("P2: SSE-preferred real-time transport for the Business Inbox", () => {
     renderPanel();
 
     await vi.waitFor(() => expect(FakeEventSource.instances.length).toBe(1));
-    expect(FakeEventSource.instances[0].url).toBe("/api/business/7/conversations/stream?auth=test-token");
+    expect(FakeEventSource.instances[0].url).toBe("/api/business/7/conversations/stream?ticket=t1");
+    // The login token never goes in the stream URL; the ticket was asked for this one stream.
+    expect(FakeEventSource.instances[0].url).not.toContain("test-token");
+    expect(ticketRequests).toEqual(["/api/business/7/conversations/stream"]);
   });
 
   it("a message.created event for the currently OPEN conversation triggers a refetch that shows the new message, without waiting for the next poll tick", async () => {

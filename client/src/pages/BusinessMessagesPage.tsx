@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { QueryErrorState } from "@/components/QueryErrorState";
 import { apiRequest } from "@/lib/queryClient";
 import { getAuthToken } from "@/hooks/use-auth";
+import { ticketedStreamUrl } from "@/lib/stream-ticket";
 
 /**
  * The consumer's "Business" inbox: every business they have a chat with --
@@ -47,19 +48,28 @@ export default function BusinessMessagesPage() {
   // A new business message anywhere refreshes the list (personal-chat stream
   // carries an app-wide "business.message" signal).
   useEffect(() => {
-    const token = getAuthToken();
-    if (!token) return;
-    const source = new EventSource(`/api/personal-chats/stream?auth=${encodeURIComponent(token)}`);
-    source.onmessage = (event) => {
-      try {
-        const payload = JSON.parse(event.data);
-        if (payload?.type === "business.message") queryClient.invalidateQueries({ queryKey: THREADS_KEY });
-      } catch {
-        // ignore malformed frames; the 15 s refresh keeps the list current
-      }
+    if (!getAuthToken()) return;
+    let closed = false;
+    let source: EventSource | null = null;
+    // One attempt with a single-use ticket; if it drops, the 15 s refresh
+    // keeps the list current (no token in the URL, no browser auto-retry).
+    void ticketedStreamUrl("/api/personal-chats/stream").then(({ url }) => {
+      if (closed || !url) return;
+      source = new EventSource(url);
+      source.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload?.type === "business.message") queryClient.invalidateQueries({ queryKey: THREADS_KEY });
+        } catch {
+          // ignore malformed frames; the 15 s refresh keeps the list current
+        }
+      };
+      source.onerror = () => source?.close();
+    });
+    return () => {
+      closed = true;
+      source?.close();
     };
-    source.onerror = () => source.close();
-    return () => source.close();
   }, [queryClient]);
 
   const threads = threadsQuery.data?.threads ?? [];

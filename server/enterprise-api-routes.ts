@@ -123,6 +123,11 @@ export function registerEnterpriseApiRoutes(app: Express): void {
       if (!text || typeof text !== "string") {
         return res.status(400).json({ error: "text is required" });
       }
+      // Only languages whose voice output is verified (never the wrong voice).
+      const { canSpeakLanguage, speechLanguageNotSupportedBody } = await import("./speech-languages");
+      if (lang !== undefined && (typeof lang !== "string" || !canSpeakLanguage(lang))) {
+        return res.status(422).json(speechLanguageNotSupportedBody(lang));
+      }
 
       // Try Azure TTS first (500K chars/month FREE), then ElevenLabs, then OpenAI
       let audioData = "";

@@ -1,3 +1,4 @@
+import { callLanguageRequiredBody, firstNonVoiceLanguage } from "./call-language";
 import { Express, Request, Response } from "express";
 import crypto from "crypto";
 
@@ -52,6 +53,11 @@ export function registerRoomRoutes(app: Express) {
 
       if (!callType || !hostLanguage || !guestLanguage) {
         res.status(400).json({ error: "callType, hostLanguage, guestLanguage required" });
+        return;
+      }
+      const notVoiceReady = firstNonVoiceLanguage(hostLanguage, guestLanguage);
+      if (notVoiceReady) {
+        res.status(409).json(callLanguageRequiredBody(notVoiceReady));
         return;
       }
 
@@ -167,6 +173,11 @@ export function registerRoomRoutes(app: Express) {
     try {
       const { token } = req.params;
       const { guestName, guestLanguage } = req.body;
+      const notVoiceReady = firstNonVoiceLanguage(guestLanguage);
+      if (notVoiceReady) {
+        res.status(409).json(callLanguageRequiredBody(notVoiceReady));
+        return;
+      }
       const roomId = tokenToRoom.get(token);
 
       if (!roomId) {

@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { callLanguageRequiredBody, isVoiceReady } from "./call-language";
 import type { IncomingMessage } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { eq } from "drizzle-orm";
@@ -191,13 +192,24 @@ class FaceToFaceRealtimeSession {
 
   private async handleControlMessage(message: Record<string, unknown>): Promise<void> {
     switch (message.type) {
-      case "config":
+      case "config": {
+        // Face-to-Face speaks the translation aloud, so both languages must
+        // be voice-ready (or "auto"). A text-only language (Odia, Italian,
+        // Dutch) is refused and the previous setting is kept.
+        const rejected = [message.sourceLanguage, message.targetLanguage]
+          .map((l) => String(l || "auto"))
+          .find((l) => l.trim().toLowerCase() !== "auto" && !isVoiceReady(l));
+        if (rejected) {
+          this.sendJson({ type: "error", ...callLanguageRequiredBody(rejected) });
+          break;
+        }
         await this.updateConfig({
           speaker: message.speaker === "person2" ? "person2" : "person1",
           sourceLanguage: normalizeLanguage(String(message.sourceLanguage || "auto")),
           targetLanguage: normalizeLanguage(String(message.targetLanguage || "auto")),
         });
         break;
+      }
       case "stop":
         this.interruptPlayback("client-stop");
         this.finalizedSegments = [];

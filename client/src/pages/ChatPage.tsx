@@ -29,6 +29,7 @@ import { TypingIndicator } from "@/components/TypingIndicator";
 import { useToast } from "@/hooks/use-toast";
 import { useContacts } from "@/hooks/use-contacts";
 import { getAuthToken, useAuth } from "@/hooks/use-auth";
+import { backoffDelayMs, ticketedStreamUrl } from "@/lib/stream-ticket";
 import { useUpload } from "@/hooks/use-upload";
 import { useVoiceRecorder } from "@/ai_integrations/audio/useVoiceRecorder";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -371,6 +372,8 @@ export default function ChatPage() {
     let closed = false;
     let eventSource: EventSource | null = null;
     let fallbackPoll: number | null = null;
+    let reconnectTimer: number | null = null;
+    let attempt = 0;
 
     const refreshThreadList = () => {
       void queryClient.invalidateQueries({ queryKey: ["/api/personal-chats"] });
@@ -397,159 +400,189 @@ export default function ChatPage() {
       }, 4000);
     };
 
-    try {
-      eventSource = new EventSource(
-        `/api/personal-chats/stream?auth=${encodeURIComponent(token)}`,
-      );
-      eventSource.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data) as PersonalChatRealtimeEvent;
-          if (
-            !payload?.type ||
-            payload.type === "heartbeat" ||
-            payload.type === "ready"
-          ) {
-            return;
-          }
+    const stopFallbackPolling = () => {
+      if (fallbackPoll) window.clearInterval(fallbackPoll);
+      fallbackPoll = null;
+    };
 
-          if (payload.threadId) {
-            const threadId = payload.threadId;
-            queryClient.setQueryData<{ threads: PersonalThreadSummary[] }>(
-              ["/api/personal-chats"],
-              (current) => {
-                if (!current) return current;
+    // Reconnect with a fresh single-use ticket, backing off 1s, 2s, 4s ... 30s.
+    const scheduleReconnect = () => {
+      if (closed || reconnectTimer) return;
+      const delay = backoffDelayMs(attempt);
+      attempt = Math.min(attempt + 1, 10);
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, delay);
+    };
 
-                if (payload.type === "message_created") {
-                  const existingThread = current.threads.find(
-                    (thread) => thread.id === threadId,
-                  );
-                  return {
-                    threads: reorderThreadsWithPatch(
-                      current.threads,
-                      threadId,
-                      {
-                        unreadCount:
-                          payload.senderUserId &&
-                          user?.id &&
-                          payload.senderUserId !== Number(user.id)
-                            ? (existingThread?.unreadCount || 0) + 1
-                            : existingThread?.unreadCount || 0,
-                        lastMessageAt:
-                          payload.messageCreatedAt || new Date().toISOString(),
-                        lastMessagePreview:
-                          payload.lastMessagePreview ||
-                          existingThread?.lastMessagePreview ||
-                          "New message",
-                      },
-                    ),
-                  };
-                }
+    const connect = async () => {
+      if (closed || eventSource) return;
+      const opened = await ticketedStreamUrl("/api/personal-chats/stream");
+      if (closed || eventSource) return;
+      if (!opened.url) {
+        startFallbackPolling();
+        if (opened.error !== "auth") scheduleReconnect();
+        return;
+      }
+      try {
+        eventSource = new EventSource(opened.url);
+        eventSource.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data) as PersonalChatRealtimeEvent;
+            if (payload?.type === "ready") {
+              attempt = 0;
+              stopFallbackPolling();
+              return;
+            }
+            if (!payload?.type || payload.type === "heartbeat") {
+              return;
+            }
 
-                if (payload.type === "messages_seen") {
-                  return {
-                    threads: current.threads.map((thread) =>
-                      thread.id === payload.threadId
-                        ? { ...thread, unreadCount: 0 }
-                        : thread,
-                    ),
-                  };
-                }
+            if (payload.threadId) {
+              const threadId = payload.threadId;
+              queryClient.setQueryData<{ threads: PersonalThreadSummary[] }>(
+                ["/api/personal-chats"],
+                (current) => {
+                  if (!current) return current;
 
-                return current;
-              },
-            );
-
-            queryClient.setQueryData<PersonalThreadDetail>(
-              ["/api/personal-chats", payload.threadId],
-              (current) => {
-                if (!current) return current;
-
-                if (
-                  payload.type === "messages_delivered" &&
-                  payload.deliveredIds?.length
-                ) {
-                  return {
-                    ...current,
-                    messages: current.messages.map((message) =>
-                      payload.deliveredIds!.includes(message.id) &&
-                      message.deliveryStatus !== "seen"
-                        ? {
-                            ...message,
-                            deliveryStatus: "delivered",
-                            deliveredAt:
-                              message.deliveredAt || new Date().toISOString(),
-                          }
-                        : message,
-                    ),
-                  };
-                }
-
-                if (
-                  payload.type === "messages_seen" &&
-                  typeof payload.seenCount === "number" &&
-                  payload.seenCount > 0
-                ) {
-                  let remainingToMark = payload.seenCount;
-                  const nextMessages = [...current.messages];
-                  for (
-                    let index = nextMessages.length - 1;
-                    index >= 0;
-                    index -= 1
-                  ) {
-                    const message = nextMessages[index];
-                    if (!message.isOwn || remainingToMark <= 0) {
-                      continue;
-                    }
-                    if (message.deliveryStatus === "seen") {
-                      continue;
-                    }
-                    nextMessages[index] = {
-                      ...message,
-                      deliveryStatus: "seen",
-                      deliveredAt:
-                        message.deliveredAt || new Date().toISOString(),
-                      seenAt: new Date().toISOString(),
+                  if (payload.type === "message_created") {
+                    const existingThread = current.threads.find(
+                      (thread) => thread.id === threadId,
+                    );
+                    return {
+                      threads: reorderThreadsWithPatch(
+                        current.threads,
+                        threadId,
+                        {
+                          unreadCount:
+                            payload.senderUserId &&
+                            user?.id &&
+                            payload.senderUserId !== Number(user.id)
+                              ? (existingThread?.unreadCount || 0) + 1
+                              : existingThread?.unreadCount || 0,
+                          lastMessageAt:
+                            payload.messageCreatedAt || new Date().toISOString(),
+                          lastMessagePreview:
+                            payload.lastMessagePreview ||
+                            existingThread?.lastMessagePreview ||
+                            "New message",
+                        },
+                      ),
                     };
-                    remainingToMark -= 1;
                   }
-                  return {
-                    ...current,
-                    messages: nextMessages,
-                  };
-                }
 
-                return current;
-              },
-            );
-          }
+                  if (payload.type === "messages_seen") {
+                    return {
+                      threads: current.threads.map((thread) =>
+                        thread.id === payload.threadId
+                          ? { ...thread, unreadCount: 0 }
+                          : thread,
+                      ),
+                    };
+                  }
 
-          refreshThreadList();
-          if (
-            payload.threadId &&
-            (!selectedThreadId || payload.threadId === selectedThreadId)
-          ) {
-            refreshActiveThread(payload.threadId);
-          } else if (selectedThreadId) {
-            refreshActiveThread(selectedThreadId);
+                  return current;
+                },
+              );
+
+              queryClient.setQueryData<PersonalThreadDetail>(
+                ["/api/personal-chats", payload.threadId],
+                (current) => {
+                  if (!current) return current;
+
+                  if (
+                    payload.type === "messages_delivered" &&
+                    payload.deliveredIds?.length
+                  ) {
+                    return {
+                      ...current,
+                      messages: current.messages.map((message) =>
+                        payload.deliveredIds!.includes(message.id) &&
+                        message.deliveryStatus !== "seen"
+                          ? {
+                              ...message,
+                              deliveryStatus: "delivered",
+                              deliveredAt:
+                                message.deliveredAt || new Date().toISOString(),
+                            }
+                          : message,
+                      ),
+                    };
+                  }
+
+                  if (
+                    payload.type === "messages_seen" &&
+                    typeof payload.seenCount === "number" &&
+                    payload.seenCount > 0
+                  ) {
+                    let remainingToMark = payload.seenCount;
+                    const nextMessages = [...current.messages];
+                    for (
+                      let index = nextMessages.length - 1;
+                      index >= 0;
+                      index -= 1
+                    ) {
+                      const message = nextMessages[index];
+                      if (!message.isOwn || remainingToMark <= 0) {
+                        continue;
+                      }
+                      if (message.deliveryStatus === "seen") {
+                        continue;
+                      }
+                      nextMessages[index] = {
+                        ...message,
+                        deliveryStatus: "seen",
+                        deliveredAt:
+                          message.deliveredAt || new Date().toISOString(),
+                        seenAt: new Date().toISOString(),
+                      };
+                      remainingToMark -= 1;
+                    }
+                    return {
+                      ...current,
+                      messages: nextMessages,
+                    };
+                  }
+
+                  return current;
+                },
+              );
+            }
+
+            refreshThreadList();
+            if (
+              payload.threadId &&
+              (!selectedThreadId || payload.threadId === selectedThreadId)
+            ) {
+              refreshActiveThread(payload.threadId);
+            } else if (selectedThreadId) {
+              refreshActiveThread(selectedThreadId);
+            }
+          } catch {
+            // Ignore malformed realtime chat payloads
           }
-        } catch {
-          // Ignore malformed realtime chat payloads
-        }
-      };
-      eventSource.onerror = () => {
-        if (!closed) {
-          eventSource?.close();
-          eventSource = null;
-          startFallbackPolling();
-        }
-      };
-    } catch {
-      startFallbackPolling();
-    }
+        };
+        eventSource.onerror = () => {
+          if (!closed) {
+            // Close it: the browser's own retry would reuse a spent ticket.
+            eventSource?.close();
+            eventSource = null;
+            startFallbackPolling();
+            scheduleReconnect();
+          }
+        };
+      } catch {
+        startFallbackPolling();
+      }
+    };
+
+    void connect();
 
     return () => {
       closed = true;
       eventSource?.close();
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
       if (fallbackPoll) {
         window.clearInterval(fallbackPoll);
       }

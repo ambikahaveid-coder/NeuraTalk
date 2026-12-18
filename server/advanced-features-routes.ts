@@ -1,3 +1,4 @@
+import { callLanguageRequiredBody, firstNonVoiceLanguage } from "./call-language";
 import { Router, Request, Response } from "express";
 import { db } from "./db";
 import { 
@@ -208,6 +209,8 @@ router.post("/meetings/:roomCode/join", requireAuth, async (req: Request, res: R
     const userId = (req as any).user?.id;
     const { roomCode } = req.params;
     const { displayName, language } = req.body;
+    const notVoiceReady = firstNonVoiceLanguage(language);
+    if (notVoiceReady) return res.status(409).json(callLanguageRequiredBody(notVoiceReady));
 
     const [meeting] = await db
       .select()

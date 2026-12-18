@@ -14,6 +14,7 @@
  *   7. Status webhooks update call state via updateSmartCallStatus()
  */
 
+import { languageForOtherParty } from "../call-language";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getPSTNProvider, getSIPBridgeStatus } from "./registry";
@@ -77,7 +78,7 @@ async function findUserByDID(calledNumber: string): Promise<{
         return {
           userId: agentUserId,
           organizationId: did.organizationId,
-          preferredLanguage: (agent as any)?.preferredLanguage || "auto",
+          preferredLanguage: languageForOtherParty(agent as any),
         };
       }
       logger.warn("PSTNInbound", `No available agent for org ${did.organizationId}, DID ${calledNumber} — falling through`);
@@ -93,7 +94,7 @@ async function findUserByDID(calledNumber: string): Promise<{
       return {
         userId: String(user.id),
         organizationId: (user as any).organizationId ?? null,
-        preferredLanguage: (user as any).preferredLanguage || "auto",
+        preferredLanguage: languageForOtherParty(user as any),
       };
     }
   } catch (err) {

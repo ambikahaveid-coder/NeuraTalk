@@ -7,15 +7,34 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../utils/languages.dart';
 
-/// "Choose Your Language". Saves PATCH /api/auth/me { preferredLanguage } — the language
-/// chats and calls are translated into for this user.
+/// "Choose Your Language".
 ///
-/// Shown once right after the first login ([firstRun]) and from Profile → Languages.
+/// Chat language (default): PATCH /api/auth/me { preferredLanguage } — any of
+/// the languages chat can translate (23). Shown once right after the first
+/// login ([firstRun]) and from Settings → Chat language.
+///
+/// Call language ([forCalls]): PATCH /api/auth/me { callLanguage } — only the
+/// languages that can be spoken on a call (the server's voice-ready list).
+/// Odia, Italian and Dutch are chat-only, so they never appear here.
 class LanguagePreferencesScreen extends StatefulWidget {
   final bool firstRun;
   /// Preselected language (e.g. the one picked on the login screen).
   final String? initialCode;
-  const LanguagePreferencesScreen({super.key, this.firstRun = false, this.initialCode});
+  final bool forCalls;
+  const LanguagePreferencesScreen({super.key, this.firstRun = false, this.initialCode, this.forCalls = false});
+
+  /// The language calls use for [user] now: their saved call language, else
+  /// the server's resolved one. Null when they must choose one.
+  static String? effectiveCallLanguage(Map<String, dynamic>? user) {
+    final saved = user?['callLanguage']?.toString();
+    if (saved != null && saved.isNotEmpty) return saved;
+    if (user != null && user.containsKey('effectiveCallLanguage')) {
+      final eff = user['effectiveCallLanguage']?.toString();
+      return (eff == null || eff.isEmpty) ? null : eff;
+    }
+    // Server without call languages: calls follow the chat language.
+    return user?['preferredLanguage']?.toString();
+  }
 
   static const _chosenKey = 'language_chosen_v1';
   static const _pendingKey = 'language_pending_v1';
@@ -78,6 +97,7 @@ class LanguagePreferencesScreen extends StatefulWidget {
 class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
   List<String> _codes = [];
   bool _loading = true;
+  bool _loadFailed = false;
   bool _saving = false;
   String _query = '';
   String? _selected;
@@ -85,19 +105,34 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
   @override
   void initState() {
     super.initState();
-    _selected = widget.initialCode ?? context.read<AuthProvider>().user?['preferredLanguage']?.toString();
+    final user = context.read<AuthProvider>().user;
+    _selected = widget.initialCode ??
+        user?[widget.forCalls ? 'callLanguage' : 'preferredLanguage']?.toString();
     _load();
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
-      // include=text: every language chat can translate (23), not only the voice-ready ones.
+      // include=text: every language chat can translate (23), each with a voice flag.
       final res = await ApiService.get('/api/group-chats/languages?include=text') as List;
-      _codes = res.map((l) => (l as Map)['code'].toString()).toList();
+      final all = res.cast<Map>();
+      _codes = (widget.forCalls ? all.where((l) => l['voice'] == true) : all).map((l) => l['code'].toString()).toList();
+      if (widget.forCalls && _codes.isEmpty) _loadFailed = true;
     } catch (_) {
-      // Fall back to the built-in list so the step never blocks the user.
-      _codes = LanguagePreferencesScreen.fallbackCodes;
+      if (widget.forCalls) {
+        // No built-in list for calls: never offer a language whose voice isn't verified.
+        _codes = [];
+        _loadFailed = true;
+      } else {
+        // Chat: fall back to the built-in list so the step never blocks the user.
+        _codes = LanguagePreferencesScreen.fallbackCodes;
+      }
     }
+    if (widget.forCalls && _selected != null && !_codes.contains(_selected)) _selected = null;
     if (mounted) setState(() => _loading = false);
   }
 
@@ -106,16 +141,45 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
     if (code == null) return;
     setState(() => _saving = true);
     try {
-      await ApiService.patch('/api/auth/me', {'preferredLanguage': code});
+      final auth = context.read<AuthProvider>();
+      final Map<String, dynamic> body;
+      if (widget.forCalls) {
+        body = {'callLanguage': code};
+      } else {
+        body = {'preferredLanguage': code};
+        // Changing the chat language must not silently change the call
+        // language: someone whose calls followed their old chat language
+        // keeps it for calls. (First run sets both from one choice.)
+        final user = auth.user;
+        final saved = user?['callLanguage']?.toString();
+        final current = user?['effectiveCallLanguage']?.toString();
+        final oldChat = user?['preferredLanguage']?.toString();
+        if (!widget.firstRun && (saved == null || saved.isEmpty) && current != null && current.isNotEmpty &&
+            current != 'auto' && oldChat != null && oldChat != code) {
+          body['callLanguage'] = current;
+        }
+      }
+      final res = await ApiService.patch('/api/auth/me', body);
       if (!mounted) return;
-      await context.read<AuthProvider>().fetchProfile();
-      await LanguagePreferencesScreen._markChosen();
-      try {
-        await (await SharedPreferences.getInstance()).remove(LanguagePreferencesScreen._pendingKey);
-      } catch (_) {}
+      await auth.fetchProfile();
+      if (!widget.forCalls) {
+        await LanguagePreferencesScreen._markChosen();
+        try {
+          await (await SharedPreferences.getInstance()).remove(LanguagePreferencesScreen._pendingKey);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      // A chat-only language (Odia, Italian, Dutch) can't be spoken on calls:
+      // ask for a call language now rather than at the first call.
+      final needsCallLanguage = !widget.forCalls && res['callLanguageRequired'] == true;
       // pop(), not maybePop(): on first run this screen blocks the back button
       // (PopScope canPop: false), which also blocks maybePop().
-      if (mounted) Navigator.of(context).pop();
+      if (needsCallLanguage) {
+        await Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const LanguagePreferencesScreen(forCalls: true)));
+      } else {
+        Navigator.of(context).pop(true);
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save your language. Please try again.')));
@@ -143,13 +207,16 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(24, 4, 24, 0),
-                child: Text('Choose Your\nLanguage',
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                child: Text(widget.forCalls ? 'Call\nLanguage' : 'Choose Your\nLanguage',
                     style: TextStyle(color: AppColors.ink, fontSize: 32, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.5)),
               ),
               Padding(
-                padding: EdgeInsets.fromLTRB(24, 10, 24, 16),
-                child: Text('Pick the language you want to read and hear. What you say is detected automatically, even when you mix languages.',
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+                child: Text(
+                    widget.forCalls
+                        ? 'The language you speak and hear on calls. Only languages that work for calls are shown.'
+                        : 'Pick the language you want to read your chats in. What you say is detected automatically, even when you mix languages.',
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 15, height: 1.45)),
               ),
               Padding(
@@ -172,7 +239,14 @@ class _LanguagePreferencesScreenState extends State<LanguagePreferencesScreen> {
               Expanded(
                 child: _loading
                     ? Center(child: CircularProgressIndicator(color: AppColors.cyan))
-                    : visible.isEmpty
+                    : _loadFailed
+                        ? Center(
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Text("Couldn't load call languages.", style: TextStyle(color: AppColors.textSecondary)),
+                              TextButton(onPressed: _load, child: const Text('Try again')),
+                            ]),
+                          )
+                        : visible.isEmpty
                         ? Center(child: Text('No language matches your search', style: TextStyle(color: AppColors.textMuted)))
                         : ListView.separated(
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),

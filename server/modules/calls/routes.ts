@@ -70,6 +70,9 @@ export function registerCallsRoutes(app: Express): void {
   app.post("/api/calls/:id/transfer", loadUser, requireAuth, requireCallAccess, ctrl.transferCall);
   app.get("/api/calls/incoming", loadUser, requireAuth, requireCallAccess, ctrl.incoming);
   // Must come before "/incoming/:callId", or Express reads "stream" as a call id (404).
+  // Tickets for every live-update stream (calls, chats, business inbox).
+  app.post("/api/realtime/stream-ticket", loadUser, requireAuth, ctrl.streamTicket);
+  app.post("/api/calls/incoming/stream-ticket", loadUser, requireAuth, requireCallAccess, ctrl.incomingStreamTicket);
   app.get("/api/calls/incoming/stream", loadUser, requireAuth, requireCallAccess, ctrl.incomingStream);
   app.get("/api/calls/incoming/:callId", loadUser, requireAuth, requireCallAccess, ctrl.incomingById);
 

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { useVoiceLanguages } from "@/hooks/use-voice-languages";
 import { useFaceToFaceStream, type FaceToFaceSpeaker } from "@/hooks/use-face-to-face-stream";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,29 +44,7 @@ interface LivePreview {
   emotion?: string | null;
 }
 
-const LANGUAGES = [
-  { code: "auto", name: "Auto-detect", native: "Automatic" },
-  { code: "en", name: "English", native: "English" },
-  { code: "es", name: "Spanish", native: "Español" },
-  { code: "fr", name: "French", native: "Français" },
-  { code: "de", name: "German", native: "Deutsch" },
-  { code: "zh", name: "Chinese", native: "中文" },
-  { code: "ja", name: "Japanese", native: "日本語" },
-  { code: "hi", name: "Hindi", native: "हिन्दी" },
-  { code: "te", name: "Telugu", native: "తెలుగు" },
-  { code: "ta", name: "Tamil", native: "தமிழ்" },
-  { code: "kn", name: "Kannada", native: "ಕನ್ನಡ" },
-  { code: "ar", name: "Arabic", native: "العربية" },
-  { code: "pt", name: "Portuguese", native: "Português" },
-  { code: "ru", name: "Russian", native: "Русский" },
-  { code: "ko", name: "Korean", native: "한국어" },
-  { code: "ml", name: "Malayalam", native: "മലയാളം" },
-  { code: "mr", name: "Marathi", native: "मराठी" },
-  { code: "gu", name: "Gujarati", native: "ગુજરાતી" },
-  { code: "bn", name: "Bengali", native: "বাংলা" },
-  { code: "pa", name: "Punjabi", native: "ਪੰਜਾਬੀ" },
-  { code: "it", name: "Italian", native: "Italiano" },
-];
+// Call languages come from the server (voice-ready only): useVoiceLanguages().
 
 export default function FaceToFacePage() {
   const { isAuthenticated } = useAuth();
@@ -73,6 +52,8 @@ export default function FaceToFacePage() {
 
   const [lang1, setLang1] = useState("auto");
   const [lang2, setLang2] = useState("auto");
+  const voiceLanguages = useVoiceLanguages({ includeAuto: true });
+  const LANGUAGES = voiceLanguages.languages;
   const [sessionStarted, setSessionStarted] = useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = useState(true);
   const [translations, setTranslations] = useState<TranslationEntry[]>([]);
@@ -136,8 +117,8 @@ export default function FaceToFacePage() {
     stream.setPlaybackEnabled(isSpeakerOn);
   }, [isSpeakerOn, stream]);
 
-  const getLangName = useCallback((code: string) => LANGUAGES.find((l) => l.code === code)?.name || code, []);
-  const getLangNative = useCallback((code: string) => LANGUAGES.find((l) => l.code === code)?.native || code, []);
+  const getLangName = useCallback((code: string) => LANGUAGES.find((l) => l.code === code)?.name || code, [LANGUAGES]);
+  const getLangNative = useCallback((code: string) => LANGUAGES.find((l) => l.code === code)?.native || code, [LANGUAGES]);
 
   const swapLanguages = useCallback(() => {
     setLang1(lang2);
@@ -304,6 +285,12 @@ export default function FaceToFacePage() {
                   </Select>
                 </div>
 
+                {voiceLanguages.isError && (
+                  <p className="text-sm text-destructive" role="alert" data-testid="text-voice-languages-error">
+                    Couldn't load call languages. Only auto-detect is available.{" "}
+                    <button type="button" className="underline" onClick={() => voiceLanguages.retry()}>Try again</button>
+                  </p>
+                )}
                 <div className="bg-muted/50 rounded-lg p-3 text-sm text-muted-foreground space-y-1">
                   <p className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-primary" />

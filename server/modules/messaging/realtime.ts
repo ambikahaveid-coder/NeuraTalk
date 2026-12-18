@@ -91,7 +91,17 @@ type IncomingCallRealtimeEnvelope = {
   payload: Record<string, unknown>;
 };
 
-type RedisRealtimeMessage = MessagingRealtimeEvent | PersonalChatRealtimeEnvelope | IncomingCallRealtimeEnvelope;
+// A ringing call ended: every instance stops ringing it on this user's
+// open streams. A separate type, so older instances drop it instead of
+// mistaking it for a new ring.
+type IncomingCallCancelEnvelope = {
+  type: "incoming-call.cancel";
+  originInstanceId: string;
+  userId: string;
+  callId: string;
+};
+
+type RedisRealtimeMessage = MessagingRealtimeEvent | PersonalChatRealtimeEnvelope | IncomingCallRealtimeEnvelope | IncomingCallCancelEnvelope;
 
 const localBus = new EventEmitter();
 localBus.setMaxListeners(512);
@@ -119,6 +129,10 @@ function incomingCallKey(userId: string): string {
   return `incoming-call:${userId}`;
 }
 
+function incomingCallCancelKey(userId: string): string {
+  return `incoming-call-cancel:${userId}`;
+}
+
 function emitLocally(event: MessagingRealtimeEvent): void {
   localBus.emit(businessKey(event.businessId), event);
   if ((event.type === "message.created" || event.type === "delivery.updated") && event.customerUserId != null) {
@@ -140,6 +154,14 @@ function isRedisRealtimeMessage(value: unknown): value is RedisRealtimeMessage {
       && Boolean(message.payload)
       && typeof message.payload === "object"
       && !Array.isArray(message.payload);
+  }
+
+  if (message.type === "incoming-call.cancel") {
+    return typeof message.userId === "string"
+      && message.userId.length > 0
+      && typeof message.originInstanceId === "string"
+      && typeof message.callId === "string"
+      && message.callId.length > 0;
   }
 
   if (message.type === "incoming-call.event") {
@@ -190,6 +212,13 @@ function ensureSubscriber(): void {
       if (event.type === "personal-chat.event") {
         if (event.originInstanceId !== instanceId) {
           localBus.emit(personalChatKey(event.userId), event.payload);
+        }
+        return;
+      }
+      if (event.type === "incoming-call.cancel") {
+        // The origin instance already told its own streams directly.
+        if (event.originInstanceId !== instanceId) {
+          localBus.emit(incomingCallCancelKey(event.userId), event.callId);
         }
         return;
       }
@@ -330,6 +359,27 @@ export function publishIncomingCallEvent(userId: string, payload: Record<string,
   } catch (error) {
     logger.error("MessagingRealtime", "Failed to publish incoming-call event", error instanceof Error ? error : new Error(String(error)));
   }
+}
+
+/** Tells OTHER instances that a call ringing for this user has ended. Best-effort. */
+export function publishIncomingCallCancel(userId: string, callId: string): void {
+  if (!userId || !callId || !isRedisReady()) return;
+  const envelope: IncomingCallCancelEnvelope = { type: "incoming-call.cancel", originInstanceId: instanceId, userId, callId };
+  try {
+    void getRedisClient().publish(CHANNEL, JSON.stringify(envelope)).catch((error) => {
+      logger.error("MessagingRealtime", "Failed to publish incoming-call cancel", error instanceof Error ? error : new Error(String(error)));
+    });
+  } catch (error) {
+    logger.error("MessagingRealtime", "Failed to publish incoming-call cancel", error instanceof Error ? error : new Error(String(error)));
+  }
+}
+
+/** Ended calls for this user, announced by another instance. */
+export function subscribeToRemoteIncomingCallCancels(userId: string, listener: (callId: string) => void): () => void {
+  ensureSubscriber();
+  const key = incomingCallCancelKey(userId);
+  localBus.on(key, listener);
+  return () => localBus.off(key, listener);
 }
 
 /**

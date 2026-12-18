@@ -15,6 +15,7 @@ import { ChatMessage } from "@/components/ChatMessage";
 import { QueryErrorState } from "@/components/QueryErrorState";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, getAuthToken } from "@/hooks/use-auth";
+import { ticketedStreamUrl } from "@/lib/stream-ticket";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 
@@ -363,13 +364,21 @@ export default function BusinessInboxPanel({ businessId }: { businessId: number 
       const delay = retryAttempt < RECONNECT_DELAYS_MS.length
         ? RECONNECT_DELAYS_MS[retryAttempt++]
         : DEGRADED_RETRY_MS;
-      reconnectTimer = window.setTimeout(connect, delay);
+      reconnectTimer = window.setTimeout(() => { void connect(); }, delay);
     };
 
-    function connect() {
+    async function connect() {
       if (closed) return;
+      // A fresh single-use ticket per attempt (never the login token in the URL).
+      const opened = await ticketedStreamUrl(`/api/business/${businessId}/conversations/stream`);
+      if (closed) return;
+      if (!opened.url) {
+        setSseHealthy(false);
+        if (opened.error !== "auth") scheduleReconnect();
+        return;
+      }
       try {
-        eventSource = new EventSource(`/api/business/${businessId}/conversations/stream?auth=${encodeURIComponent(token!)}`);
+        eventSource = new EventSource(opened.url);
 
         eventSource.onmessage = (event) => {
           try {
@@ -414,7 +423,7 @@ export default function BusinessInboxPanel({ businessId }: { businessId: number 
       }
     }
 
-    connect();
+    void connect();
 
     return () => {
       closed = true;

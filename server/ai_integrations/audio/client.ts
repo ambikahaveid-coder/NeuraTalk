@@ -5,6 +5,7 @@ import { elevenLabsTTS, elevenLabsSTT, ELEVENLABS_VOICES } from "../../elevenlab
 import { isAzureSpeechAvailable, azureTTS, azureSTT } from "../../azure-service";
 import { getOpenAIKey, hasWorkingOpenAIKey } from "../../openai-config";
 import { isSarvamAvailable, isSarvamLanguage, sarvamSTT, sarvamTTS } from "../../sarvam-service";
+import { assertCanSpeakLanguage } from "../../speech-languages";
 
 export const openai = new OpenAI({
   apiKey: getOpenAIKey() || "",
@@ -194,6 +195,9 @@ export async function textToSpeech(
   format: "wav" | "mp3" | "flac" | "opus" | "pcm16" = "wav",
   language: string = "en"
 ): Promise<Buffer> {
+  // Never speak a language whose voice output isn't verified (or an unknown
+  // code): callers show the text instead. See server/speech-languages.ts.
+  assertCanSpeakLanguage(language);
   // Sarvam Bulbul — natural-sounding Indian-language voices, tried first for Indian languages.
   if (isSarvamAvailable() && isSarvamLanguage(language)) {
     try {
@@ -255,6 +259,7 @@ export async function textToSpeechStream(
   voice: "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer" = "alloy",
   language: string = "en"
 ): Promise<AsyncIterable<string>> {
+  assertCanSpeakLanguage(language);
   // Azure TTS primary (yield as single chunk)
   if (isAzureSpeechAvailable()) {
     try {

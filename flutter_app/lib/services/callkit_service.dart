@@ -67,11 +67,22 @@ class CallKitService {
         navigator.push(MaterialPageRoute(builder: (_) => CallScreen(session: session, callService: callService)));
       } else {
         await FlutterCallkitIncoming.endCall(callId);
+        _tellCallEnded();
       }
     } catch (_) {
-      // The caller hung up or it was answered elsewhere.
+      // The caller hung up or it was answered elsewhere (the server refuses
+      // to connect an ended call: 409 CALL_ENDED). Never join; say so.
       await FlutterCallkitIncoming.endCall(callId);
+      _tellCallEnded();
     }
+  }
+
+  static void _tellCallEnded() {
+    final ctx = navigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+      const SnackBar(content: Text('This call has ended.')),
+    );
   }
 
   static Future<void> showIncomingCall({

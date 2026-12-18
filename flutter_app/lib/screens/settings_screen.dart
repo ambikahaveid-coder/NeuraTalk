@@ -46,9 +46,16 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
     final lang = Languages.of(user?['preferredLanguage']?.toString());
+    final callCode = LanguagePreferencesScreen.effectiveCallLanguage(user);
+    final callSubtitle = callCode == null
+        ? 'Choose one to make calls'
+        : callCode == 'auto'
+            ? 'Detected automatically'
+            : 'You speak ${Languages.of(callCode).name} on calls';
     final rows = <_Row>[
       _Row(Icons.person_outline, 'Account', 'Profile, plan and minutes', () => _go(context, const ProfileScreen())),
-      _Row(Icons.language, 'Languages', 'You speak ${lang.name}', () => _go(context, const LanguagePreferencesScreen())),
+      _Row(Icons.language, 'Chat language', 'Messages in ${lang.name}', () => _go(context, const LanguagePreferencesScreen())),
+      _Row(Icons.record_voice_over_outlined, 'Call language', callSubtitle, () => _go(context, const LanguagePreferencesScreen(forCalls: true))),
       _Row(Icons.translate, 'Translation', 'Auto-translate chats and calls', () => _go(context, const TranslationSettingsScreen())),
       _Row(Icons.support_agent, 'My AI assistant', 'Answers chats and calls when you are busy', () => _go(context, const AssistantScreen())),
       _Row(Icons.workspace_premium_outlined, 'Subscription', 'Plans and minutes', () => _go(context, const WalletScreen())),

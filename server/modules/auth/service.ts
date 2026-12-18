@@ -527,6 +527,7 @@ export async function updateProfile(
     displayName?: string;
     avatarUrl?: string;
     preferredLanguage?: string;
+    callLanguage?: string | null;
     pushNotificationsEnabled?: boolean;
     translationEnabled?: boolean;
   },
@@ -536,6 +537,7 @@ export async function updateProfile(
   displayName: string | null;
   avatarUrl: string | null;
   preferredLanguage: string | null;
+  callLanguage: string | null;
   pushNotificationsEnabled: boolean;
   translationEnabled: boolean;
 }> {
@@ -544,6 +546,8 @@ export async function updateProfile(
   if (updates.displayName !== undefined) setValues.displayName = updates.displayName;
   if (updates.avatarUrl !== undefined) setValues.avatarUrl = updates.avatarUrl;
   if (updates.preferredLanguage !== undefined) setValues.preferredLanguage = updates.preferredLanguage;
+  // Never changed as a side effect of the chat language: only when sent.
+  if (updates.callLanguage !== undefined) setValues.callLanguage = updates.callLanguage;
   if (updates.pushNotificationsEnabled !== undefined) setValues.pushNotificationsEnabled = updates.pushNotificationsEnabled;
   if (updates.translationEnabled !== undefined) setValues.translationEnabled = updates.translationEnabled;
 
@@ -557,6 +561,7 @@ export async function updateProfile(
       displayName: users.displayName,
       avatarUrl: users.avatarUrl,
       preferredLanguage: users.preferredLanguage,
+      callLanguage: users.callLanguage,
       pushNotificationsEnabled: users.pushNotificationsEnabled,
       translationEnabled: users.translationEnabled,
     });

@@ -75,6 +75,7 @@ async function profileLanguageOf(userId: number): Promise<string | null> {
 }
 import { isTranslationConsentDenied } from "./translation-consent";
 import { translateChatText } from "./translation/chat-translate";
+import { LANGUAGES } from "./call-language";
 import { mayTranslateChatFor, recordChatTranslations } from "./ai-chat-usage";
 import { isSenderBlockedInGroup } from "./group-chat-blocking";
 export { isSenderBlockedInGroup } from "./group-chat-blocking";
@@ -129,31 +130,8 @@ async function streamToBuffer(stream: Readable): Promise<Buffer> {
 // been tested end to end, so they are not offered for voice (face-to-face) yet.
 // History: Italian was once removed here because it had no voice mapped and
 // silently fell back to an English voice.
-export const GROUP_CHAT_LANGUAGES = [
-  { code: "en", name: "English", voice: true },
-  { code: "es", name: "Spanish", voice: true },
-  { code: "hi", name: "Hindi", voice: true },
-  { code: "te", name: "Telugu", voice: true },
-  { code: "ta", name: "Tamil", voice: true },
-  { code: "kn", name: "Kannada", voice: true },
-  { code: "ml", name: "Malayalam", voice: true },
-  { code: "mr", name: "Marathi", voice: true },
-  { code: "gu", name: "Gujarati", voice: true },
-  { code: "bn", name: "Bengali", voice: true },
-  { code: "pa", name: "Punjabi", voice: true },
-  { code: "ur", name: "Urdu", voice: true },
-  { code: "fr", name: "French", voice: true },
-  { code: "de", name: "German", voice: true },
-  { code: "ja", name: "Japanese", voice: true },
-  { code: "ko", name: "Korean", voice: true },
-  { code: "zh", name: "Chinese", voice: true },
-  { code: "ar", name: "Arabic", voice: true },
-  { code: "pt", name: "Portuguese", voice: true },
-  { code: "ru", name: "Russian", voice: true },
-  { code: "or", name: "Odia", voice: false },
-  { code: "it", name: "Italian", voice: false },
-  { code: "nl", name: "Dutch", voice: false },
-] as const;
+// One list for chat and calls: server/call-language.ts.
+export const GROUP_CHAT_LANGUAGES = LANGUAGES;
 
 /**
  * Default: the voice-ready languages only, in the old shape. App builds up to
@@ -919,7 +897,11 @@ async function processVoiceMessage(messageId: number) {
           translations[targetLang] = translatedText;
 
           try {
+            // Text-only languages (Odia/Italian/Dutch) keep the translated
+            // text without a voice clip; textToSpeech refuses them.
             const audioBuffer = await textToSpeech(translatedText, "alloy", "wav", targetLang);
+            // All voice providers failed: keep the text, don't store an empty clip.
+            if (audioBuffer.length === 0) throw new Error("no speech audio produced");
             const uploadURL = await objectStorage.getObjectEntityUploadURL();
             const translatedPath = objectStorage.normalizeObjectEntityPath(uploadURL);
 

@@ -64,6 +64,7 @@ import {
   azureSTT,
 } from "./azure-service";
 import { isSarvamAvailable, isSarvamLanguage, sarvamTranslate } from "./sarvam-service";
+import { canSpeakLanguage } from "./speech-languages";
 
 // Fast-path mode: when enabled (default in prod), skip the 3–5s free-API
 // translation fallbacks. They're catastrophic for a real-time call — it's
@@ -463,6 +464,12 @@ export async function ultraTTS(
   _emotion?: "neutral" | "happy" | "sad" | "angry" | "excited" | "calm"
 ): Promise<Buffer> {
   if (!text.trim()) return Buffer.alloc(0);
+  // Unverified voice language (Odia/Italian/Dutch) or unknown code: no audio
+  // (listeners still get the translated text). See speech-languages.ts.
+  if (!canSpeakLanguage(language)) {
+    logger.warn("UltraPipeline", `speech skipped: language "${language}" is not voice-ready`);
+    return Buffer.alloc(0);
+  }
 
   // 1. CACHE
   const cached = getCachedTTS(text, language);

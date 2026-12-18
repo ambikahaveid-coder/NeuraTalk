@@ -9,6 +9,7 @@
  * providerCallId = "<roomName>|<participantIdentity>" so hangup/transfer can find the participant.
  */
 import { RoomServiceClient, SipClient } from "livekit-server-sdk";
+import { liveKitTargetPermitted } from "../external-safety";
 import { logger } from "../observability";
 import type {
   PSTNCallOptions, PSTNCallResult, PSTNDtmfOptions, PSTNInboundEvent, PSTNProvider, PSTNProviderHealth,
@@ -28,6 +29,7 @@ export function getLiveKitOutboundTrunkId(): string | null {
 function liveKitHost(): string {
   const url = process.env.LIVEKIT_URL?.trim();
   if (!url || !process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET) throw new Error("LIVEKIT_NOT_CONFIGURED");
+  if (!liveKitTargetPermitted(url)) throw new Error("LIVEKIT_TARGET_NOT_ALLOWED");
   return url.replace(/^wss?:/, "https:");
 }
 export function sipClient(): SipClient {

@@ -289,6 +289,8 @@ class NtListenButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Odia/Italian/Dutch can't be read aloud yet: no button, the text stays.
+    if (!Languages.canSpeak(language)) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: SpeechService.instance,
       builder: (_, __) {

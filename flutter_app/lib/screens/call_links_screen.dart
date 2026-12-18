@@ -26,7 +26,8 @@ Future<void> joinCallLink(BuildContext context, String token, {String? name}) as
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final res = Map<String, dynamic>.from(await ApiService.post('/api/call-links/$token/join', {}) as Map);
+    final res = Map<String, dynamic>.from(await CallService.withCallLanguage(
+        () => ApiService.post('/api/call-links/$token/join', {'callLanguageAware': true})) as Map);
     final type = res['callType'] == 'video' ? 'video' : 'voice';
     final session = CallSession.fromCreateResponse(res,
         callType: type, remoteName: (res['title'] as String?) ?? name ?? 'Call link', isGroup: true);

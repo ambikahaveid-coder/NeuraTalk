@@ -11,6 +11,8 @@
  * call and leaves a summary in "Messages taken" with a push notification.
  * Calls are capped (3 minutes, and the plan's call minutes).
  */
+import { isTextOnly } from "./call-language";
+import { liveKitTargetPermitted } from "./external-safety";
 import { Router, type Request, type Response } from "express";
 // The LiveKit native library is heavy: loaded only when the assistant really joins a call.
 import type { AudioSource, Room, RemoteParticipant, RemoteTrack } from "@livekit/rtc-node";
@@ -46,9 +48,11 @@ type Prepared = {
 };
 const prepared = ((shared as any).prepared ??= new Map()) as Map<string, Promise<Prepared>>;
 
+// Text-only languages (Odia, Italian, Dutch) are never spoken on a call:
+// the assistant answers in English, as it does for "auto".
 const langOf = (callerLanguage: string) => {
   const l = String(callerLanguage || "en").toLowerCase();
-  return l === "auto" ? "en" : l.split(/[-_]/)[0];
+  return l === "auto" || isTextOnly(l) ? "en" : l.split(/[-_]/)[0];
 };
 
 /** Speech for a line: the owner's own voice when chosen, else (or if that fails) the AI voice. */
@@ -223,8 +227,7 @@ class AssistantCall {
   constructor(private input: { callId: string; calleeUserId: number; callerIdentity: string; callerLanguage: string; owner: Owner; reason: string }) {}
 
   private get lang() {
-    const l = String(this.input.callerLanguage || "en").toLowerCase();
-    return l === "auto" ? "en" : l.split(/[-_]/)[0];
+    return langOf(this.input.callerLanguage);
   }
 
   async run(): Promise<void> {
@@ -272,6 +275,7 @@ class AssistantCall {
   private async join(): Promise<void> {
     const key = process.env.LIVEKIT_API_KEY, secret = process.env.LIVEKIT_API_SECRET, url = process.env.LIVEKIT_URL;
     if (!key || !secret || !url) throw new Error("LiveKit not configured");
+    if (!liveKitTargetPermitted(url)) throw new Error("LIVEKIT_TARGET_NOT_ALLOWED");
     const identity = `assistant-${this.input.owner.kind}-${this.input.owner.ownerId}`;
     const { AccessToken } = await import("livekit-server-sdk");
     const { LocalAudioTrack, RemoteAudioTrack, Room, RoomEvent, TrackPublishOptions, TrackSource, AudioSource } = await rtc();

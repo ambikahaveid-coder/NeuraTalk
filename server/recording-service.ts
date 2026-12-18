@@ -20,6 +20,7 @@
  * deploys to DigitalOcean) — configured via new RECORDING_S3_* env vars,
  * soft-optional like the rest of this codebase's external integrations.
  */
+import { liveKitTargetPermitted } from "./external-safety";
 import {
   EgressClient,
   EncodedFileOutput,
@@ -69,6 +70,7 @@ function getEgressClient(): EgressClient {
   if (!host || !apiKey || !apiSecret) {
     throw new Error("LIVEKIT_NOT_CONFIGURED_FOR_EGRESS");
   }
+  if (!liveKitTargetPermitted(host)) throw new Error("LIVEKIT_TARGET_NOT_ALLOWED");
   return new EgressClient(host, apiKey, apiSecret);
 }
 

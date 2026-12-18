@@ -140,11 +140,22 @@ class FakeEventSource {
   }
 }
 
+// Stream-ticket requests the page made (it asks for one per stream connection).
+let ticketRequests: string[] = [];
+
 beforeEach(() => {
   vi.restoreAllMocks();
   toastSpy.mockClear();
   mockFetch.mockClear();
-  vi.stubGlobal("fetch", mockFetch);
+  // Stream tickets: answered here, everything else goes to the test's mockFetch.
+  ticketRequests = [];
+  vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url) === "/api/realtime/stream-ticket") {
+      ticketRequests.push(JSON.parse(String(init?.body ?? "{}")).stream);
+      return jsonResponse({ ticket: `t${ticketRequests.length}`, expiresInSeconds: 30 });
+    }
+    return mockFetch(url, init);
+  });
 });
 
 describe("BusinessChatPage", () => {
@@ -533,7 +544,10 @@ describe("P2: SSE-preferred real-time transport (bounded reconnect, polling corr
     renderPage();
 
     await vi.waitFor(() => expect(FakeEventSource.instances.length).toBe(1));
-    expect(FakeEventSource.instances[0].url).toBe("/api/messaging/business/7/stream?auth=test-token");
+    expect(FakeEventSource.instances[0].url).toBe("/api/messaging/business/7/stream?ticket=t1");
+    // The login token never goes in the stream URL; the ticket was asked for this one stream.
+    expect(FakeEventSource.instances[0].url).not.toContain("test-token");
+    expect(ticketRequests).toEqual(["/api/messaging/business/7/stream"]);
   });
 
   it("a message.created event refetches the thread immediately (the customer's own view, e.g. a one-time code), correctly attributed, without waiting for the next poll tick", async () => {

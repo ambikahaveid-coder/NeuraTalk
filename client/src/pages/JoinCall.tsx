@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useVoiceLanguages } from "@/hooks/use-voice-languages";
 import { motion, AnimatePresence } from "framer-motion";
 import TranslationSubtitles from "@/components/TranslationSubtitles";
 import EmotionIndicator from "@/components/EmotionIndicator";
@@ -57,28 +58,7 @@ interface RoomInfo {
   status: string;
 }
 
-const LANGUAGES = [
-  { code: "en", name: "English" },
-  { code: "es", name: "Spanish" },
-  { code: "fr", name: "French" },
-  { code: "de", name: "German" },
-  { code: "zh", name: "Chinese" },
-  { code: "ja", name: "Japanese" },
-  { code: "hi", name: "Hindi" },
-  { code: "te", name: "Telugu" },
-  { code: "ta", name: "Tamil" },
-  { code: "kn", name: "Kannada" },
-  { code: "ar", name: "Arabic" },
-  { code: "pt", name: "Portuguese" },
-  { code: "ru", name: "Russian" },
-  { code: "ko", name: "Korean" },
-  { code: "ml", name: "Malayalam" },
-  { code: "mr", name: "Marathi" },
-  { code: "gu", name: "Gujarati" },
-  { code: "bn", name: "Bengali" },
-  { code: "pa", name: "Punjabi" },
-  { code: "it", name: "Italian" },
-];
+// Call languages come from the server (voice-ready only): useVoiceLanguages().
 
 export default function JoinCall() {
   useForceDarkTheme();
@@ -90,6 +70,8 @@ export default function JoinCall() {
   const [roomInfo, setRoomInfo] = useState<RoomInfo | null>(null);
   const [guestName, setGuestName] = useState("");
   const [myLanguage, setMyLanguage] = useState("");
+  const voiceLanguages = useVoiceLanguages();
+  const LANGUAGES = voiceLanguages.languages;
   const [errorMsg, setErrorMsg] = useState("");
 
   const [isMuted, setIsMuted] = useState(false);
@@ -470,6 +452,12 @@ export default function JoinCall() {
                 </Select>
               </div>
 
+              {voiceLanguages.isError && (
+                <p className="text-sm text-red-400" role="alert" data-testid="text-voice-languages-error">
+                  Couldn't load call languages.{" "}
+                  <button type="button" className="underline" onClick={() => voiceLanguages.retry()}>Try again</button>
+                </p>
+              )}
               <div className="bg-gray-700/50 rounded-lg p-3 space-y-1 text-sm">
                 <p className="text-gray-400">
                   Host speaks: <span className="text-white font-medium">{getLangName(roomInfo?.hostLanguage || "en")}</span>
@@ -485,6 +473,7 @@ export default function JoinCall() {
               <Button
                 data-testid="button-join-call"
                 onClick={handleJoinCall}
+                disabled={!myLanguage}
                 className="w-full bg-green-600 hover:bg-green-700 text-white text-lg py-6"
                 size="lg"
               >

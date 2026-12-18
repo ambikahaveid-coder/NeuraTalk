@@ -58,6 +58,10 @@ declare module "http" {
 app.use(
   express.json({
     limit: "50mb",
+    // LiveKit posts its webhooks as "application/webhook+json". Without it
+    // here the body (and rawBody, needed for the signature check) was never
+    // read, so every LiveKit webhook failed verification and was dropped.
+    type: ["application/json", "application/webhook+json"],
     verify: (req, _res, buf) => {
       req.rawBody = buf;
     },
@@ -222,6 +226,12 @@ async function shutdownServer(exitCode = 0) {
   }, 15_000);
   forceExit.unref?.();
 
+  // Open incoming-call streams would keep httpServer.close() waiting: tell
+  // those pages to reconnect (to another instance) and free their slots.
+  await import("./modules/calls/incoming-stream")
+    .then((m) => m.closeAllIncomingStreams())
+    .catch(() => undefined);
+
   await new Promise<void>((resolve) => {
     httpServer.close(() => resolve());
     setTimeout(resolve, 5_000).unref?.();
@@ -380,6 +390,10 @@ app.use((req, res, next) => {
     await _db.execute(_sql`ALTER TABLE "group_chat_messages" ADD COLUMN IF NOT EXISTS "metadata" jsonb DEFAULT '{}'::jsonb`);
     // Profile names are display names, not unique usernames (additive, safe on every start).
     await _db.execute(_sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "display_name" text`);
+    // Call language, separate from the chat language. NULL = follow the chat
+    // language when it is voice-ready (server/call-language.ts). Additive, no
+    // backfill. Rollback: migrations/0013_users_call_language.sql.
+    await _db.execute(_sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "call_language" text`);
     // In-app business OTP delivery: encrypted code until used (additive).
     await _db.execute(_sql`ALTER TABLE "business_otp_challenges" ADD COLUMN IF NOT EXISTS "delivery_ciphertext" text`);
     // Permission to learn the caller's own voice from their calls (additive).

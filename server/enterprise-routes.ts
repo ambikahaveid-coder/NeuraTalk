@@ -1,3 +1,4 @@
+import { callLanguageRequiredBody, firstNonVoiceLanguage } from "./call-language";
 import type { Express, Request, Response } from "express";
 import { db } from "./db";
 import { users, bridgedCalls, auditLogs, callTranslations } from "@shared/schema";
@@ -423,6 +424,11 @@ export function registerEnterpriseCallControlRoutes(app: Express): void {
 
       if (!destination || !sourceLanguage || !targetLanguage) {
         res.status(400).json({ error: "Missing required fields: destination, sourceLanguage, targetLanguage" });
+        return;
+      }
+      const notVoiceReady = firstNonVoiceLanguage(sourceLanguage, targetLanguage);
+      if (notVoiceReady) {
+        res.status(409).json(callLanguageRequiredBody(notVoiceReady));
         return;
       }
 

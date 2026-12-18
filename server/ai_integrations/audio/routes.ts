@@ -2,7 +2,9 @@ import type { Express, Request, Response } from "express";
 import { chatStorage } from "../chat/storage";
 import { openai, speechToText, textToSpeech, voiceChatWithTextModel, convertWebmToWav } from "./client";
 import { analyzeAndStoreEmotion, generateEmotionAwarePrompt, getEmotionContext } from "../../emotion-engine";
-import { loadUser, requireAuth } from "../../role-middleware";
+import { loadUser, requireAuth, requireSuperAdmin } from "../../role-middleware";
+import { canSpeakLanguage, isSpeechLanguageNotSupported, speechLanguageNotSupportedBody } from "../../speech-languages";
+import { LANGUAGES } from "../../call-language";
 import { rateLimiter } from "../../production-routes";
 import {
   elevenLabsListVoices,
@@ -114,19 +116,34 @@ export function registerAudioRoutes(app: Express): void {
   // Text-to-Speech endpoint - converts text to audio (requires auth + rate limited)
   app.post("/api/audio/speech", loadUser, requireAuth, rateLimiter("api"), async (req: Request, res: Response) => {
     try {
-      const { text, voice = "nova", language = "en" } = req.body;
+      const { text, voice = "nova", language = "en" } = req.body ?? {};
 
-      if (!text) {
+      if (!text || typeof text !== "string") {
         return res.status(400).json({ error: "Text is required" });
+      }
+      if (typeof language !== "string") {
+        return res.status(400).json({ error: "language must be a language code" });
+      }
+      // Chat "Listen": a language whose voice isn't verified gets a clear
+      // answer (the app keeps showing the text), never the wrong voice.
+      if (!canSpeakLanguage(language)) {
+        return res.status(422).json(speechLanguageNotSupportedBody(language));
       }
 
       const audioBuffer = await textToSpeech(text, voice, "mp3", language);
-      
+      // Every voice provider failed: say so instead of sending empty "audio".
+      if (audioBuffer.length === 0) {
+        return res.status(503).json({ error: "Listening isn't available right now. Try again.", code: "TTS_UNAVAILABLE" });
+      }
+
       res.json({
         audio: audioBuffer.toString("base64"),
         format: "mp3",
       });
     } catch (error) {
+      if (isSpeechLanguageNotSupported(error)) {
+        return res.status(422).json(speechLanguageNotSupportedBody(req.body?.language));
+      }
       console.error("TTS error:", error);
       res.status(500).json({ error: "Text-to-speech failed" });
     }
@@ -439,13 +456,19 @@ export function registerAudioRoutes(app: Express): void {
       res.write(`data: ${JSON.stringify({ type: "transcript", data: transcript })}\n\n`);
       res.write(`data: ${JSON.stringify({ type: "translation", data: translation })}\n\n`);
 
-      // Generate TTS for the translation
-      const ttsBuffer = await textToSpeech(translation, voice, "mp3", toLanguage);
-      res.write(`data: ${JSON.stringify({ 
-        type: "audio", 
-        data: ttsBuffer.toString("base64"),
-        format: "mp3"
-      })}\n\n`);
+      // Generate TTS for the translation -- not for a language whose voice
+      // isn't verified: the translated text above is the answer then.
+      if (canSpeakLanguage(toLanguage)) {
+        const ttsBuffer = await textToSpeech(translation, voice, "mp3", toLanguage);
+        res.write(`data: ${JSON.stringify({
+          type: "audio",
+          data: ttsBuffer.length > 0 ? ttsBuffer.toString("base64") : null,
+          format: "mp3",
+          ...(ttsBuffer.length > 0 ? {} : { code: "TTS_UNAVAILABLE" }),
+        })}\n\n`);
+      } else {
+        res.write(`data: ${JSON.stringify({ type: "audio", data: null, format: "mp3", ...speechLanguageNotSupportedBody(toLanguage) })}\n\n`);
+      }
 
       res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
       res.end();
@@ -521,7 +544,9 @@ export function registerAudioRoutes(app: Express): void {
         kn: "Kannada",
       };
 
-      const langName = languageNames[responseLanguage] || "English";
+      const langName = languageNames[responseLanguage]
+        || LANGUAGES.find((l) => l.code === String(responseLanguage))?.name
+        || "English";
       const emotionSessionId = conversationId || `voice-chat:${req.user?.id || "anon"}:${responseLanguage}`;
       const emotionContext = await analyzeAndStoreEmotion(emotionSessionId, transcript);
       const emotionPrompt = generateEmotionAwarePrompt(emotionContext);
@@ -556,13 +581,16 @@ export function registerAudioRoutes(app: Express): void {
         response = fallbacks[responseLanguage] || fallbacks.en;
       }
 
-      // 4. Generate TTS for the response (uses ElevenLabs automatically)
-      const ttsBuffer = await textToSpeech(response, voice, "mp3", responseLanguage);
+      // 4. Generate TTS for the response -- skipped (text only) for a language
+      // whose voice output isn't verified.
+      const speakable = canSpeakLanguage(responseLanguage);
+      const ttsBuffer = speakable ? await textToSpeech(response, voice, "mp3", responseLanguage) : Buffer.alloc(0);
 
       res.json({
         transcript,
         response,
-        audio: ttsBuffer.toString("base64"),
+        audio: ttsBuffer.length > 0 ? ttsBuffer.toString("base64") : null,
+        ...(speakable ? {} : { speechUnavailable: speechLanguageNotSupportedBody(responseLanguage) }),
         audioFormat: "mp3",
         language: responseLanguage,
         emotion: emotionContext.current.emotion,
@@ -576,9 +604,13 @@ export function registerAudioRoutes(app: Express): void {
   });
 
   // ─── ElevenLabs Voice Management ────────────────────────────────────────────
+  // The company's shared ElevenLabs account: listing, cloning, deleting voices
+  // and raw TTS are super-admin only. (They used to need just any login, which
+  // let any user delete anyone's cloned voice.) People's own voices go through
+  // /api/voice-training, which has its own consent and ownership checks.
 
   // List available voices (built-in + user clones)
-  app.get("/api/voice/elevenlabs/voices", loadUser, requireAuth, async (_req: Request, res: Response) => {
+  app.get("/api/voice/elevenlabs/voices", loadUser, requireAuth, requireSuperAdmin, async (_req: Request, res: Response) => {
     try {
       const voices = await elevenLabsListVoices();
       res.json({ voices });
@@ -588,7 +620,7 @@ export function registerAudioRoutes(app: Express): void {
   });
 
   // Get ElevenLabs subscription / usage
-  app.get("/api/voice/elevenlabs/subscription", loadUser, requireAuth, async (_req: Request, res: Response) => {
+  app.get("/api/voice/elevenlabs/subscription", loadUser, requireAuth, requireSuperAdmin, async (_req: Request, res: Response) => {
     try {
       const sub = await elevenLabsGetSubscription();
       res.json(sub);
@@ -598,7 +630,7 @@ export function registerAudioRoutes(app: Express): void {
   });
 
   // Quick TTS with a specific ElevenLabs voice (for previews)
-  app.post("/api/voice/elevenlabs/tts", loadUser, requireAuth, rateLimiter("api"), async (req: Request, res: Response) => {
+  app.post("/api/voice/elevenlabs/tts", loadUser, requireAuth, requireSuperAdmin, rateLimiter("api"), async (req: Request, res: Response) => {
     try {
       const { text, voiceId } = req.body;
       if (!text) return res.status(400).json({ error: "text required" });
@@ -610,7 +642,7 @@ export function registerAudioRoutes(app: Express): void {
   });
 
   // Clone a voice — accepts base64 audio files
-  app.post("/api/voice/elevenlabs/clone", loadUser, requireAuth, rateLimiter("upload"), async (req: Request, res: Response) => {
+  app.post("/api/voice/elevenlabs/clone", loadUser, requireAuth, requireSuperAdmin, rateLimiter("upload"), async (req: Request, res: Response) => {
     try {
       const { name, samples, description } = req.body as {
         name: string;
@@ -642,7 +674,7 @@ export function registerAudioRoutes(app: Express): void {
   });
 
   // Delete a cloned voice
-  app.delete("/api/voice/elevenlabs/:voiceId", loadUser, requireAuth, async (req: Request, res: Response) => {
+  app.delete("/api/voice/elevenlabs/:voiceId", loadUser, requireAuth, requireSuperAdmin, async (req: Request, res: Response) => {
     try {
       await elevenLabsDeleteVoice(req.params.voiceId);
       res.json({ success: true });

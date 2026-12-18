@@ -218,6 +218,9 @@ export const users = pgTable("users", {
   // alerts (sendVoIPPush) are never gated by this -- only chat message
   // pushes (sendPushNotification) are.
   preferredLanguage: text("preferred_language").default("en"),
+  // Language spoken on calls. NULL = use preferredLanguage when it is
+  // voice-ready (server/call-language.ts). Only voice-ready codes are saved.
+  callLanguage: text("call_language"),
   pushNotificationsEnabled: boolean("push_notifications_enabled").notNull().default(true),
   // Real per-user override for the "Translation Settings" screen -- when
   // false, both chat and call translation are skipped for this user (their

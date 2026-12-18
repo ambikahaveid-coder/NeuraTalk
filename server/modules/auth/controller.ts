@@ -3,6 +3,7 @@
  * Parses/validates input, calls service, maps result to HTTP.
  */
 
+import { baseCode, isVoiceReady, resolveCallLanguage, type CallLanguageUser } from "../../call-language";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
@@ -228,6 +229,7 @@ export async function me(req: Request, res: Response) {
       phone: req.user.phone,
       avatarUrl: req.user.avatarUrl || null,
       preferredLanguage: req.user.preferredLanguage || "en",
+      ...callLanguageFields(req.user),
       pushNotificationsEnabled: req.user.pushNotificationsEnabled !== false,
       translationEnabled: req.user.translationEnabled !== false,
       role: req.user.role,
@@ -245,12 +247,34 @@ export async function me(req: Request, res: Response) {
   }
 }
 
+/**
+ * callLanguage: what the person saved (null = follow the chat language).
+ * effectiveCallLanguage: what a call will use now ("auto" = auto-detect),
+ * or null when they must choose one first (callLanguageRequired).
+ */
+function callLanguageFields(user: CallLanguageUser) {
+  const r = resolveCallLanguage(user, null);
+  return {
+    callLanguage: user?.callLanguage ?? null,
+    effectiveCallLanguage: r.ok ? r.language : null,
+    callLanguageRequired: !r.ok,
+  };
+}
+
 const updateMeSchema = z.object({
   // Profile name. Older apps send it as `username`; both set the display name.
   username: z.string().trim().min(1).max(100).optional(),
   displayName: z.string().trim().min(1).max(100).optional(),
   avatarUrl: z.string().trim().min(1).optional(),
   preferredLanguage: z.string().trim().min(2).max(16).optional(),
+  // Language spoken on calls: a voice-ready code, or null to follow the chat
+  // language again. Text-only languages are refused (server/call-language.ts).
+  callLanguage: z.union([
+    z.string().trim().toLowerCase().refine((l) => l !== "auto" && isVoiceReady(l), {
+      message: "This language can't be used for calls yet.",
+    }).transform((l) => baseCode(l)),
+    z.null(),
+  ]).optional(),
   pushNotificationsEnabled: z.boolean().optional(),
   translationEnabled: z.boolean().optional(),
 });
@@ -282,6 +306,7 @@ export async function updateMe(req: Request, res: Response) {
       displayName: parsed.data.displayName ?? parsed.data.username,
       avatarUrl,
       preferredLanguage: parsed.data.preferredLanguage,
+      callLanguage: parsed.data.callLanguage,
       pushNotificationsEnabled: parsed.data.pushNotificationsEnabled,
       translationEnabled: parsed.data.translationEnabled,
     });
@@ -293,6 +318,7 @@ export async function updateMe(req: Request, res: Response) {
       handle: updated.username,
       avatarUrl: updated.avatarUrl,
       preferredLanguage: updated.preferredLanguage,
+      ...callLanguageFields(updated),
       pushNotificationsEnabled: updated.pushNotificationsEnabled,
       translationEnabled: updated.translationEnabled,
     });

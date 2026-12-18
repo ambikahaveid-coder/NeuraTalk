@@ -40,31 +40,9 @@ import { cn } from "@/lib/utils";
 import { useLiveKitCall } from "@/hooks/use-livekit-call";
 import { useContacts, type Contact } from "@/hooks/use-contacts";
 import { useToast } from "@/hooks/use-toast";
+import { useVoiceLanguages } from "@/hooks/use-voice-languages";
 
-const LANGUAGES = [
-  { code: "auto", name: "Auto-detect" },
-  { code: "en", name: "English" },
-  { code: "te", name: "Telugu" },
-  { code: "hi", name: "Hindi" },
-  { code: "ta", name: "Tamil" },
-  { code: "kn", name: "Kannada" },
-  { code: "es", name: "Spanish" },
-  { code: "fr", name: "French" },
-  { code: "de", name: "German" },
-  { code: "ja", name: "Japanese" },
-  { code: "ko", name: "Korean" },
-  { code: "zh", name: "Chinese" },
-  { code: "ar", name: "Arabic" },
-  { code: "pt", name: "Portuguese" },
-  { code: "ru", name: "Russian" },
-  { code: "ur", name: "Urdu" },
-  { code: "bn", name: "Bengali" },
-  { code: "ml", name: "Malayalam" },
-  { code: "mr", name: "Marathi" },
-  { code: "gu", name: "Gujarati" },
-  { code: "pa", name: "Punjabi" },
-  { code: "or", name: "Odia" },
-];
+// Call languages come from the server (voice-ready only): useVoiceLanguages().
 
 function looksLikePhoneTarget(identifier: string) {
   return /^\+?\d{10,15}$/.test(String(identifier || "").replace(/\s+/g, ""));
@@ -177,6 +155,15 @@ export default function C2CCallPage({
 
   const [myLanguage, setMyLanguage] = useState("auto");
   const [theirLanguage, setTheirLanguage] = useState("auto");
+  const voiceLanguages = useVoiceLanguages({ includeAuto: true });
+  const LANGUAGES = voiceLanguages.languages;
+  // A contact or link may carry a chat-only language (Odia, Italian, Dutch):
+  // never keep one selected for a call -- fall back to auto-detect.
+  useEffect(() => {
+    if (voiceLanguages.isLoading) return;
+    if (!voiceLanguages.isVoiceLanguage(myLanguage)) setMyLanguage("auto");
+    if (!voiceLanguages.isVoiceLanguage(theirLanguage)) setTheirLanguage("auto");
+  }, [voiceLanguages.isLoading, voiceLanguages.isError, myLanguage, theirLanguage]);
   const [translationEnabled, setTranslationEnabled] = useState(true);
   const [translationMode, setTranslationMode] = useState<
     "off" | "subtitles" | "voice"
@@ -911,6 +898,12 @@ export default function C2CCallPage({
                     </Select>
                   </div>
                 </div>
+                {voiceLanguages.isError && (
+                  <p className="text-sm text-destructive" role="alert" data-testid="text-voice-languages-error">
+                    Couldn't load call languages. Only auto-detect is available.{" "}
+                    <button type="button" className="underline" onClick={() => voiceLanguages.retry()}>Try again</button>
+                  </p>
+                )}
                 {Object.values(callSettingsErrors).filter(Boolean).length >
                   0 && (
                   <p role="alert" className="text-sm text-destructive">

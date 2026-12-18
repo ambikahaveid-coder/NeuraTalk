@@ -25,6 +25,7 @@ import {
   LocalAudioTrack,
 } from "livekit-client";
 import { getAuthToken } from "./use-auth";
+import { backoffDelayMs, ticketedStreamUrl } from "@/lib/stream-ticket";
 import { decideAudioRouting } from "@/lib/call-audio-routing";
 
 export type CallType = "voice" | "video";
@@ -155,6 +156,8 @@ export function useLiveKitCall() {
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const statusRef = useRef<CallStatus>("idle");
   const incomingCallIdRef = useRef<string | null>(null);
+  // Calls the server told us have ended: never shown (or joined) again.
+  const endedCallIdsRef = useRef<Set<string>>(new Set());
 
   const clearMediaElements = useCallback(() => {
     if (localVideoRef.current) {
@@ -228,7 +231,7 @@ export function useLiveKitCall() {
     if (!token) return;
 
     try {
-      await fetch(`/api/calls/${activeCallId}/connect`, {
+      const res = await fetch(`/api/calls/${activeCallId}/connect`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -236,7 +239,13 @@ export function useLiveKitCall() {
         },
         body: JSON.stringify({}),
       });
+      // The server says the call is over (e.g. the caller hung up while it rang).
+      if (res.status === 409) {
+        const body = await res.json().catch(() => null);
+        if (body?.code === "CALL_ENDED") return "ended" as const;
+      }
     } catch {}
+    return undefined;
   }, []);
 
   const attachLocalTrack = useCallback((track: LocalTrack) => {
@@ -495,6 +504,10 @@ export function useLiveKitCall() {
         myLanguage: req.myLanguage || "auto",
         theirLanguage: req.theirLanguage || "auto",
         translationMode: normalizeTranslationMode(req.translationMode, req.translationEnabled),
+        // This page has a language picker: if the person has no voice-ready
+        // language, the server answers CALL_LANGUAGE_REQUIRED with a clear
+        // message instead of starting the call in auto-detect.
+        callLanguageAware: true,
       };
 
       const token = getAuthToken();
@@ -546,6 +559,9 @@ export function useLiveKitCall() {
   ): Promise<void> => {
     if (!incomingCall) return;
     try {
+      if (endedCallIdsRef.current.has(incomingCall.callId)) {
+        throw new Error("This call has ended.");
+      }
       preferredLanguagesRef.current = {};
       // The callee used to keep the "subtitles" default, so translated voice
       // was never played to whoever answered on the web.
@@ -565,7 +581,10 @@ export function useLiveKitCall() {
       // Tell the translator which output this listener wants, as the
       // mobile app does on join.
       await announceTranslationMode(room, mode);
-      await markCallAnswered(incomingCall.callId);
+      if (await markCallAnswered(incomingCall.callId) === "ended") {
+        endedCallIdsRef.current.add(incomingCall.callId);
+        throw new Error("This call has ended.");
+      }
       setStatus("active");
       setIncomingCall(null);
     } catch (e: any) {
@@ -768,8 +787,14 @@ export function useLiveKitCall() {
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [status]);
 
-  // SSE — instant incoming call push (replaces 4s polling)
-  // Falls back to polling if SSE fails or auth token missing
+  // Incoming calls, pushed live over SSE, with polling while the stream is down.
+  // - The stream opens with a short single-use ticket (never the login token
+  //   in the URL); every (re)connect fetches a fresh ticket.
+  // - One stream at a time. On error it is closed (the browser's own retry
+  //   would reuse a spent ticket) and reopened after a bounded, jittered
+  //   backoff: 1s, 2s, 4s ... up to 30s; reset once a stream has stayed up.
+  // - "call-ended" events (and the server's own checks) stop rings for calls
+  //   that are over, so no ghost ringing.
   useEffect(() => {
     if (status !== "idle") return;
 
@@ -778,80 +803,130 @@ export function useLiveKitCall() {
 
     let es: EventSource | null = null;
     let pollInterval: ReturnType<typeof setInterval> | null = null;
-    let sseWorking = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let stableTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempt = 0;
     let cancelled = false;
+    const STABLE_AFTER_MS = 60_000;
 
     const handleIncomingData = (data: { incoming?: IncomingCallData | null }) => {
       if (
         data?.incoming &&
         !cancelled &&
         statusRef.current === "idle" &&
+        !endedCallIdsRef.current.has(data.incoming.callId) &&
         incomingCallIdRef.current !== data.incoming.callId
       ) {
         setIncomingCall(data.incoming);
       }
     };
 
-    // Try SSE first
-    try {
-      es = new EventSource(`/api/calls/incoming/stream?auth=${encodeURIComponent(token)}`);
-      es.onopen = () => { sseWorking = true; };
-      es.onmessage = (e) => {
-        try {
-          handleIncomingData(JSON.parse(e.data));
-        } catch {}
-      };
-      es.onerror = () => {
-        sseWorking = false;
-        es?.close();
-        es = null;
-        // fallback to polling if SSE fails
-        if (!pollInterval && !cancelled) {
-          pollInterval = setInterval(async () => {
-            if (cancelled) return;
-            try {
-              const res = await fetch("/api/calls/incoming", {
-                headers: { Authorization: `Bearer ${token}` },
-              });
-              if (res.ok) handleIncomingData(await res.json());
-            } catch {}
-          }, 4000);
-        }
-      };
-    } catch {
-      // EventSource not supported — fall through to polling
-    }
-
-    // If SSE didn't connect within 3s, start polling as backup
-    const sseCheckTimer = setTimeout(() => {
-      if (!sseWorking && !pollInterval && !cancelled) {
-        pollInterval = setInterval(async () => {
-          if (cancelled) return;
-          try {
-            const res = await fetch("/api/calls/incoming", {
-              headers: { Authorization: `Bearer ${token}` },
-            });
-            if (res.ok) handleIncomingData(await res.json());
-          } catch {}
-        }, 4000);
+    const handleCallEnded = (endedId: string) => {
+      if (!endedId) return;
+      endedCallIdsRef.current.add(endedId);
+      if (endedCallIdsRef.current.size > 200) {
+        const oldest = endedCallIdsRef.current.values().next().value;
+        if (oldest) endedCallIdsRef.current.delete(oldest);
       }
-    }, 3000);
+      if (incomingCallIdRef.current === endedId && statusRef.current === "idle") {
+        setIncomingCall(null);
+      }
+    };
 
-    // Also poll once immediately to catch any queued calls
-    void (async () => {
+    const pollOnce = async () => {
+      if (cancelled) return;
       try {
         const res = await fetch("/api/calls/incoming", {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) handleIncomingData(await res.json());
       } catch {}
-    })();
+    };
+    const startPolling = () => {
+      if (!pollInterval && !cancelled) pollInterval = setInterval(pollOnce, 4000);
+    };
+    const stopPolling = () => {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = null;
+    };
+
+    const closeStream = () => {
+      if (stableTimer) clearTimeout(stableTimer);
+      stableTimer = null;
+      if (es) {
+        es.onopen = null;
+        es.onmessage = null;
+        es.onerror = null;
+        es.close();
+      }
+      es = null;
+    };
+
+    const scheduleReconnect = () => {
+      if (cancelled || reconnectTimer) return;
+      startPolling();
+      const delay = backoffDelayMs(attempt);
+      attempt = Math.min(attempt + 1, 10);
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void openStream();
+      }, delay);
+    };
+
+    const openStream = async () => {
+      if (cancelled || es) return;
+      if (typeof EventSource === "undefined") {
+        startPolling();
+        return;
+      }
+      const opened = await ticketedStreamUrl("/api/calls/incoming/stream");
+      if (cancelled || es) return;
+      if (opened.error === "auth") {
+        startPolling();
+        return; // not allowed to stream: stay on polling
+      }
+      if (!opened.url) {
+        scheduleReconnect();
+        return;
+      }
+
+      const source = new EventSource(opened.url);
+      es = source;
+      source.onopen = () => {
+        stopPolling();
+        stableTimer = setTimeout(() => { attempt = 0; }, STABLE_AFTER_MS);
+      };
+      source.onmessage = (e) => {
+        try {
+          handleIncomingData(JSON.parse(e.data));
+        } catch {}
+      };
+      source.addEventListener("call-ended", (e) => {
+        try {
+          handleCallEnded(String(JSON.parse((e as MessageEvent).data)?.callId ?? ""));
+        } catch {}
+      });
+      // The server is restarting or moving us: reconnect soon.
+      source.addEventListener("reconnect", () => {
+        closeStream();
+        scheduleReconnect();
+      });
+      source.onerror = () => {
+        // Covers drops and refusals (e.g. too many open tabs): poll meanwhile.
+        closeStream();
+        scheduleReconnect();
+      };
+    };
+
+    void openStream();
+    // Also poll once immediately to catch any queued calls
+    void pollOnce();
 
     return () => {
       cancelled = true;
-      es?.close();
-      if (pollInterval) clearInterval(pollInterval);
-      clearTimeout(sseCheckTimer);
+      closeStream();
+      stopPolling();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
     };
   }, [status]);
 

@@ -19,6 +19,7 @@ import { runWithResilience } from "./voice-resilience";
 
 const LIVEKIT_CREATE_ROOM_TIMEOUT_MS = 15_000;
 import { logger } from "./observability";
+import { liveKitTargetPermitted } from "./external-safety";
 
 const LIVEKIT_TOKEN_MIN_TTL = 3600;   // 1 hour minimum
 const LIVEKIT_TOKEN_MAX_TTL = 86400;  // 24 hour maximum
@@ -50,6 +51,11 @@ function getLiveKitConfig(): LiveKitConfig | null {
   const apiSecret = process.env.LIVEKIT_API_SECRET?.trim();
 
   if (!url || !apiKey || !apiSecret) {
+    return null;
+  }
+  // Local/test/staging runs may not reach an unapproved LiveKit (e.g. a
+  // production cloud project in a copied .env). See external-safety.ts.
+  if (!liveKitTargetPermitted(url)) {
     return null;
   }
 

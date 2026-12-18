@@ -24,6 +24,7 @@ import { getRedisClient } from "../../redis";
 import { storage } from "../../storage";
 import type { StrictBillingPlanConfig } from "../../billing-config";
 import { normalizePhoneNumber } from "@shared/phone";
+import { languageForInitiator, languageForOtherParty } from "../../call-language";
 import type { ListenerTranslationMode } from "../../translation/translation-service";
 import {
   resolveEffectiveCallMode,
@@ -131,6 +132,8 @@ export interface CallInitiateRequest {
   callerId: string;
   callerNumber: string;
   callerLanguage?: string;
+  /** Set by clients that can ask the caller for a call language (CALL_LANGUAGE_REQUIRED). */
+  callLanguageAware?: boolean;
   calleeIdentifier: string;
   calleeLanguage?: string;
   translationEnabled?: boolean;
@@ -308,6 +311,7 @@ async function resolveCallee(identifier: string): Promise<{
   userId?: string;
   phoneNumber?: string;
   preferredLanguage?: string;
+  callLanguage?: string | null;
 }> {
   const rawIdentifier = (identifier ?? "").trim();
   const normalizedPhone = rawIdentifier.replace(/\s+/g, "");
@@ -318,6 +322,7 @@ async function resolveCallee(identifier: string): Promise<{
     userId: String(user.id),
     phoneNumber: (user as any).phone ?? fallbackPhone,
     preferredLanguage: (user as any).preferredLanguage,
+    callLanguage: (user as any).callLanguage ?? null,
   });
 
   if (isPhone) {
@@ -361,13 +366,17 @@ async function resolveCallee(identifier: string): Promise<{
   return { hasApp: false };
 }
 
-async function storeSmartCall(record: SmartCallRecord): Promise<void> {
+async function storeSmartCall(record: SmartCallRecord, options: { recordAlreadyWritten?: boolean } = {}): Promise<void> {
   const score = Date.parse(record.createdAt) || Date.now();
   // Use expiry timestamp as ZSET score so watchdog uses ZRANGEBYSCORE instead of SMEMBERS (O(log N) vs O(N))
   const expiryScore = score + SMART_CALL_TTL_SECONDS * 1000;
   const multi = redisClient().multi();
 
-  multi.set(smartCallKey(record.callId), JSON.stringify(record), "EX", SMART_CALL_TTL_SECONDS);
+  // mutateSmartCall() writes the record itself (compare-and-set); only the
+  // indexes are updated here then, so a stale copy can't be written back.
+  if (!options.recordAlreadyWritten) {
+    multi.set(smartCallKey(record.callId), JSON.stringify(record), "EX", SMART_CALL_TTL_SECONDS);
+  }
 
   if (isActiveSmartCallStatus(record.status)) {
     watchdogHasCalls = true;
@@ -423,18 +432,47 @@ export async function getCallSideInfo(callId: string): Promise<Record<string, st
   }
 }
 
+// Write the new record only if nobody changed it since it was read.
+const COMPARE_AND_SET_LUA = `
+local cur = redis.call('GET', KEYS[1])
+if cur ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3]))
+return 1
+`;
+const MUTATE_MAX_ATTEMPTS = 8;
+
+/**
+ * Read-modify-write of a call record, atomically: the record is written only
+ * if it is unchanged since it was read; otherwise the updater runs again on
+ * the fresh record (so its transition checks see the latest state). Without
+ * this, an accept and a hang-up arriving together could each read "ringing"
+ * and the later write would win -- e.g. "answered" overwriting "ended",
+ * bringing an ended call back to life with billing started.
+ */
 async function mutateSmartCall(
   callId: string,
   updater: (current: SmartCallRecord) => SmartCallRecord,
 ): Promise<SmartCallRecord | null> {
-  const current = await getSmartCall(callId);
-  if (!current) {
-    return null;
+  if (!isSmartCallId(callId)) return null;
+  const key = smartCallKey(callId);
+  for (let attempt = 0; attempt < MUTATE_MAX_ATTEMPTS; attempt++) {
+    const raw = await redisClient().get(key);
+    if (!raw) return null;
+    let current: SmartCallRecord;
+    try {
+      current = parseSmartCallRecord(raw);
+    } catch {
+      return null;
+    }
+    const next = updater(current);
+    const written = await redisClient().eval(COMPARE_AND_SET_LUA, 1, key, raw, JSON.stringify(next), SMART_CALL_TTL_SECONDS);
+    if (Number(written) === 1) {
+      await storeSmartCall(next, { recordAlreadyWritten: true });
+      return next;
+    }
+    // Changed meanwhile by another request or server: try again on the new state.
   }
-
-  const next = updater(current);
-  await storeSmartCall(next);
-  return next;
+  throw new Error(`CALL_UPDATE_CONFLICT:${callId}`);
 }
 
 function billingStatusForState(state: SmartCallState): string {
@@ -767,6 +805,22 @@ function ensureBillingTerminationBinding() {
 
 ensureBillingTerminationBinding();
 
+/**
+ * Like getSmartCall, but a Redis failure throws instead of looking like
+ * "no such call". Used to decide whether a call may still ring: a missing
+ * record means the call is over; an unreadable one means "don't know".
+ */
+export async function readSmartCallForRing(callId: string): Promise<SmartCallRecord | null> {
+  if (!isSmartCallId(callId)) return null;
+  const raw = await redisClient().get(smartCallKey(callId));
+  if (!raw) return null;
+  try {
+    return parseSmartCallRecord(raw);
+  } catch {
+    return null;
+  }
+}
+
 export async function getSmartCall(callId: string): Promise<SmartCallRecord | null> {
   if (!isSmartCallId(callId)) {
     return null;
@@ -928,8 +982,11 @@ export async function updateSmartCallStatus(
   if (nextState === SMART_CALL_STATE.ANSWERED || nextState === SMART_CALL_STATE.ACTIVE) {
     const activation = await activateBillingForCall(callId);
     if (activation && updated.billingActivatedAt !== new Date(activation.activatedAtMs).toISOString()) {
-      updated.billingActivatedAt = new Date(activation.activatedAtMs).toISOString();
-      await storeSmartCall(updated);
+      const activatedAt = new Date(activation.activatedAtMs).toISOString();
+      updated.billingActivatedAt = activatedAt;
+      // Only this field, atomically: a blind write of `updated` here could
+      // overwrite a hang-up that landed meanwhile.
+      await mutateSmartCall(callId, (current) => ({ ...current, billingActivatedAt: current.billingActivatedAt ?? activatedAt }));
       logger.info("SmartCallBilling", "billing_started", {
         callId,
         activatedAt: updated.billingActivatedAt,
@@ -969,6 +1026,8 @@ export async function updateSmartCallStatus(
     if (lockCallerId) await redisClient().del(`user:active_call:${lockCallerId}`);
     const lockCalleeId = await redisClient().get(`call_metadata:${callId}:callee`);
     if (lockCalleeId) await redisClient().del(`user:active_call:${lockCalleeId}`);
+    // Stop ringing everywhere (queued rings, open streams, lock-screen accept).
+    smartCallEvents.emit("call_terminal", { callId, status: nextState });
   }
 
   // Mark the callee busy once they've actually answered (not merely rung) --
@@ -1260,24 +1319,14 @@ async function initiateCallLocked(
   // Fetch callee user in background — only needed for org routing, non-blocking
   const calleeUserPromise = calleeUserId ? storage.getUser(calleeUserId) : Promise.resolve(undefined);
 
-  // The app always sends the literal string "auto" for myLanguage/
-  // theirLanguage on every call (it never asks the user's real
-  // preferredLanguage) -- using `??`/`||` against a truthy "auto" string
-  // never falls through to the user's actual saved language, so the
-  // translator bot's STT stayed pinned to English for both speakers on
-  // every call regardless of what languages the participants really speak.
-  // Treat "auto" the same as "not specified" so the real profile language
-  // is used when available, falling back to genuine runtime auto-detect
-  // only when neither side has one on file.
+  // The app sends the literal string "auto" for myLanguage/theirLanguage, so
+  // "auto" means "not specified": the person's call language is used, then
+  // their chat language if it has a voice, else runtime auto-detect. A
+  // text-only language (Odia, Italian, Dutch) is never used on a call -- see
+  // server/call-language.ts, which every call path shares.
   const requestedCalleeLanguage = req.calleeLanguage?.trim().toLowerCase();
-  const effectiveCalleeLanguage = (
-    requestedCalleeLanguage && requestedCalleeLanguage !== "auto"
-      ? requestedCalleeLanguage
-      : callee.preferredLanguage || "auto"
-  ).trim().toLowerCase() || "auto";
-  const effectiveCallerLanguage = (
-    callerLanguage !== "auto" ? callerLanguage : (callerUser as any)?.preferredLanguage || "auto"
-  ).trim().toLowerCase() || "auto";
+  const effectiveCalleeLanguage = languageForOtherParty(callee, requestedCalleeLanguage);
+  const effectiveCallerLanguage = languageForInitiator(callerUser as any, callerLanguage, req.callLanguageAware === true);
   const requestedJoinMethod = resolveRequestedJoinMethod({
     transportPreference: req.transportPreference ?? "auto",
     calleeHasApp: callee.hasApp,
@@ -1659,6 +1708,8 @@ async function initiateCallLocked(
 export async function initiateConference(params: {
   hostId: string;
   hostLanguage?: string;
+  /** The host's client can ask for a call language (CALL_LANGUAGE_REQUIRED). */
+  callLanguageAware?: boolean;
   participantIds: string[];
   title?: string;
   callType?: "voice" | "video";
@@ -1689,6 +1740,7 @@ async function initiateConferenceLocked(
   params: {
     hostId: string;
     hostLanguage?: string;
+    callLanguageAware?: boolean;
     participantIds: string[];
     title?: string;
     callType?: "voice" | "video";
@@ -1705,10 +1757,11 @@ async function initiateConferenceLocked(
     const numericId = Number(participantId);
     participantUsers.set(participantId, Number.isFinite(numericId) ? await storage.getUser(numericId) : undefined);
   }
-  const hostLanguageForBilling = (params.hostLanguage || "auto").trim().toLowerCase() || "auto";
+  // Same call-language rule as every other call (server/call-language.ts).
+  const hostLanguage = languageForInitiator(hostUser as any, params.hostLanguage, params.callLanguageAware === true);
   const callLanguages = new Set([
-    hostLanguageForBilling,
-    ...Array.from(participantUsers.values()).map((user) => String((user as any)?.preferredLanguage || "auto").toLowerCase()),
+    hostLanguage,
+    ...Array.from(participantUsers.values()).map((user) => languageForOtherParty(user as any)),
   ]);
   // Translation is needed when people speak different (or unknown) languages.
   const languagesDiffer = callLanguages.size > 1 || callLanguages.has("auto");
@@ -1738,7 +1791,6 @@ async function initiateConferenceLocked(
   }
 
   const planRateInrPerMin = auth.estimatedRatePerMinutePaise / 100;
-  const hostLanguage = (params.hostLanguage || "auto").trim().toLowerCase() || "auto";
 
   // Created on join by LiveKit anyway; don't make the group wait ~2 s for the API.
   createCallRoom({
@@ -1762,7 +1814,7 @@ async function initiateConferenceLocked(
   const participantTokens: Record<string, string> = {};
   for (const participantId of params.participantIds) {
     const user = participantUsers.get(participantId);
-    const language = ((user as any)?.preferredLanguage || "auto").toLowerCase();
+    const language = languageForOtherParty(user as any);
     await setParticipantLanguagePreference(callId, participantId, language);
     participantTokens[participantId] = await issueAccessToken(callId, {
       userId: participantId,
@@ -1953,6 +2005,11 @@ export async function endCall(callId: string, reason = "completed"): Promise<{
     };
   }
 
+  // Pull the rings first: the status only turns terminal after the bot,
+  // room and billing steps below, and nobody should be rung meanwhile.
+  // (updateSmartCallStatus emits this again once the status is terminal.)
+  smartCallEvents.emit("call_terminal", { callId, status: "ending" });
+
   try {
     const mod: any = await import("../../translator-bot").catch((err) => {
       logger.debug("SmartCallRouter", `translator-bot optional module not loaded: ${String(err)}`);
@@ -2126,12 +2183,17 @@ export async function addConferenceParticipant(callId: string, userId: string): 
   const state = normalizeSmartCallState(record.status);
   if (!state || !isActiveSmartCallState(state)) return null;
   const user = Number.isFinite(Number(userId)) ? await storage.getUser(Number(userId)) : undefined;
-  const language = String((user as any)?.preferredLanguage || "auto").toLowerCase();
-  await mutateSmartCall(callId, (current) => {
+  const language = languageForOtherParty(user as any);
+  const joined = await mutateSmartCall(callId, (current) => {
     const ids = Array.isArray(current.metadata?.participantIds) ? (current.metadata!.participantIds as string[]) : [];
     if (ids.includes(userId) || current.callerId === userId) return current;
+    // Re-checked on the latest record: no new person on a call that just ended.
+    const latest = normalizeSmartCallState(current.status);
+    if (!latest || !isActiveSmartCallState(latest)) return current;
     return { ...current, metadata: { ...(current.metadata || {}), participantIds: [...ids, userId] } };
   });
+  const joinedState = normalizeSmartCallState(joined?.status);
+  if (!joined || !joinedState || !isActiveSmartCallState(joinedState)) return null; // ended meanwhile: no room pass
   await setParticipantLanguagePreference(callId, userId, language);
   const token = await issueAccessToken(callId, {
     userId,

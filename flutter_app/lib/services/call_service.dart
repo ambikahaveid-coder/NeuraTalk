@@ -114,8 +114,13 @@ class CallService extends ChangeNotifier {
         final res = await ApiService.get('/api/calls/incoming/$callId') as Map<String, dynamic>;
         final incoming = res['incoming'];
         if (incoming is Map<String, dynamic>) session = CallSession.fromIncomingPayload(incoming);
+      } on ApiException catch (e) {
+        // The server says this call is over (caller hung up, answered
+        // elsewhere): stop here. Reading the general list below would take,
+        // and lose, some OTHER call that is ringing.
+        if (e.code == 'CALL_NOT_RINGING') return null;
       } catch (_) {
-        // Older server, or the call already stopped ringing: fall through.
+        // Older server: fall through.
       }
     }
     if (session == null) {
@@ -144,6 +149,24 @@ class CallService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opens the call-language picker; true when the person saved one.
+  /// Set by main.dart (the service has no BuildContext of its own).
+  static Future<bool> Function()? onCallLanguageRequired;
+
+  /// Sends a call-start request. If the server answers CALL_LANGUAGE_REQUIRED
+  /// (the person's only language is chat-only, e.g. Odia), asks them to pick
+  /// a call language and tries once more. Cancelled -> the original error.
+  static Future<T> withCallLanguage<T>(Future<T> Function() send) async {
+    try {
+      return await send();
+    } on ApiException catch (e) {
+      if (e.code != 'CALL_LANGUAGE_REQUIRED') rethrow;
+      final ask = onCallLanguageRequired;
+      if (ask == null || !await ask()) rethrow;
+      return await send();
+    }
+  }
+
   Future<CallSession> startCall({
     required String calleeIdentifier,
     required String callType,
@@ -158,13 +181,15 @@ class CallService extends ChangeNotifier {
     if (connectivity.every((r) => r == ConnectivityResult.none)) {
       throw const CallServiceException('No network connection. Check your Wi-Fi or mobile data and try again.');
     }
-    final res = await ApiService.post('/api/calls/create', {
+    final res = await withCallLanguage(() => ApiService.post('/api/calls/create', {
       'calleeIdentifier': calleeIdentifier,
       'callType': callType,
       'myLanguage': myLanguage,
       'theirLanguage': theirLanguage,
       if (asBusiness) 'asBusiness': true,
-    });
+      // This app can ask for a call language (CALL_LANGUAGE_REQUIRED).
+      'callLanguageAware': true,
+    }));
     return CallSession.fromCreateResponse(res, callType: callType, remoteName: remoteName ?? calleeIdentifier, remoteAvatarUrl: remoteAvatarUrl);
   }
 
@@ -173,17 +198,21 @@ class CallService extends ChangeNotifier {
     String? title,
     String hostLanguage = 'auto',
   }) async {
-    final res = await ApiService.post('/api/calls/conference', {
+    final res = await withCallLanguage(() => ApiService.post('/api/calls/conference', {
       'hostLanguage': hostLanguage,
       'participantIds': participantIds,
       if (title != null) 'title': title,
-    });
+      'callLanguageAware': true,
+    }));
     return CallSession.fromCreateResponse(res, callType: 'voice', remoteName: title ?? 'Group call', isGroup: true);
   }
 
   /// Voice or video call to everyone in a group chat (server checks membership).
   Future<CallSession> startGroupCall({required int groupId, required String groupName, bool video = false}) async {
-    final res = await ApiService.post('/api/group-chats/$groupId/call', {'callType': video ? 'video' : 'voice'});
+    final res = await withCallLanguage(() => ApiService.post('/api/group-chats/$groupId/call', {
+          'callType': video ? 'video' : 'voice',
+          'callLanguageAware': true,
+        }));
     return CallSession.fromCreateResponse(res, callType: video ? 'video' : 'voice', remoteName: groupName, isGroup: true);
   }
 
@@ -288,6 +317,8 @@ String friendlyCallError(Object e) {
       return 'Calling mobile numbers is not available right now.';
     case 'BLOCKED':
       return "This call can't be completed.";
+    case 'CALL_LANGUAGE_REQUIRED':
+      return e.message.isNotEmpty ? e.message : "Choose the language you'll speak on calls in Settings › Call language.";
     case 'NO_MINUTES':
       return 'You have no call minutes left. Recharge to keep calling.';
     case 'SUBSCRIPTION_EXPIRED':

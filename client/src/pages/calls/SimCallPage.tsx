@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useVoiceLanguages } from "@/hooks/use-voice-languages";
 import { motion, AnimatePresence } from "framer-motion";
 import EmotionIndicator from "@/components/EmotionIndicator";
 import {
@@ -50,29 +51,7 @@ interface TranslationEntry {
   timestamp: number;
 }
 
-const LANGUAGES = [
-  { code: "auto", name: "Auto-detect" },
-  { code: "en", name: "English" },
-  { code: "es", name: "Spanish" },
-  { code: "fr", name: "French" },
-  { code: "de", name: "German" },
-  { code: "zh", name: "Chinese" },
-  { code: "ja", name: "Japanese" },
-  { code: "hi", name: "Hindi" },
-  { code: "te", name: "Telugu" },
-  { code: "ta", name: "Tamil" },
-  { code: "kn", name: "Kannada" },
-  { code: "ar", name: "Arabic" },
-  { code: "pt", name: "Portuguese" },
-  { code: "ru", name: "Russian" },
-  { code: "ko", name: "Korean" },
-  { code: "ml", name: "Malayalam" },
-  { code: "mr", name: "Marathi" },
-  { code: "gu", name: "Gujarati" },
-  { code: "bn", name: "Bengali" },
-  { code: "pa", name: "Punjabi" },
-  { code: "it", name: "Italian" },
-];
+// Call languages come from the server (voice-ready only): useVoiceLanguages().
 
 // Production API Base URL - This ensures APK knows where to talk
 const API_BASE = import.meta.env.VITE_API_URL?.trim()
@@ -89,6 +68,8 @@ export default function SimCallPage() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [myLanguage, setMyLanguage] = useState("auto");
   const [theirLanguage, setTheirLanguage] = useState("auto");
+  const voiceLanguages = useVoiceLanguages({ includeAuto: true, apiBase: API_BASE });
+  const LANGUAGES = voiceLanguages.languages;
   const [translationEnabled, setTranslationEnabled] = useState(true);
   const [emotionPreservation, setEmotionPreservation] = useState(true);
   const [showSubtitles, setShowSubtitles] = useState(true);
@@ -850,6 +831,12 @@ export default function SimCallPage() {
                   </div>
                 </div>
 
+                {voiceLanguages.isError && (
+                  <p className="text-sm text-destructive" role="alert" data-testid="text-voice-languages-error">
+                    Couldn't load call languages. Only auto-detect is available.{" "}
+                    <button type="button" className="underline" onClick={() => voiceLanguages.retry()}>Try again</button>
+                  </p>
+                )}
                 <div className="space-y-3 border rounded-lg p-3 bg-muted/30">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">

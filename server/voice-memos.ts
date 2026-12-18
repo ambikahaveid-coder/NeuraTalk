@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { db } from "./db";
+import { canSpeakLanguage } from "./speech-languages";
 import { voiceMemos, voiceProfiles, groupChatMembers } from "@shared/schema";
 import { eq, and, or, desc } from "drizzle-orm";
 import { ObjectStorageService } from "./ai_integrations/object_storage";
@@ -256,8 +257,18 @@ async function processVoiceMemo(memoId: number) {
           }
         }
         
+        // A language whose voice isn't verified (Odia/Italian/Dutch), or no
+        // audio from any provider: keep the translated text, no voice clip.
+        if (!canSpeakLanguage(targetLang.code)) {
+          translations[targetLang.code] = { transcript: translatedText };
+          continue;
+        }
         const audioBuffer = await textToSpeech(translatedText, voice, "wav", targetLang.code);
-        
+        if (audioBuffer.length === 0) {
+          translations[targetLang.code] = { transcript: translatedText };
+          continue;
+        }
+
         const uploadURL = await objectStorage.getObjectEntityUploadURL();
         const translatedPath = objectStorage.normalizeObjectEntityPath(uploadURL);
         

@@ -20,6 +20,7 @@ import 'screens/login_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/incoming_call_screen.dart';
 import 'screens/call_screen.dart';
+import 'screens/language_preferences_screen.dart';
 import 'widgets/brand_logo.dart';
 import 'app_variant.dart';
 import 'business/business_shell.dart';
@@ -81,6 +82,15 @@ void main() async {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
   ));
+  // A call can't start in a chat-only language (Odia, Italian, Dutch): the
+  // server asks for a call language, and this opens the picker.
+  CallService.onCallLanguageRequired = () async {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return false;
+    final saved = await nav.push<bool>(
+        MaterialPageRoute(builder: (_) => const LanguagePreferencesScreen(forCalls: true)));
+    return saved == true;
+  };
   runApp(const NeuraTalkApp());
 }
 
@@ -227,8 +237,24 @@ class _AppRouterState extends State<_AppRouter> with WidgetsBindingObserver {
                 try {
                   await calls.answerCall(incoming.callId);
                 } catch (_) {
-                  // Best-effort -- CallScreen's own _connect() still tries
-                  // the LiveKit join regardless.
+                  // If the caller already hung up, don't join an empty room:
+                  // say so instead. Otherwise (network blip) CallScreen's own
+                  // _connect() still tries the LiveKit join.
+                  String status = 'unknown';
+                  try {
+                    status = await calls.getCallStatus(incoming.callId);
+                  } catch (_) {}
+                  const terminal = {'missed', 'cancelled', 'busy', 'failed', 'ended'};
+                  if (terminal.contains(status)) {
+                    calls.clearIncomingCall();
+                    final ctx = navigatorKey.currentContext;
+                    if (ctx != null && ctx.mounted) {
+                      ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+                        const SnackBar(content: Text('This call has ended.')),
+                      );
+                    }
+                    return;
+                  }
                 }
                 calls.clearIncomingCall();
                 navigatorKey.currentState?.push(MaterialPageRoute(
