@@ -495,6 +495,8 @@ app.use((req, res, next) => {
     await ensureChatPaymentTables();
     const { ensureSmsFallbackTables } = await import("./modules/messaging/sms-fallback");
     await ensureSmsFallbackTables();
+    const { ensureOtpSmsTestOutbox } = await import("./modules/otp/otp-sms");
+    await ensureOtpSmsTestOutbox(); // local test mode only
     const { ensureBusinessAdTables } = await import("./modules/messaging/business-ads");
     await ensureBusinessAdTables();
     // API keys: IP allowlist column and safe-retry answers (additive).

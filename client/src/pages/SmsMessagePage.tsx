@@ -1,6 +1,6 @@
 import { useRoute } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Loader2, MessageCircle, Smartphone } from "lucide-react";
+import { Building2, FileText, Loader2, MessageCircle, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { serverMessage } from "@/lib/server-message";
@@ -8,7 +8,33 @@ import { serverMessage } from "@/lib/server-message";
 type Data = {
   business: { id: number; name: string; logoUrl: string | null; chatLink: string };
   message: { content: string; createdAt: string; metadata: { header: string | null; footer: string | null } };
+  attachments?: Array<{ id: number; type: string; mimeType: string | null; sizeBytes: number | null; url: string }>;
 };
+
+const sizeText = (b: number | null) => (!b ? "" : b >= 1024 * 1024 ? `${(b / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+/** A photo, video, voice note or PDF that came with the message. */
+function Attachment({ a }: { a: NonNullable<Data["attachments"]>[number] }) {
+  const mime = a.mimeType ?? "";
+  if (a.type === "image" || mime.startsWith("image/")) {
+    return <a href={a.url} target="_blank" rel="noreferrer"><img src={a.url} alt="Photo from the business" className="w-full max-h-80 object-contain rounded-xl bg-muted" data-testid={`sms-attachment-image-${a.id}`} /></a>;
+  }
+  if (a.type === "video" || mime.startsWith("video/")) {
+    return <video src={a.url} controls preload="metadata" className="w-full max-h-80 rounded-xl bg-black" data-testid={`sms-attachment-video-${a.id}`} />;
+  }
+  if (a.type === "audio" || a.type === "voice" || mime.startsWith("audio/")) {
+    return <audio src={a.url} controls className="w-full" data-testid={`sms-attachment-audio-${a.id}`} />;
+  }
+  return (
+    <a href={a.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border p-3 hover:bg-muted/50" data-testid={`sms-attachment-document-${a.id}`}>
+      <FileText className="w-8 h-8 text-primary shrink-0" aria-hidden />
+      <span className="min-w-0">
+        <span className="block font-medium">{mime === "application/pdf" ? "Open PDF" : "Open file"}</span>
+        <span className="block text-xs text-muted-foreground">{sizeText(a.sizeBytes)}</span>
+      </span>
+    </a>
+  );
+}
 
 /** The link inside a business SMS (neuratalk.in/m/<code>): read the message, then reply on NeuraTalk. Public. */
 export default function SmsMessagePage() {
@@ -49,6 +75,7 @@ export default function SmsMessagePage() {
                 </div>
               </div>
               <div className="rounded-2xl rounded-tl-none bg-background border p-4 space-y-2" data-testid="sms-message">
+                {(q.data.attachments ?? []).map((a) => <Attachment key={a.id} a={a} />)}
                 {q.data.message.metadata.header && <p className="font-semibold">{q.data.message.metadata.header}</p>}
                 <p className="whitespace-pre-wrap break-words">{q.data.message.content}</p>
                 {q.data.message.metadata.footer && <p className="text-xs text-muted-foreground">{q.data.message.metadata.footer}</p>}

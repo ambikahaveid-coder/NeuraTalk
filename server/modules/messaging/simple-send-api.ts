@@ -149,6 +149,7 @@ async function handle(req: Request, res: Response) {
       return res.status(409).json({ success: false, status: "failed", code: "SERVICE_WINDOW_CLOSED", error: "The customer hasn't written in the last 24 hours. Send an approved template instead." });
     }
     if (error instanceof otp.BillingError) return res.status(402).json({ success: false, status: "failed", code: "NO_CREDIT", error: "Not enough message credit." });
+    if (error instanceof otp.OtpSmsNotSentError) return res.status(503).json({ success: false, status: "failed", code: "OTP_SMS_NOT_SENT", error: error.message });
     if (error instanceof otp.ValidationError || error instanceof otp.OtpDeliveryUnavailableError || error instanceof otp.DuplicateChallengeError) {
       return res.status(error instanceof otp.DuplicateChallengeError ? 409 : 400).json({ success: false, status: "failed", error: (error as Error).message });
     }

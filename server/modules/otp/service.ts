@@ -45,6 +45,10 @@ import { assertLegalOtpTransition } from "./lifecycle";
 import { encryptTenantSecret } from "../../tenant-secrets";
 import { linkCustomerToNeuraTalkUser } from "../customers/service";
 import { deliverCommittedMessage } from "../messaging/delivery";
+import { chargeMessage } from "../billing/message-billing";
+import { smsPricePaise } from "../messaging/sms-fallback";
+import { deliverOtpSms, otpSmsAvailable, otpSmsMode } from "./otp-sms";
+export { OtpSmsNotSentError } from "./otp-sms";
 
 export class NotFoundError extends Error {
   constructor(message: string) { super(message); this.name = "NotFoundError"; }
@@ -65,18 +69,22 @@ export class BillingError extends Error {
   }
 }
 /**
- * No SMS or email provider is connected for business OTPs, so a send would
- * be charged and never arrive. Set BUSINESS_OTP_DELIVERY_ENABLED=true only
- * once a delivery adapter exists.
+ * The code can't reach this customer: they don't have NeuraTalk, and SMS for
+ * codes isn't available (NeuraTalk's SMS not set up, or the business hasn't
+ * turned SMS on for codes). Nothing is charged.
  */
 export class OtpDeliveryUnavailableError extends Error {
   constructor() {
-    super("OTP delivery is not available yet: no SMS or email provider is connected. You were not charged.");
+    super("This customer doesn't have NeuraTalk, and codes by SMS aren't on for your business (turn on SMS for customers without NeuraTalk, with codes). You were not charged.");
     this.name = "OtpDeliveryUnavailableError";
   }
 }
+/**
+ * Unit tests only: run the challenge lifecycle as if a provider were connected.
+ * Never in production -- there it would leave codes "queued" that nothing sends.
+ */
 export function isBusinessOtpDeliveryEnabled(): boolean {
-  return process.env.BUSINESS_OTP_DELIVERY_ENABLED === "true";
+  return process.env.BUSINESS_OTP_DELIVERY_ENABLED === "true" && process.env.NODE_ENV === "test";
 }
 /** One-time verification already resolved (verified/expired/failed/superseded), or a concurrent request won the race first. */
 export class AlreadyResolvedError extends Error {
@@ -206,12 +214,19 @@ async function issueChallenge(
   supersedesChallengeId: number | null,
   ttlSeconds = 600,
 ) {
-  // SMS/email have no provider connected; only the in-app channel delivers.
-  if (channel !== BUSINESS_OTP_CHANNEL.IN_APP && !isBusinessOtpDeliveryEnabled()) throw new OtpDeliveryUnavailableError();
+  // In-app always delivers. SMS: the code goes in a DLT-registered SMS when NeuraTalk's
+  // SMS is set up and the business turned SMS on for codes. Email: no provider.
+  const bySms = channel === BUSINESS_OTP_CHANNEL.SMS && await otpSmsAvailable(businessId, destination, tx);
+  if (channel !== BUSINESS_OTP_CHANNEL.IN_APP && !bySms && !isBusinessOtpDeliveryEnabled()) throw new OtpDeliveryUnavailableError();
   // Price set by NeuraTalk in Admin (defaults to the old fixed price).
   const quote = await safeQuote(businessId, "authentication", customer.linkedUserId, PLACEHOLDER_COST_PER_OTP_PAISE);
   const charge = await chargeOtpMessage(tx, businessId, quote.pricePaise, quote.statementCategory, partnerShareOf(quote));
   if (!charge.charged) throw new BillingError(charge.reason ?? "unknown");
+  if (bySms) {
+    // Plus one SMS (refunded if it can't be sent).
+    const smsCharge = await chargeMessage(tx, businessId, smsPricePaise(), "sms");
+    if (!smsCharge.charged) throw new BillingError(smsCharge.reason ?? "insufficient_credit");
+  }
 
   const code = generateOtpCode();
   const codeHash = hashOtpCode(code);
@@ -326,18 +341,22 @@ export async function createChallenge(businessId: number, actorUserId: number, i
     ));
     if (existingPending) throw new DuplicateChallengeError(existingPending.id);
 
-    const { challenge } = await issueChallenge(tx, businessId, actorUserId, customer, purpose, channel, destination, resolved, 0, null, input.ttlSeconds ?? 600);
+    const { challenge, rawCode } = await issueChallenge(tx, businessId, actorUserId, customer, purpose, channel, destination, resolved, 0, null, input.ttlSeconds ?? 600);
 
     await createAuditLog(actorUserId, businessId, AUDIT_ACTION_OTP.CHALLENGE_CREATED, challenge.id, { purpose, channel });
-    return toSafeChallenge(challenge);
-  }).then(async (safe) => {
-    await deliverOtpMessage(businessId, safe);
+    return { safe: toSafeChallenge(challenge), rawCode };
+  }).then(async ({ safe, rawCode }) => {
+    await deliverOtpMessage(businessId, safe, rawCode);
     return safe;
   });
 }
 
-/** After COMMIT: hand the OTP message to in-app delivery (no-op for SMS/email). */
-async function deliverOtpMessage(businessId: number, challenge: { channel: string; messageId: number | null }) {
+/** After COMMIT: in-app delivery, or the SMS with the code. The raw code is never stored or logged. */
+async function deliverOtpMessage(businessId: number, challenge: { id: number; channel: string; destination: string; messageId: number | null; expiresAt: Date }, rawCode: string) {
+  if (challenge.channel === BUSINESS_OTP_CHANNEL.SMS && otpSmsMode() !== "off") {
+    await deliverOtpSms(businessId, challenge, rawCode);
+    return;
+  }
   if (challenge.channel !== BUSINESS_OTP_CHANNEL.IN_APP || !challenge.messageId) return;
   await deliverCommittedMessage({ businessId, messageId: challenge.messageId, publishCreated: true });
 }
@@ -459,15 +478,15 @@ export async function resendChallenge(businessId: number, actorUserId: number, c
     const resolved = await resolveContent(tx, businessId, challenge.templateVersionId ?? undefined);
     const { channel, destination } = resolveDestination(customer, challenge.channel);
 
-    const { challenge: fresh } = await issueChallenge(
+    const { challenge: fresh, rawCode } = await issueChallenge(
       tx, businessId, actorUserId, customer, challenge.purpose as OtpPurpose, channel, destination, resolved,
       superseded.resendCount + 1, superseded.id,
     );
 
     await createAuditLog(actorUserId, businessId, AUDIT_ACTION_OTP.RESEND_REQUESTED, fresh.id, { supersedes: superseded.id, resendCount: fresh.resendCount });
-    return toSafeChallenge(fresh);
-  }).then(async (safe) => {
-    await deliverOtpMessage(businessId, safe);
+    return { safe: toSafeChallenge(fresh), rawCode };
+  }).then(async ({ safe, rawCode }) => {
+    await deliverOtpMessage(businessId, safe, rawCode);
     return safe;
   });
 }

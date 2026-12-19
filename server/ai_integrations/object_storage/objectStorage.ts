@@ -196,7 +196,7 @@ export class ObjectStorageService {
     file: ObjectFileHandle,
     res: Response,
     cacheTtlSec: number = 3600,
-    opts: { range?: string; downloadName?: string; forceDownload?: boolean } = {},
+    opts: { range?: string; downloadName?: string; forceDownload?: boolean; noStore?: boolean } = {},
   ) {
     try {
       const [metadata] = await file.getMetadata();
@@ -210,7 +210,7 @@ export class ObjectStorageService {
 
       res.set({
         "Content-Type": contentType,
-        "Cache-Control": `${isPublic ? "public" : "private"}, max-age=${cacheTtlSec}`,
+        "Cache-Control": opts.noStore ? "private, no-store" : `${isPublic ? "public" : "private"}, max-age=${cacheTtlSec}`,
         "Accept-Ranges": "bytes",
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",

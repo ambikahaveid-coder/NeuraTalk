@@ -117,7 +117,8 @@ function sendError(res: Response, error: unknown, fallback: string) {
   if (error instanceof otp.DuplicateChallengeError) {
     return res.status(409).json({ success: false, error: error.message, existingChallengeId: error.existingChallengeId });
   }
-  if (error instanceof otp.OtpDeliveryUnavailableError) return res.status(503).json({ success: false, error: error.message });
+  if (error instanceof otp.OtpDeliveryUnavailableError) return res.status(503).json({ success: false, code: "OTP_NOT_DELIVERABLE", error: error.message });
+  if (error instanceof otp.OtpSmsNotSentError) return res.status(503).json({ success: false, code: "OTP_SMS_NOT_SENT", error: error.message });
   if (error instanceof otp.BillingError) return res.status(402).json({ success: false, error: "Not enough message credit", reason: error.reason });
   if (error instanceof otp.AlreadyResolvedError) return res.status(409).json({ success: false, error: error.message, status: error.status });
   if (error instanceof otp.OtpExpiredError) return res.status(410).json({ success: false, error: error.message });

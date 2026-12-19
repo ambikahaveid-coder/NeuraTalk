@@ -33,6 +33,7 @@ vi.mock("../../server/modules/otp/service", () => ({
     constructor(public retryAfterSec?: number) { super("locked"); }
   },
   OtpDeliveryUnavailableError: class OtpDeliveryUnavailableError extends Error {},
+  OtpSmsNotSentError: class OtpSmsNotSentError extends Error {},
 }));
 
 beforeEach(() => { vi.clearAllMocks(); });

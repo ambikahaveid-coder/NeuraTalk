@@ -145,7 +145,11 @@ Turn it on in the dashboard (Messaging → SMS) or the app (Tools → SMS) and p
 - They get one SMS: "<Your business> sent you a message on NeuraTalk. Read it: neuratalk.in/m/…". The link shows the full message for 30 days.
 - Each SMS is charged from your wallet (₹0.25 now). If it can't be sent, the charge is refunded.
 - The delivery shows as sent (and as read once they open the link). The `message.sent` webhook has `channel: "sms"`.
-- SMS goes out only after NeuraTalk's SMS template is approved under TRAI DLT. Until then, `GET /sms-settings` shows `available: false`.
+- **Photos, videos and PDFs** (for example a lab report, bill or ticket in a template header) open on that link page. A file opens only with that link's own code and only until the link expires, and it is never cached.
+- **Codes (OTP):** `POST /api/v1/messaging/otp` to a customer without NeuraTalk sends **the code itself** in the SMS, so phones can autofill it: "123456 is your <Business> verification code. It is valid for 10 minutes. Do not share it. - NeuraTalk". Verify it as usual with `POST /api/v1/messaging/otp/:id/verify`. The price is the OTP price plus one SMS. If the SMS can't be sent you get `503 OTP_SMS_NOT_SENT` and pay nothing. If codes aren't turned on you get `503 OTP_NOT_DELIVERABLE`, also without a charge. Customers who have NeuraTalk get the code in the app instead.
+- **Offers (marketing)** by SMS follow TRAI's promotional rules: they go only between 9 AM and 9 PM India time, on NeuraTalk's promotional template. Outside those hours the offer isn't sent by SMS.
+- **Your own words never go in the SMS.** India's DLT rules need every SMS text registered, so the SMS carries only your business name and a link, or the code.
+- SMS goes out only after NeuraTalk's SMS templates are approved under TRAI DLT. Until then, `GET /sms-settings` shows `available: false`.
 
 ## Click-to-chat ads
 

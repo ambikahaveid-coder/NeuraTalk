@@ -23,10 +23,12 @@ import crypto from "crypto";
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { billingAccounts, customers, messagingDeliveries, messagingMessages, organizations, PERMISSIONS, MESSAGE_DELIVERY_STATUS } from "@shared/schema";
+import { billingAccounts, customers, messagingAttachments, messagingDeliveries, messagingMessages, organizations, PERMISSIONS, MESSAGE_DELIVERY_STATUS } from "@shared/schema";
 import { requireAuth, requireCompanyAccess, requirePermission, requireRole } from "../../role-middleware";
 import { chargeMessage } from "../billing/message-billing";
 import { logger } from "../../observability";
+import { promoSmsAllowedNow } from "./sms-promo-hours";
+export { promoSmsAllowedNow };
 
 export const SMS_CATEGORIES = ["utility", "authentication", "marketing"] as const;
 const LINK_DAYS = 30;
@@ -39,6 +41,17 @@ export function smsMode(): SmsMode {
   if (process.env.SMS_FALLBACK_TEST_MODE === "true" && String(process.env.DATABASE_URL ?? "").includes("localhost")) return "test";
   return "off";
 }
+/**
+ * Offers (marketing) by SMS follow TRAI's promotional rules: their own
+ * promotional DLT template (MSG91_SMS_PROMO_TEMPLATE_ID) and only between
+ * 9 AM and 9 PM India time. Updates and codes go any time.
+ */
+function categoryCanGoBySms(category: string, mode: SmsMode): boolean {
+  if (category !== "marketing") return true;
+  if (mode === "live" && !process.env.MSG91_SMS_PROMO_TEMPLATE_ID) return false;
+  return promoSmsAllowedNow();
+}
+
 export const smsPricePaise = () => {
   const n = Number(process.env.SMS_PRICE_PAISE ?? 25);
   return Number.isInteger(n) && n > 0 && n < 1000 ? n : 25;
@@ -89,7 +102,7 @@ export function smsNumber(phone: string | null | undefined): string | null {
 }
 
 /** The one DLT-registered template, through MSG91's Flow API. */
-async function sendViaMsg91(mobile: string, businessName: string, link: string): Promise<{ ok: boolean; ref?: string; error?: string }> {
+async function sendViaMsg91(mobile: string, businessName: string, link: string, templateId = process.env.MSG91_SMS_TEMPLATE_ID): Promise<{ ok: boolean; ref?: string; error?: string }> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
@@ -97,7 +110,7 @@ async function sendViaMsg91(mobile: string, businessName: string, link: string):
       method: "POST",
       headers: { "content-type": "application/json", authkey: String(process.env.MSG91_AUTH_KEY) },
       body: JSON.stringify({
-        template_id: process.env.MSG91_SMS_TEMPLATE_ID,
+        template_id: templateId,
         short_url: "0",
         recipients: [{ mobiles: mobile, business: businessName.slice(0, 30), link }],
       }),
@@ -117,7 +130,7 @@ async function sendViaMsg91(mobile: string, businessName: string, link: string):
  * refuse such customers outright ("Invite them first").
  */
 export async function smsCovers(businessId: number, category: string, phone: string | null | undefined, exec: { execute: typeof db.execute } = db): Promise<boolean> {
-  if (smsMode() === "off" || !smsNumber(phone)) return false;
+  if (smsMode() === "off" || !smsNumber(phone) || !categoryCanGoBySms(category, smsMode())) return false;
   const r = rows<{ enabled: boolean; categories: string[] }>(await exec.execute(sql`SELECT enabled, categories FROM business_sms_settings WHERE business_id = ${businessId}`))[0];
   return !!r?.enabled && r.categories.includes(category);
 }
@@ -134,6 +147,7 @@ export async function trySmsFallback(input: { businessId: number; messageId: num
     if (!message) return false;
     const settings = await settingsOf(input.businessId);
     if (!settings.enabled || !settings.categories.includes(String(message.category))) return false;
+    if (!categoryCanGoBySms(String(message.category), mode)) return false;
     const [customer] = await db.select({ phone: customers.phone, normalizedPhone: customers.normalizedPhone }).from(customers).where(eq(customers.id, input.customerId));
     const mobile = smsNumber(customer?.normalizedPhone ?? customer?.phone);
     if (!mobile) return false;
@@ -154,7 +168,8 @@ export async function trySmsFallback(input: { businessId: number; messageId: num
       return false;
     }
     const link = `${PUBLIC_BASE}/m/${token}`;
-    const sent = mode === "live" ? await sendViaMsg91(mobile, org?.name ?? "A business", link) : { ok: true, ref: "test-mode" };
+    const templateId = message.category === "marketing" ? process.env.MSG91_SMS_PROMO_TEMPLATE_ID : process.env.MSG91_SMS_TEMPLATE_ID;
+    const sent = mode === "live" ? await sendViaMsg91(mobile, org?.name ?? "A business", link, templateId) : { ok: true, ref: "test-mode" };
     if (!sent.ok) {
       // Not sent: give the money back.
       await db.update(billingAccounts).set({ walletBalancePaise: sql`${billingAccounts.walletBalancePaise} + ${price}` }).where(eq(billingAccounts.organizationId, input.businessId));
@@ -228,19 +243,53 @@ export function registerSmsFallbackRoutes(app: Express): void {
       success: true, mode: smsMode(), pricePaise: smsPricePaise(), businessesTurnedOn: Number(enabled?.n ?? 0), last30Days: byBiz,
       setup: {
         MSG91_AUTH_KEY: !!process.env.MSG91_AUTH_KEY, MSG91_SMS_TEMPLATE_ID: !!process.env.MSG91_SMS_TEMPLATE_ID,
+        MSG91_OTP_TEMPLATE_ID: !!process.env.MSG91_OTP_TEMPLATE_ID, MSG91_SMS_PROMO_TEMPLATE_ID: !!process.env.MSG91_SMS_PROMO_TEMPLATE_ID,
         SMS_FALLBACK_ENABLED: process.env.SMS_FALLBACK_ENABLED === "true",
       },
     });
   });
 
   // ---------------------------------------------------------------- the link in the SMS (public)
-  app.get("/api/sms-links/:token", async (req: Request, res: Response) => {
-    const token = String(req.params.token ?? "");
-    if (!/^[A-Za-z0-9_-]{10,40}$/.test(token)) return res.status(404).json({ success: false, error: "This link isn't valid." });
+  /** The SMS row behind a link, or the answer to send (invalid / expired). */
+  async function linkRow(token: string, res: Response) {
+    if (!/^[A-Za-z0-9_-]{10,40}$/.test(token)) { res.status(404).json({ success: false, error: "This link isn't valid." }); return null; }
     const s = rows<{ id: number; business_id: number; message_id: number; expires_at: Date; opened_at: Date | null }>(await db.execute(sql`
       SELECT id, business_id, message_id, expires_at, opened_at FROM business_sms_messages WHERE token_hash = ${hash(token)} AND status IN ('sent', 'test')`))[0];
-    if (!s) return res.status(404).json({ success: false, error: "This link isn't valid." });
-    if (new Date(s.expires_at).getTime() < Date.now()) return res.status(410).json({ success: false, error: "This link has expired. Ask the business to message you again." });
+    if (!s) { res.status(404).json({ success: false, error: "This link isn't valid." }); return null; }
+    if (new Date(s.expires_at).getTime() < Date.now()) { res.status(410).json({ success: false, error: "This link has expired. Ask the business to message you again." }); return null; }
+    return s;
+  }
+
+  /** A photo / video / PDF of that message, only with the link's own code and until it expires. */
+  app.get("/api/sms-links/:token/attachments/:attachmentId", async (req: Request, res: Response) => {
+    const token = String(req.params.token ?? "");
+    const s = await linkRow(token, res);
+    if (!s) return;
+    const attachmentId = Number(req.params.attachmentId);
+    if (!Number.isSafeInteger(attachmentId) || attachmentId <= 0) return res.status(404).json({ success: false, error: "File not found." });
+    const [a] = await db.select().from(messagingAttachments)
+      .where(and(eq(messagingAttachments.id, attachmentId), eq(messagingAttachments.messageId, s.message_id)));
+    if (!a || !a.url.startsWith("/objects/")) return res.status(404).json({ success: false, error: "File not found." });
+    try {
+      const { ObjectStorageService } = await import("../../ai_integrations/object_storage/objectStorage");
+      const storage = new ObjectStorageService();
+      const file = await storage.getObjectEntityFile(a.url);
+      res.setHeader("X-Robots-Tag", "noindex");
+      // Reports and bills: never kept by shared caches.
+      await storage.downloadObject(file, res, 0, {
+        noStore: true,
+        range: typeof req.headers.range === "string" ? req.headers.range : undefined,
+        downloadName: a.attachmentType === "document" ? "document.pdf" : undefined,
+      });
+    } catch {
+      if (!res.headersSent) res.status(404).json({ success: false, error: "This file was removed." });
+    }
+  });
+
+  app.get("/api/sms-links/:token", async (req: Request, res: Response) => {
+    const token = String(req.params.token ?? "");
+    const s = await linkRow(token, res);
+    if (!s) return;
     const [message] = await db.select().from(messagingMessages).where(eq(messagingMessages.id, s.message_id));
     const [org] = await db.select({ name: organizations.name, logoUrl: organizations.logoUrl, slug: organizations.slug }).from(organizations).where(eq(organizations.id, s.business_id));
     if (!message) return res.status(404).json({ success: false, error: "This message was removed." });
@@ -258,6 +307,10 @@ export function registerSmsFallbackRoutes(app: Express): void {
       success: true,
       business: { id: s.business_id, name: org?.name ?? "Business", logoUrl: org?.logoUrl ?? null, chatLink: slug ? `/b/${slug}` : `/business-chat/${s.business_id}` },
       message: { content: shown.content, createdAt: message.createdAt, metadata: { header: (message.metadata as any)?.header ?? null, footer: (message.metadata as any)?.footer ?? null } },
+      // Photos, videos and PDFs of the message (e.g. a report or bill), opened with this link only.
+      attachments: (await db.select().from(messagingAttachments).where(eq(messagingAttachments.messageId, s.message_id)))
+        .filter((a) => a.url.startsWith("/objects/"))
+        .map((a) => ({ id: a.id, type: a.attachmentType, mimeType: a.mimeType, sizeBytes: a.sizeBytes, url: `/api/sms-links/${token}/attachments/${a.id}` })),
     });
   });
 }
