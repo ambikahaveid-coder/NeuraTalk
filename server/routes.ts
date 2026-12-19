@@ -112,6 +112,7 @@ import { registerBusinessGroupRoutes } from "./modules/messaging/business-groups
 import { registerAppealRoutes } from "./modules/messaging/appeals";
 import { registerPartnerApiBridge, registerPartnerApiRoutes } from "./modules/partners/partner-api";
 import { registerBusinessApiBridge } from "./modules/messaging/business-api";
+import { registerBusinessOpenApi } from "./modules/messaging/business-openapi";
 import { registerTemplateSendRoutes } from "./modules/messaging/template-routes";
 import { registerBusinessVerificationRoutes } from "./modules/business-verification/routes";
 import { registerNameReviewRoutes } from "./modules/business-profile/name-review";
@@ -155,6 +156,7 @@ export async function registerRoutes(
   app.use(loadUser);
   // Business API key → its own business, before any business route.
   registerBusinessApiBridge(app);
+  registerBusinessOpenApi(app); // GET /api/v1/openapi.json (public description of the Business API)
   registerPartnerApiBridge(app); // X-Partner-Key → /api/partner/<id>/...
   app.use(loadTenantContext);
 

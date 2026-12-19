@@ -3445,6 +3445,63 @@ function AnalyticsSection() {
   );
 }
 
+
+/** Change a key's calls per minute, calls per day (empty = no cap) and IP allowlist. */
+function AdminKeyLimits({ apiKey }: { apiKey: { id: number; rateLimitPerMinute?: number | null; dailyQuota?: number | null; allowedIps?: string[] | null } }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [perMinute, setPerMinute] = useState(String(apiKey.rateLimitPerMinute ?? 60));
+  const [perDay, setPerDay] = useState(apiKey.dailyQuota ? String(apiKey.dailyQuota) : "");
+  const [ips, setIps] = useState((apiKey.allowedIps ?? []).join(", "));
+  const save = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/admin/api-keys/${apiKey.id}/limits`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${getAuthToken()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rateLimitPerMinute: Number(perMinute),
+          dailyQuota: perDay.trim() ? Number(perDay) : null,
+          allowedIps: ips.split(/[\s,]+/).map((v) => v.trim()).filter(Boolean),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Couldn't save");
+      return data;
+    },
+    onSuccess: () => {
+      setOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/api-keys"] });
+      toast({ title: "Key limits saved" });
+    },
+    onError: (e: Error) => toast({ title: "Couldn't save", description: e.message, variant: "destructive" }),
+  });
+  const allowed = apiKey.allowedIps ?? [];
+  return (
+    <div className="mt-3 text-xs text-muted-foreground" data-testid={`admin-key-limits-${apiKey.id}`}>
+      <span>
+        {apiKey.rateLimitPerMinute ?? 60} calls a minute · {apiKey.dailyQuota ? `${apiKey.dailyQuota.toLocaleString("en-IN")} calls a day` : "no daily call cap"} · {allowed.length ? `only from ${allowed.join(", ")}` : "any IP"}
+      </span>
+      {!open ? (
+        <Button size="sm" variant="link" className="h-6 px-2 text-xs" onClick={() => setOpen(true)} data-testid={`button-edit-limits-${apiKey.id}`}>Change limits</Button>
+      ) : (
+        <div className="mt-2 grid gap-2 sm:grid-cols-[8rem_10rem_1fr_auto] items-end">
+          <label className="space-y-1"><span>Calls a minute</span>
+            <Input type="number" min={1} max={6000} value={perMinute} onChange={(e) => setPerMinute(e.target.value)} className="h-8" data-testid={`input-limit-minute-${apiKey.id}`} /></label>
+          <label className="space-y-1"><span>Calls a day (empty = no cap)</span>
+            <Input type="number" min={1} value={perDay} onChange={(e) => setPerDay(e.target.value)} className="h-8" data-testid={`input-limit-day-${apiKey.id}`} /></label>
+          <label className="space-y-1"><span>Only these IPs / ranges (empty = any)</span>
+            <Input value={ips} onChange={(e) => setIps(e.target.value)} placeholder="203.0.113.10, 203.0.113.0/24" className="h-8" data-testid={`input-limit-ips-${apiKey.id}`} /></label>
+          <div className="flex gap-1">
+            <Button size="sm" className="h-8" disabled={save.isPending} onClick={() => save.mutate()} data-testid={`button-save-limits-${apiKey.id}`}>Save</Button>
+            <Button size="sm" variant="ghost" className="h-8" onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function IntegrationsSection() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -3977,6 +4034,7 @@ function IntegrationsSection() {
                       </Badge>
                     ))}
                   </div>
+                  <AdminKeyLimits apiKey={key} />
                   <div className="mt-4 pt-4 border-t flex flex-wrap items-center gap-2">
                     {key.status === "pending" && (
                       <Button

@@ -23,7 +23,10 @@ export function setupCommunicationApiWebSocket(wss: WebSocketServer): void {
     const apiKeyFromHeader = req.headers["x-api-key"];
     const rawApiKey = typeof apiKeyFromHeader === "string" ? apiKeyFromHeader : apiKeyFromQuery;
 
-    const auth = await authenticateApiKey(rawApiKey, "ws:subscribe");
+    const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+    // Behind one proxy (the load balancer): the last forwarded address is the caller.
+    const clientIp = fwd.length ? fwd[fwd.length - 1] : req.socket.remoteAddress;
+    const auth = await authenticateApiKey(rawApiKey, "ws:subscribe", clientIp);
     const authError = auth.body && typeof auth.body.error === "string" ? auth.body.error : "Unauthorized";
     if (!auth.ok || !auth.apiKey || !sessionId) {
       ws.send(JSON.stringify({

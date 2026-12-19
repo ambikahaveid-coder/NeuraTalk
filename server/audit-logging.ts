@@ -14,7 +14,7 @@ export type AuditAction =
   | "data_export" | "data_deletion_requested"
   | "consent_updated" | "settings_updated"
   | "payment_processed" | "subscription_changed"
-  | "api_key_created" | "api_key_revoked" | "api_key_rotated"
+  | "api_key_created" | "api_key_revoked" | "api_key_rotated" | "api_key_limits_changed"
   | "admin_action"
   | "billing_wallet_credit" | "billing_wallet_debit"
   | "billing_recharge" | "billing_refund"
@@ -239,6 +239,7 @@ export async function logAuditEvent(entry: AuditLogEntry): Promise<void> {
       api_key_created: "info",
       api_key_revoked: "warning",
       api_key_rotated: "warning",
+      api_key_limits_changed: "warning",
       admin_action: "info",
       billing_wallet_credit: "info",
       billing_wallet_debit: "info",
@@ -451,6 +452,7 @@ router.get(
       { action: "subscription_changed", description: "Subscription changed", severity: "info" },
       { action: "api_key_created", description: "API key created", severity: "info" },
       { action: "api_key_revoked", description: "API key revoked", severity: "warning" },
+      { action: "api_key_limits_changed", description: "API key limits or IP allowlist changed", severity: "warning" },
       { action: "admin_action", description: "Admin action performed", severity: "info" },
       { action: "payment_order_created", description: "Payment order created", severity: "info" },
       { action: "payment_order_failed", description: "Payment order creation failed", severity: "warning" },

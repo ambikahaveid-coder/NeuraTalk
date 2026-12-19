@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from typing import Any, Dict, Optional, Tuple
 
 import requests
@@ -22,11 +23,17 @@ class _Http:
         self.timeout = timeout
         self._session = session or requests.Session()
 
-    def request(self, method: str, path: str, body: Any = None, params: Optional[Dict[str, Any]] = None) -> Any:
+    def request(self, method: str, path: str, body: Any = None, params: Optional[Dict[str, Any]] = None,
+                idempotency_key: Optional[str] = None) -> Any:
         headers = {self._auth[0]: self._auth[1], "Accept": "application/json"}
         params = {k: v for k, v in (params or {}).items() if v is not None}
-        # Retry 5xx only for safe-to-repeat requests; 429 always (the request was not processed).
-        idempotent = method in ("GET", "PUT", "DELETE")
+        # Business API (X-API-Key): every write carries one Idempotency-Key, kept on retries,
+        # so NeuraTalk runs it once even if a timeout makes us send it again.
+        keyed = self._auth[0].lower() == "x-api-key" and method != "GET"
+        if keyed:
+            headers["Idempotency-Key"] = idempotency_key or str(uuid.uuid4())
+        # Retry 5xx / network errors only for safe-to-repeat requests; 429 always (the request was not processed).
+        idempotent = keyed or method in ("GET", "PUT", "DELETE")
         attempt = 0
         while True:
             attempt += 1
@@ -39,7 +46,9 @@ class _Http:
                 self._wait(attempt)
                 continue
             if res.status_code >= 400:
-                retry = res.status_code == 429 or (idempotent and res.status_code in _RETRYABLE)
+                retry = (res.status_code == 429 or (idempotent and res.status_code in _RETRYABLE)
+                         # The first try with this Idempotency-Key is still running: wait, then get its answer.
+                         or (keyed and res.status_code == 409 and res.headers.get("Retry-After") is not None))
                 if retry and attempt <= self.max_retries:
                     self._wait(attempt, res.headers.get("Retry-After"))
                     continue

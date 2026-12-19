@@ -1302,13 +1302,66 @@ function ReportsTab({
   );
 }
 
+type ApiKeyRow = {
+  id: number; keyPrefix: string; name: string; status: string; lastUsedAt: string | null; createdAt: string;
+  rateLimitPerMinute?: number | null; dailyQuota?: number | null; usageToday?: number | null; allowedIps?: string[] | null;
+};
+
+/** A key's limits (set by NeuraTalk) and its IP allowlist (set by the company). */
+function KeyLimitsRow({ k }: { k: ApiKeyRow }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState((k.allowedIps ?? []).join(", "));
+  const save = useMutation({
+    mutationFn: async () => {
+      const allowedIps = text.split(/[\s,]+/).map((v) => v.trim()).filter(Boolean);
+      const res = await fetch(`/api/company/api-key/${k.id}/ip-allowlist`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${getAuthToken()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ allowedIps }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || "Couldn't save");
+      return data as { message: string };
+    },
+    onSuccess: (data) => {
+      setEditing(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/company/api-key"] });
+      toast({ title: "IP allowlist saved", description: data.message });
+    },
+    onError: (e: Error) => toast({ title: "Couldn't save", description: e.message, variant: "destructive" }),
+  });
+  const ips = k.allowedIps ?? [];
+  return (
+    <div className="w-full pl-1 text-xs text-muted-foreground" data-testid={`key-limits-${k.id}`}>
+      <span>
+        {k.rateLimitPerMinute ?? 60} calls a minute · {k.dailyQuota ? `${(k.usageToday ?? 0).toLocaleString("en-IN")} / ${k.dailyQuota.toLocaleString("en-IN")} calls today` : "no daily call cap"}
+        {" · "}{ips.length ? `works only from ${ips.join(", ")}` : "works from any address"}
+      </span>
+      {!editing ? (
+        <Button size="sm" variant="link" className="h-6 px-2 text-xs" onClick={() => setEditing(true)} data-testid={`button-ip-allowlist-${k.id}`}>
+          {ips.length ? "Change IP allowlist" : "Limit to my servers' IPs"}
+        </Button>
+      ) : (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="203.0.113.10, 203.0.113.0/24 (empty = any address)"
+            className="h-8 max-w-md text-xs" data-testid={`input-ip-allowlist-${k.id}`} />
+          <Button size="sm" className="h-8" disabled={save.isPending} onClick={() => save.mutate()} data-testid={`button-save-ip-allowlist-${k.id}`}>Save</Button>
+          <Button size="sm" variant="ghost" className="h-8" onClick={() => { setEditing(false); setText(ips.join(", ")); }}>Cancel</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ApiTab({ billingData }: { billingData?: CompanyBillingDashboardResponse }) {
   const [showKey, setShowKey] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   // Keys are stored hashed: the full key is shown once, right after creating it.
-  const { data: apiKeyData, isLoading: keyLoading } = useQuery<{ keys: Array<{ id: number; keyPrefix: string; name: string; status: string; lastUsedAt: string | null; createdAt: string }> }>({
+  const { data: apiKeyData, isLoading: keyLoading } = useQuery<{ keys: ApiKeyRow[] }>({
     queryKey: ["/api/company/api-key"],
     queryFn: async () => {
       const token = getAuthToken();
@@ -1435,6 +1488,7 @@ function ApiTab({ billingData }: { billingData?: CompanyBillingDashboardResponse
                       <Button size="sm" variant="ghost" className="h-7 text-destructive" onClick={() => setConfirmKey({ id: k.id, act: "revoke" })} data-testid={`button-revoke-key-${k.id}`}>Turn off</Button>
                     </span>
                   ))}
+                  {k.status !== "revoked" && <KeyLimitsRow k={k} />}
                 </div>
               ))}
             </div>

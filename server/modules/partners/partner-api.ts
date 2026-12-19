@@ -266,8 +266,8 @@ export function registerPartnerApiRoutes(app: Express): void {
     if (!name.success) return res.status(400).json({ success: false, error: "Give the key a name (2–80 characters)." });
     const rawKey = "ntk_ent_" + randomBytes(20).toString("hex");
     const [created] = rows<{ id: number }>(await db.execute(sql`
-      INSERT INTO enterprise_api_keys (organization_id, key_hash, key_prefix, name, status, permissions, usage_count, usage_today)
-      VALUES (${businessId}, ${sha(rawKey)}, ${rawKey.substring(0, 16)}, ${`${name.data} (partner #${partnerId})`}, 'active', ${JSON.stringify(["messages:send", "business:api"])}::jsonb, 0, 0)
+      INSERT INTO enterprise_api_keys (organization_id, key_hash, key_prefix, name, status, permissions, rate_limit_per_minute, daily_quota, usage_count, usage_today)
+      VALUES (${businessId}, ${sha(rawKey)}, ${rawKey.substring(0, 16)}, ${`${name.data} (partner #${partnerId})`}, 'active', ${JSON.stringify(["messages:send", "business:api"])}::jsonb, 300, NULL, 0, 0)
       RETURNING id`));
     await createAuditLog({ userId: req.user!.id, organizationId: businessId, action: AUDIT_ACTION.CREATE as never, entityType: "api_key", entityId: created.id, newValue: { by: "partner", partnerId, viaApi: Boolean(req.partnerApi) } });
     res.status(201).json({ success: true, key: rawKey, keyId: created.id, keyPrefix: rawKey.substring(0, 16), message: "Save this key now; it is not shown again. Use it as X-API-Key for /api/v1/me and /api/v1/messaging." });

@@ -12,6 +12,7 @@ import {
   createApiKeyMiddleware,
   isValidApiKeyPermission,
   normalizePermissions,
+  parseAllowedIps,
   parseExpiryDateInput,
 } from "./api-key-auth";
 
@@ -319,6 +320,7 @@ export function registerEnterpriseApiRoutes(app: Express): void {
         })(),
         rateLimitPerMinute: k.rateLimitPerMinute,
         dailyQuota: k.dailyQuota,
+        allowedIps: k.allowedIps ?? [],
         usageCount: k.usageCount,
         usageToday: k.usageToday,
         lastUsedAt: k.lastUsedAt,
@@ -414,6 +416,52 @@ export function registerEnterpriseApiRoutes(app: Express): void {
     } catch (error) {
       console.error("Failed to create API key:", error);
       res.status(500).json({ success: false, error: "Failed to create API key" });
+    }
+  });
+
+  /** Change a key's limits: calls per minute, calls per day (null = no daily cap), IP allowlist. */
+  app.patch("/api/admin/api-keys/:id/limits", loadUser, requireSuperAdmin, async (req: Request, res: Response) => {
+    try {
+      const keyId = Number(req.params.id);
+      if (!Number.isSafeInteger(keyId) || keyId <= 0) return res.status(400).json({ success: false, error: "Invalid key" });
+      const body = req.body ?? {};
+      const set: Record<string, unknown> = {};
+      if (body.rateLimitPerMinute !== undefined) {
+        const n = Number(body.rateLimitPerMinute);
+        if (!Number.isInteger(n) || n < 1 || n > 6000) return res.status(400).json({ success: false, error: "Calls per minute must be 1 to 6,000." });
+        set.rateLimitPerMinute = n;
+      }
+      if (body.dailyQuota !== undefined) {
+        if (body.dailyQuota === null || body.dailyQuota === "" || body.dailyQuota === 0) set.dailyQuota = null;
+        else {
+          const n = Number(body.dailyQuota);
+          if (!Number.isInteger(n) || n < 1 || n > 100_000_000) return res.status(400).json({ success: false, error: "Calls per day must be 1 to 10 crore, or empty for no daily cap." });
+          set.dailyQuota = n;
+        }
+      }
+      if (body.allowedIps !== undefined) {
+        const parsed = parseAllowedIps(body.allowedIps);
+        if (!parsed.ok) return res.status(400).json({ success: false, error: parsed.error });
+        set.allowedIps = parsed.list;
+      }
+      if (!Object.keys(set).length) return res.status(400).json({ success: false, error: "Nothing to change." });
+      const [before] = await db.select().from(enterpriseApiKeys).where(eq(enterpriseApiKeys.id, keyId));
+      if (!before) return res.status(404).json({ success: false, error: "API key not found" });
+      const [updated] = await db.update(enterpriseApiKeys).set(set as any).where(eq(enterpriseApiKeys.id, keyId)).returning();
+      await logAuditEvent({
+        action: "api_key_limits_changed",
+        userId: req.user?.id,
+        organizationId: updated.organizationId,
+        details: {
+          keyId,
+          before: { rateLimitPerMinute: before.rateLimitPerMinute, dailyQuota: before.dailyQuota, allowedIps: before.allowedIps ?? [] },
+          after: { rateLimitPerMinute: updated.rateLimitPerMinute, dailyQuota: updated.dailyQuota, allowedIps: updated.allowedIps ?? [] },
+        },
+      });
+      res.json({ success: true, key: { id: updated.id, rateLimitPerMinute: updated.rateLimitPerMinute, dailyQuota: updated.dailyQuota, allowedIps: updated.allowedIps ?? [] } });
+    } catch (error) {
+      console.error("Failed to change API key limits:", error);
+      res.status(500).json({ success: false, error: "Failed to change API key limits" });
     }
   });
 

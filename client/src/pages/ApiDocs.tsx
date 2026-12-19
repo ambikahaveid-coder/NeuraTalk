@@ -357,7 +357,8 @@ export default function ApiDocs() {
           <div>
             <h1 className="text-3xl font-bold" data-testid="text-page-title">API & SDK Documentation</h1>
             <p className="text-muted-foreground mt-2">
-              Build with NeuraTalk's self-hosted voice translation platform
+              Send messages, one-time codes and updates to your customers on NeuraTalk from your own systems. Each business uses its own API key.{" "}
+              <a href="/api/v1/openapi.json" className="underline" data-testid="link-openapi">OpenAPI (JSON)</a> for Postman and code generators.
             </p>
           </div>
 
@@ -368,8 +369,8 @@ export default function ApiDocs() {
                 <Zap className="w-5 h-5 text-cyan-500" />
               </div>
               <div>
-                <div className="font-semibold">&lt;300ms</div>
-                <div className="text-sm text-muted-foreground">Latency</div>
+                <div className="font-semibold">Safe retries</div>
+                <div className="text-sm text-muted-foreground">Idempotency-Key: never sent twice</div>
               </div>
             </div>
           </Card>
@@ -379,8 +380,8 @@ export default function ApiDocs() {
                 <Shield className="w-5 h-5 text-green-500" />
               </div>
               <div>
-                <div className="font-semibold">Self-Hosted</div>
-                <div className="text-sm text-muted-foreground">No 3rd Party</div>
+                <div className="font-semibold">Your own key</div>
+                <div className="text-sm text-muted-foreground">Per business, IP allowlist</div>
               </div>
             </div>
           </Card>
@@ -390,8 +391,8 @@ export default function ApiDocs() {
                 <Globe className="w-5 h-5 text-purple-500" />
               </div>
               <div>
-                <div className="font-semibold">23 Languages</div>
-                <div className="text-sm text-muted-foreground">Real-time</div>
+                <div className="font-semibold">23 languages</div>
+                <div className="text-sm text-muted-foreground">Customers read in their language</div>
               </div>
             </div>
           </Card>
@@ -401,8 +402,8 @@ export default function ApiDocs() {
                 <RefreshCw className="w-5 h-5 text-orange-500" />
               </div>
               <div>
-                <div className="font-semibold">Voice Preserved</div>
-                <div className="text-sm text-muted-foreground">Identity</div>
+                <div className="font-semibold">Signed webhooks</div>
+                <div className="text-sm text-muted-foreground">Delivered, read, replies</div>
               </div>
             </div>
           </Card>

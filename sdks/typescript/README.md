@@ -101,6 +101,8 @@ try {
 
 Network errors and `429`/`500`/`502`/`503`/`504` responses are retried automatically with exponential backoff (respecting a `Retry-After` header when present). Configure via `maxRetries`/`retryBaseDelayMs` in the constructor. Disable by setting `maxRetries: 0`.
 
+**Safe retries for sends.** With `BusinessClient` (X-API-Key), every write (`POST`/`PATCH`/`PUT`/`DELETE`) carries one `Idempotency-Key` header, and the same key is reused on each retry. NeuraTalk keeps the first answer for 24 hours, so a timed-out send that is retried reaches the customer once and is charged once. That is why writes are retried too (on network errors, `5xx`, and `409 IDEMPOTENCY_IN_PROGRESS`). `PartnerClient` writes are not retried on `5xx`.
+
 ## Versioning
 
 There is currently no URL-based API versioning on the NeuraTalk server (all routes are flat `/api/...`) — this SDK is versioned at the package level instead. A breaking server change will ship as a new SDK major version.

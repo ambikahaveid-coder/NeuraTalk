@@ -42,6 +42,7 @@ import {
 } from "./role-middleware";
 import { logger } from "./observability";
 import { AuditHelpers } from "./audit";
+import { parseAllowedIps } from "./api-key-auth";
 import { BillingEngine } from "./billing-engine";
 import { getOrganizationBillingSnapshot } from "./organization-billing";
 import { requireActiveSubscription, warnLowBalance } from "./usage-enforcement";
@@ -1350,6 +1351,10 @@ export function registerB2BRoutes(app: Express): void {
         name: enterpriseApiKeys.name,
         status: enterpriseApiKeys.status,
         permissions: enterpriseApiKeys.permissions,
+        rateLimitPerMinute: enterpriseApiKeys.rateLimitPerMinute,
+        dailyQuota: enterpriseApiKeys.dailyQuota,
+        usageToday: enterpriseApiKeys.usageToday,
+        allowedIps: enterpriseApiKeys.allowedIps,
         lastUsedAt: enterpriseApiKeys.lastUsedAt,
         createdAt: enterpriseApiKeys.createdAt,
       }).from(enterpriseApiKeys)
@@ -1385,6 +1390,10 @@ export function registerB2BRoutes(app: Express): void {
         name,
         status: "pending",
         permissions: ["messages:send"],
+        // Message volume is already limited by the messaging tier and the wallet;
+        // the key itself gets 300 calls a minute and no daily call cap.
+        rateLimitPerMinute: 300,
+        dailyQuota: null,
         usageCount: 0,
         usageToday: 0,
       } as any).returning({ id: enterpriseApiKeys.id });
@@ -1434,6 +1443,30 @@ export function registerB2BRoutes(app: Express): void {
     } catch (err) {
       logger.error("B2BRoutes", "Failed to rotate API key", err as Error);
       res.status(500).json({ success: false, message: "Failed to rotate API key" });
+    }
+  });
+
+  /**
+   * Business limits one of its own keys to its own servers (IP allowlist).
+   * Body: { allowedIps: ["203.0.113.10", "203.0.113.0/24"] } -- empty list = any address.
+   */
+  app.patch("/api/company/api-key/:keyId/ip-allowlist", requireAuth, requireCompanyAdminOrAbove, requireApprovedCompany, async (req, res) => {
+    try {
+      const keyId = Number(req.params.keyId);
+      const orgId = req.user?.organizationId;
+      if (!orgId || !Number.isSafeInteger(keyId)) return res.status(400).json({ success: false, message: "Invalid key" });
+      const parsed = parseAllowedIps(req.body?.allowedIps);
+      if (!parsed.ok) return res.status(400).json({ success: false, message: parsed.error });
+      const [key] = await db.select().from(enterpriseApiKeys).where(and(eq(enterpriseApiKeys.id, keyId), eq(enterpriseApiKeys.organizationId, orgId)));
+      if (!key) return res.status(404).json({ success: false, message: "API key not found" });
+      if (key.status === "revoked") return res.status(409).json({ success: false, message: "This key is turned off." });
+      await db.update(enterpriseApiKeys).set({ allowedIps: parsed.list } as any).where(eq(enterpriseApiKeys.id, keyId));
+      AuditHelpers.logUpdate(req.user!.id, "api_key", keyId, { allowedIps: key.allowedIps ?? [] }, { action: "ip_allowlist", allowedIps: parsed.list ?? [] });
+      res.json({ success: true, allowedIps: parsed.list ?? [],
+        message: parsed.list ? `Key works only from ${parsed.list.length} address${parsed.list.length === 1 ? "" : "es"} now.` : "Key works from any address." });
+    } catch (err) {
+      logger.error("B2BRoutes", "Failed to set API key IP allowlist", err as Error);
+      res.status(500).json({ success: false, message: "Failed to save the IP allowlist" });
     }
   });
 

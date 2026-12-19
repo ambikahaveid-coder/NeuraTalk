@@ -14,6 +14,35 @@ For a business's own software: CRM, billing, shop or helpdesk. It works like the
   - **Charges:** paid messages come from your prepaid wallet.
   - **Pause:** NeuraTalk can pause sending. While paused, reading still works and sends answer `PAUSED_BY_NEURATALK`.
 - Team, API keys, payments and approvals are dashboard-only.
+- **Money:** a messaging key does not need a monthly plan. Each paid message is charged from the wallet (free launch credit counts). A paid send with no credit is refused with `402`. Reading the inbox and free replies always work.
+
+## Safe retries (Idempotency-Key)
+
+Networks time out. To retry without sending the customer the same message twice (or paying twice), put a unique `Idempotency-Key` header (for example a UUID, up to 255 characters) on any `POST`, `PUT`, `PATCH` or `DELETE`:
+
+```
+POST /api/v1/messaging/messages
+X-API-Key: ntk_ent_…
+Idempotency-Key: 6f1c2b7e-4d1a-4c55-9a0e-2f6d8f1b9c3a
+```
+
+NeuraTalk keeps the first answer for 24 hours, per API key:
+
+| Retry with the same key | Answer |
+|---|---|
+| The first request finished | The first answer again, with header `Idempotent-Replayed: true`. Nothing is sent again. |
+| The first request is still running | `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After: 2` |
+| Same key, a different request body or path | `422 IDEMPOTENCY_KEY_REUSED` |
+| The first request failed on NeuraTalk's side (5xx) | Nothing is kept, so the retry runs normally |
+
+The TypeScript and Python SDKs add the header for you and reuse it on their own retries.
+Utility events also have `eventReference`, and they are never sent twice for the same reference.
+
+## Limits and IP allowlist
+
+- **Calls per minute.** Each key has a per-minute limit: 300 for keys made in the dashboard. It is counted across all NeuraTalk servers. Over the limit you get `429` with `Retry-After`. Every answer carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`.
+- **Calls per day.** Dashboard keys have no daily call cap. How many customers you can message is set by your messaging tier (250 → 2,000 → 10,000 → 100,000 → Unlimited) and your wallet. Need a higher per-minute limit? Ask NeuraTalk, who sets it per key.
+- **IP allowlist.** In **Developers**, choose "Limit to my servers' IPs" on a key. List up to 20 addresses or ranges, for example `203.0.113.10` or `203.0.113.0/24`. Calls from any other address get `403 IP_NOT_ALLOWED`, even with the right key. Leave the list empty to allow any address.
 
 ## Endpoints
 

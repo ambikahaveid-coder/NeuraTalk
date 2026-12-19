@@ -497,6 +497,10 @@ app.use((req, res, next) => {
     await ensureSmsFallbackTables();
     const { ensureBusinessAdTables } = await import("./modules/messaging/business-ads");
     await ensureBusinessAdTables();
+    // API keys: IP allowlist column and safe-retry answers (additive).
+    await _db.execute(_sql`ALTER TABLE "enterprise_api_keys" ADD COLUMN IF NOT EXISTS "allowed_ips" text[]`);
+    const { ensureApiIdempotencyTable } = await import("./api-idempotency");
+    await ensureApiIdempotencyTable();
     const { ensureFormsTables } = await import("./modules/messaging/forms");
     await ensureFormsTables();
     const { ensureCallPermissionTables } = await import("./modules/messaging/call-permissions");

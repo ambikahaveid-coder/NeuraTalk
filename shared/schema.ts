@@ -2529,6 +2529,8 @@ export const enterpriseApiKeys = pgTable("enterprise_api_keys", {
   suspendedAt: timestamp("suspended_at"),
   suspendedReason: text("suspended_reason"),
   expiresAt: timestamp("expires_at"),
+  // Only these IPs / CIDR ranges may use the key (empty = any).
+  allowedIps: text("allowed_ips").array(),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   index("enterprise_api_keys_org_idx").on(table.organizationId),

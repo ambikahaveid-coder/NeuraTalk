@@ -12,6 +12,14 @@ export interface HttpOptions {
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 
+/** A random UUID for the Idempotency-Key header. */
+export function newIdempotencyKey(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 /** Small JSON-over-HTTP helper shared by the business and partner clients. Sends one auth header. */
 export class Http {
   readonly baseUrl: string;
@@ -28,15 +36,19 @@ export class Http {
     this.fetchImpl = f;
   }
 
-  async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>): Promise<T> {
+  async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, idempotencyKey?: string): Promise<T> {
     const qs = query
       ? Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("&")
       : "";
     const url = `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
     const headers: Record<string, string> = { [this.authHeader[0]]: this.authHeader[1], Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    // Only safe-to-repeat requests are retried on 5xx; any request is retried on 429 (it was not processed).
-    const idempotent = method === "GET" || method === "PUT" || method === "DELETE";
+    // Business API (X-API-Key): every write carries one Idempotency-Key, kept on retries,
+    // so NeuraTalk runs it once even if a timeout makes us send it again.
+    const keyed = this.authHeader[0].toLowerCase() === "x-api-key" && method !== "GET";
+    if (keyed) headers["Idempotency-Key"] = idempotencyKey ?? newIdempotencyKey();
+    // Safe-to-repeat requests are retried on 5xx / network errors; any request is retried on 429 (it was not processed).
+    const idempotent = keyed || method === "GET" || method === "PUT" || method === "DELETE";
     for (let attempt = 1; ; attempt++) {
       let res: Response;
       try {
@@ -47,7 +59,9 @@ export class Http {
         continue;
       }
       if (!res.ok) {
-        const retry = res.status === 429 || (idempotent && RETRYABLE.has(res.status));
+        const retry = res.status === 429 || (idempotent && RETRYABLE.has(res.status))
+          // The first try with this Idempotency-Key is still running: wait, then get its answer.
+          || (keyed && res.status === 409 && res.headers.get("Retry-After") !== null);
         if (retry && attempt <= this.maxRetries) { await this.wait(attempt, res.headers.get("Retry-After")); continue; }
         let errBody: unknown;
         try { errBody = await res.json(); } catch { errBody = undefined; }
