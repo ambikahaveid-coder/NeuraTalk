@@ -80,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 12), // lines up with other tab titles
               child: Text('Me', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w500)),
             ),
             _ProfileCard(user: user, onTap: () => _go(context, const ProfileScreen())),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/media_store.dart';
 import '../theme/app_theme.dart';
+import 'nt_ui.dart';
 
 /// Gallery / Camera / Video / Document picker sheet. Returns the chosen files
 /// (already checked against the size limit and blocked types), or an empty list.
@@ -18,26 +19,8 @@ class AttachmentPicker {
       context: context,
       showDragHandle: true,
       builder: (sheet) {
-        Widget item(String id, IconData icon, String label, Color color) => InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => Navigator.pop(sheet, id),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: AppColors.isDark ? 0.22 : 0.12),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Icon(icon, color: color, size: 28),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(label, style: TextStyle(color: AppColors.ink, fontSize: 13.5, fontWeight: FontWeight.w500)),
-                ]),
-              ),
-            );
+        Widget item(String id, IconData icon, String label) =>
+            NtSheetTile(icon: icon, label: label, onTap: () => Navigator.pop(sheet, id));
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -46,14 +29,14 @@ class AttachmentPicker {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               children: [
-                item('gallery', Icons.photo_library, 'Gallery', const Color(0xFF7C3AED)),
-                item('camera', Icons.photo_camera, 'Camera', const Color(0xFFDB2777)),
-                item('video', Icons.videocam, 'Video', const Color(0xFFEA580C)),
-                item('document', Icons.insert_drive_file, 'Document', const Color(0xFF2563EB)),
-                if (onLocation != null) item('location', Icons.location_on, 'Location', const Color(0xFF16A34A)),
-                if (onEvent != null) item('event', Icons.event, 'Event', const Color(0xFFDC2626)),
-                if (onAskLocation != null) item('ask_location', Icons.share_location, 'Ask location', const Color(0xFF0891B2)),
-                if (onAskAddress != null) item('ask_address', Icons.home_outlined, 'Ask address', const Color(0xFF7C3AED)),
+                item('gallery', Icons.photo_library_outlined, 'Gallery'),
+                item('camera', Icons.photo_camera_outlined, 'Camera'),
+                item('video', Icons.videocam_outlined, 'Video'),
+                item('document', Icons.insert_drive_file_outlined, 'Document'),
+                if (onLocation != null) item('location', Icons.location_on_outlined, 'Location'),
+                if (onEvent != null) item('event', Icons.event_outlined, 'Event'),
+                if (onAskLocation != null) item('ask_location', Icons.share_location, 'Ask location'),
+                if (onAskAddress != null) item('ask_address', Icons.home_outlined, 'Ask address'),
               ],
             ),
           ),

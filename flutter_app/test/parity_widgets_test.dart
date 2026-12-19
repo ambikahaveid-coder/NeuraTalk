@@ -26,7 +26,7 @@ void main() {
     expect(find.text('View menu'), findsOneWidget);
     await tester.tap(find.text('View menu'));
     await tester.pumpAndSettle();
-    expect(find.text('TIFFINS'), findsOneWidget);
+    expect(find.text('Tiffins'), findsOneWidget); // shown as the business wrote it
     expect(find.text('2 pcs with chutney'), findsOneWidget);
     await tester.tap(find.text('Masala dosa'));
     await tester.pumpAndSettle();

@@ -227,7 +227,7 @@ class MessageListView extends StatelessWidget {
               if ((s['title'] ?? '').toString().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                  child: Text('${s['title']}'.toUpperCase(), style: TextStyle(color: AppColors.cyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  child: Text('${s['title']}', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
                 ),
               for (final r in (s['rows'] as List? ?? const []).whereType<Map>())
                 ListTile(

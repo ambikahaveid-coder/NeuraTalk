@@ -180,7 +180,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+              padding: const EdgeInsets.fromLTRB(16, 2, 8, 0), // lines up with other tab titles
               child: Row(
                 children: [
                   Expanded(
@@ -415,7 +415,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
         ),
         style: TextButton.styleFrom(
           foregroundColor: AppColors.cyan,
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 14.5),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           minimumSize: const Size(0, 36),
         ),

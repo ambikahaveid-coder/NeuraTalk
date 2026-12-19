@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../utils/phone_format.dart';
 import '../services/api_service.dart';
 import '../services/media_store.dart';
 import '../theme/app_theme.dart';
@@ -626,7 +627,7 @@ class _BusinessGroupInfoScreenState extends State<BusinessGroupInfoScreen> {
               ListTile(
                 leading: NtAvatar(name: '${r['name']}', size: 40),
                 title: Text('${r['name']}'),
-                subtitle: Text('${r['phone'] ?? ''}'),
+                subtitle: Text(prettyPhone(r['phone'])),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(tooltip: 'Let in', icon: Icon(Icons.check_circle, color: full ? AppColors.textMuted : AppColors.green), onPressed: full ? null : () => _act(() => ApiService.post('$_base/join-requests', {'requestIds': [r['id']]}), '${r['name']} joined')),
                   IconButton(tooltip: 'Decline', icon: Icon(Icons.cancel_outlined, color: AppColors.red), onPressed: () => _act(() => ApiService.delete('$_base/join-requests', body: {'requestIds': [r['id']]}))),

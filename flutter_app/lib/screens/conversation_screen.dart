@@ -672,34 +672,14 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
   static const _maxGalleryItems = 10;
 
   void _showAttachMenu() {
-    Widget item(IconData icon, String label, Color color, VoidCallback onTap) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Navigator.pop(context);
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: AppColors.isDark ? 0.22 : 0.12),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Icon(icon, color: color, size: 28),
-              ),
-              const SizedBox(height: 8),
-              Text(label, style: TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w500)),
-            ],
-          ),
-        ),
-      );
-    }
+    Widget item(IconData icon, String label, VoidCallback onTap) => NtSheetTile(
+          icon: icon,
+          label: label,
+          onTap: () {
+            Navigator.pop(context);
+            onTap();
+          },
+        );
 
     showModalBottomSheet(
       context: context,
@@ -712,16 +692,16 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: [
-              item(Icons.photo_library, 'Gallery', const Color(0xFF7C3AED), _pickFromGallery),
-              item(Icons.photo_camera, 'Camera', const Color(0xFFDB2777), () => _capture(video: false)),
-              item(Icons.videocam, 'Video', const Color(0xFFEA580C), () => _capture(video: true)),
-              item(Icons.insert_drive_file, 'Document', const Color(0xFF2563EB), _pickDocuments),
-              item(Icons.location_on, 'Location', const Color(0xFF16A34A), _shareCurrentLocation),
-              item(Icons.event, 'Event', const Color(0xFFDC2626), _createEvent),
-              item(Icons.poll_outlined, 'Poll', const Color(0xFF0891B2), _sendPoll),
-              item(Icons.emoji_emotions_outlined, 'Sticker', const Color(0xFFCA8A04), _sendSticker),
-              item(Icons.person_outline, 'Contact', const Color(0xFF0D9488), _sendContact),
-              item(Icons.looks_one_outlined, 'View once', const Color(0xFFB45309), _sendViewOnce),
+              item(Icons.photo_library_outlined, 'Gallery', _pickFromGallery),
+              item(Icons.photo_camera_outlined, 'Camera', () => _capture(video: false)),
+              item(Icons.videocam_outlined, 'Video', () => _capture(video: true)),
+              item(Icons.insert_drive_file_outlined, 'Document', _pickDocuments),
+              item(Icons.location_on_outlined, 'Location', _shareCurrentLocation),
+              item(Icons.event_outlined, 'Event', _createEvent),
+              item(Icons.poll_outlined, 'Poll', _sendPoll),
+              item(Icons.emoji_emotions_outlined, 'Sticker', _sendSticker),
+              item(Icons.person_outline, 'Contact', _sendContact),
+              item(Icons.looks_one_outlined, 'View once', _sendViewOnce),
             ],
           ),
         ),

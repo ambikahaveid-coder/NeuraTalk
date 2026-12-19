@@ -80,7 +80,7 @@ class _LinkedDevicesScreenState extends State<LinkedDevicesScreen> {
     if (diff.inMinutes < 2) return 'Active now';
     if (diff.inHours < 1) return 'Active ${diff.inMinutes} min ago';
     if (diff.inDays < 1) return 'Active ${diff.inHours} h ago';
-    return 'Active ${d.day}/${d.month}/${d.year}';
+    return 'Active ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   }
 
   @override

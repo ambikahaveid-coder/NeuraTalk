@@ -281,7 +281,7 @@ class _BusinessVerificationScreenState extends State<BusinessVerificationScreen>
                           TextField(controller: _docNumber, maxLength: 40, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Registration number (GSTIN / Udyam / licence no.)')),
                           TextField(controller: _pan, maxLength: 10, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'PAN (business, or owner for a proprietorship)')),
                           const SizedBox(height: 8),
-                          Text('DOCUMENTS · PDF, JPG or PNG · up to 5 MB each', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                          Text('Documents · PDF, JPG or PNG · up to 5 MB each', style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500)),
                           _docRow('business_proof', required: true),
                           _docRow('pan', required: true),
                           _docRow('owner_id', required: false),

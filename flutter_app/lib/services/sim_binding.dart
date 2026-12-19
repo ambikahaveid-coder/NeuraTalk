@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'api_service.dart';
+import '../theme/app_theme.dart';
 
 /// SIM binding (DoT directions to messaging / calling apps): the app reports
 /// whether the SIM of the NeuraTalk number is still in this phone, at start,
@@ -102,9 +103,9 @@ class SimBindingBanner extends StatelessWidget {
       builder: (context, _) {
         final s = SimBinding.instance;
         if (!s.needsAttention) return const SizedBox.shrink();
-        final scheme = Theme.of(context).colorScheme;
-        final bg = s.blocked ? scheme.errorContainer : scheme.tertiaryContainer;
-        final fg = s.blocked ? scheme.onErrorContainer : scheme.onTertiaryContainer;
+        // NeuraTalk's own red / amber tints (not Material's default containers).
+        final bg = (s.blocked ? AppColors.red : AppColors.orange).withValues(alpha: AppColors.isDark ? 0.18 : 0.10);
+        final fg = s.blocked ? AppColors.red : AppColors.ink;
         return Material(
           key: const Key('sim-banner'),
           color: bg,
@@ -124,7 +125,7 @@ class SimBindingBanner extends StatelessWidget {
                   ),
                 ]),
                 TextButtonTheme(
-                  data: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: fg, textStyle: const TextStyle(fontWeight: FontWeight.w600))),
+                  data: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: fg, textStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600))),
                   child: Wrap(spacing: 4, children: [
                   if (!s.permission) TextButton(onPressed: s.allowPhoneAccess, child: const Text('Allow phone access')),
                   TextButton(onPressed: s.check, child: const Text('Check again')),

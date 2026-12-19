@@ -312,6 +312,40 @@ class NtListenButton extends StatelessWidget {
   }
 }
 
+/// One tile of an attach / share grid (Gallery, Camera, Document ...): the
+/// same calm blue for every tile, so the sheet reads as one set.
+class NtSheetTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const NtSheetTile({super.key, required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(18)),
+            child: Icon(icon, color: AppColors.cyan, size: 26),
+          ),
+          const SizedBox(height: 8),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.ink, fontSize: NtType.small, fontWeight: FontWeight.w500)),
+        ]),
+      ),
+    );
+  }
+}
+
 /// "Listen" row for a message's long-press menu (null when there is nothing
 /// to read, or the language can't be read aloud yet).
 Widget? ntListenMenuTile(BuildContext sheetContext, String text, String language) {

@@ -31,7 +31,7 @@ class _Action {
 }
 
 const _actions = [
-  _Action(Icons.translate, Color(0xFF2788F5), 'Translate', 'Into any of 20 languages', 'Translate this into Telugu: '),
+  _Action(Icons.translate, Color(0xFF2788F5), 'Translate', 'Into any of 23 languages', 'Translate this into Telugu: '),
   _Action(Icons.reply, Color(0xFF16A34A), 'Draft a reply', 'Paste a message, get a good answer', 'Write a short, polite reply to this message: '),
   _Action(Icons.tune, Color(0xFF7C3AED), 'Rewrite or change tone', 'More polite, formal or friendly', 'Rewrite this to sound polite and professional: '),
   _Action(Icons.lightbulb_outline, Color(0xFFEA580C), 'Explain a message', 'What does it really mean?', 'Explain what this message means, in simple words: '),
@@ -214,8 +214,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       Container(
                         width: 44,
                         height: 44,
-                        decoration: BoxDecoration(color: a.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                        child: Icon(a.icon, color: a.color),
+                        decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(12)),
+                        child: Icon(a.icon, color: AppColors.cyan),
                       ),
                       const SizedBox(width: 14),
                       Expanded(

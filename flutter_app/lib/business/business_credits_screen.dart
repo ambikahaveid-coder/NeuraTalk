@@ -226,7 +226,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         Text(_freeRulesText(rates, d['thisMonth'] is Map ? Map<String, dynamic>.from(d['thisMonth'] as Map) : const {}),
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
       ])),
-      const NtGroupLabel('BUY CREDIT OR A PLAN'),
+      const NtGroupLabel('Buy credit or a plan'),
       if (!paymentReady)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(
           partner != null
@@ -279,10 +279,10 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
           ),
         ),
       if (requests.isNotEmpty) ...[
-        const NtGroupLabel('YOUR PAYMENTS'),
+        const NtGroupLabel('Your payments'),
         for (final r in requests) _requestTile(r),
       ],
-      const NtGroupLabel('WHERE THE MONEY WENT (30 DAYS)'),
+      const NtGroupLabel('Where the money went (30 days)'),
       if (byCat.isEmpty)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('No paid messages yet.', style: TextStyle(color: AppColors.textSecondary)))
       else

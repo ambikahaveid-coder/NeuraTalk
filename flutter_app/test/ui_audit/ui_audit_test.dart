@@ -73,6 +73,11 @@ final _out = Platform.environment['PREVIEW_OUT'] ?? 'build/ui_audit';
 // SMALL=1: a small 360x640 dp phone. TEXT_SCALE=1.3: large system text.
 final _small = Platform.environment['SMALL'] == '1';
 final _textScale = double.tryParse(Platform.environment['TEXT_SCALE'] ?? '') ?? 1.0;
+// SIZE=393x873: any phone size in dp (wins over SMALL).
+final _sizeDp = (() {
+  final m = RegExp(r'^(\d+)x(\d+)$').firstMatch(Platform.environment['SIZE'] ?? '');
+  return m == null ? null : Size(double.parse(m[1]!), double.parse(m[2]!));
+})();
 final _only = (Platform.environment['ONLY'] ?? '').split(',').where((s) => s.isNotEmpty).toSet();
 
 Future<void> _loadFonts() async {
@@ -129,7 +134,11 @@ Future<void> _shot(WidgetTester tester, String name, Widget screen, Map<String, 
   if (_only.isNotEmpty && !_only.contains(name)) return;
   await http.runWithClient(() async {
     // Store screenshots: 1080x1920 (16:9), the phone screen under a heading.
-    tester.view.physicalSize = caption != null ? const Size(1080, 1920) : _small ? const Size(945, 1680) : const Size(1080, 2340);
+    tester.view.physicalSize = caption != null
+        ? const Size(1080, 1920)
+        : _sizeDp != null
+            ? _sizeDp! * 2.625
+            : _small ? const Size(945, 1680) : const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
     final auth = AuthProvider();
     await tester.runAsync(() async {

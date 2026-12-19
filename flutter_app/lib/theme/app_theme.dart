@@ -251,6 +251,14 @@ class AppTheme {
         iconTheme: IconThemeData(color: p.ink, size: 26),
       ),
       dividerTheme: DividerThemeData(color: p.border, thickness: 1),
+      // Flat cards everywhere, same as NtCard: no shadow, a light border.
+      cardTheme: CardThemeData(
+        color: p.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.border)),
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
