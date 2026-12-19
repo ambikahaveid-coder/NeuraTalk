@@ -1,3 +1,4 @@
+import '../utils/phone_format.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
@@ -69,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final session = await callService.startCall(
         calleeIdentifier: target,
         callType: 'voice',
-        remoteName: ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? peer['displayName']?.toString(),
+        remoteName: ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? prettyNameOrNull(peer['displayName']),
         remoteAvatarUrl: peer['avatarUrl']?.toString(),
       );
       if (!mounted) return;
@@ -288,7 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _recentRow(Map<String, dynamic> thread) {
     final peer = (thread['peer'] as Map<String, dynamic>?) ?? const {};
-    final name = ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? peer['displayName']?.toString() ?? 'Unknown';
+    final name = ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? prettyNameOrNull(peer['displayName']) ?? 'Unknown';
     final unread = (thread['unreadCount'] as int?) ?? 0;
     final calling = _callingThread == '${thread['id']}';
     return InkWell(

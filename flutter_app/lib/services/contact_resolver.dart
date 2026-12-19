@@ -1,3 +1,4 @@
+import '../utils/phone_format.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 
@@ -98,7 +99,7 @@ class ContactResolver {
   String displayNameFor(String remoteName) {
     final looksLikePhone = RegExp(r'^\+?[\d\s-]{6,}$').hasMatch(remoteName);
     if (!looksLikePhone) return remoteName;
-    return nameFor(remoteName) ?? remoteName;
+    return nameFor(remoteName) ?? prettyPhone(remoteName);
   }
 
   @visibleForTesting

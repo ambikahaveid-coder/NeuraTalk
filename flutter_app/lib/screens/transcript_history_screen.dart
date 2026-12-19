@@ -1,3 +1,4 @@
+import '../utils/phone_format.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -91,7 +92,7 @@ class _TranscriptHistoryScreenState extends State<TranscriptHistoryScreen> {
           return TranscriptSearchResult(
             id: i++,
             callId: c['callId']?.toString(),
-            originalText: ContactResolver.instance.nameFor(phone) ?? c['remoteName']?.toString() ?? phone ?? 'Unknown',
+            originalText: ContactResolver.instance.nameFor(phone) ?? prettyNameOrNull(c['remoteName']) ?? prettyNameOrNull(phone) ?? 'Unknown',
             translatedText: outcome == 'missed'
                 ? 'Missed call'
                 : outcome == 'not_answered'

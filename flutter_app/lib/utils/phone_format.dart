@@ -13,3 +13,10 @@ String prettyPhone(Object? raw) {
   }
   return text;
 }
+
+/// [prettyPhone] for a name that may really be a phone number (people the
+/// user hasn't saved): null when empty, so `??` fallbacks keep working.
+String? prettyNameOrNull(Object? raw) {
+  final text = raw?.toString().trim() ?? '';
+  return text.isEmpty ? null : prettyPhone(text);
+}

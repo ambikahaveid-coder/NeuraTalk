@@ -1,3 +1,4 @@
+import '../utils/phone_format.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
@@ -97,7 +98,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
 
   String _peerName(Map<String, dynamic> t) {
     final peer = (t['peer'] as Map?) ?? const {};
-    return ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? peer['displayName']?.toString() ?? 'Unknown user';
+    return ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? prettyNameOrNull(peer['displayName']) ?? 'Unknown user';
   }
 
   bool _matches(String text) => _query.trim().isEmpty || text.toLowerCase().contains(_query.trim().toLowerCase());

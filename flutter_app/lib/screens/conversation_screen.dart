@@ -1,3 +1,4 @@
+import '../utils/phone_format.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -964,7 +965,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
       final session = await callService.startCall(
         calleeIdentifier: identifier,
         callType: video ? 'video' : 'voice',
-        remoteName: ContactResolver.instance.nameFor(_peer['phone']?.toString()) ?? _peer['displayName']?.toString(),
+        remoteName: ContactResolver.instance.nameFor(_peer['phone']?.toString()) ?? prettyNameOrNull(_peer['displayName']),
         remoteAvatarUrl: _peer['avatarUrl']?.toString(),
       );
       if (!mounted) return;
@@ -1065,7 +1066,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
   Widget build(BuildContext context) {
     final provider = context.watch<PersonalChatProvider>();
     final avatarUrl = _peer['avatarUrl'] as String?;
-    final displayName = ContactResolver.instance.nameFor(_peer['phone']?.toString()) ?? _peer['displayName']?.toString() ?? 'Chat';
+    final displayName = ContactResolver.instance.nameFor(_peer['phone']?.toString()) ?? prettyNameOrNull(_peer['displayName']) ?? 'Chat';
 
     return PopScope(
       canPop: !_showEmoji,
@@ -1506,7 +1507,7 @@ class _ForwardPickerState extends State<_ForwardPicker> {
   Widget build(BuildContext context) {
     String nameOf(Map<String, dynamic> t) {
       final peer = (t['peer'] as Map?) ?? const {};
-      return ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? peer['displayName']?.toString() ?? 'Unknown';
+      return ContactResolver.instance.nameFor(peer['phone']?.toString()) ?? prettyNameOrNull(peer['displayName']) ?? 'Unknown';
     }
     final visible = widget.threads.where((t) => nameOf(t).toLowerCase().contains(_query.toLowerCase())).toList();
     return SafeArea(

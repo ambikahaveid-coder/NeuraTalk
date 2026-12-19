@@ -1,3 +1,4 @@
+import '../utils/phone_format.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -253,7 +254,7 @@ class _CallsScreenState extends State<CallsScreen> {
     final phone = c['remotePhone']?.toString();
     // For a group call I started, the "number" is the list of everyone's ids.
     if (_isGroupCall(c) && c['direction'] == 'outgoing') return 'Group call';
-    return ContactResolver.instance.nameFor(phone) ?? c['remoteName']?.toString() ?? phone ?? 'Unknown';
+    return ContactResolver.instance.nameFor(phone) ?? prettyNameOrNull(c['remoteName']) ?? prettyNameOrNull(phone) ?? 'Unknown';
   }
 
   /// Whom to call back: their number, else their NeuraTalk id (people who
