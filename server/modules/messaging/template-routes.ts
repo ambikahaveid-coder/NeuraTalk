@@ -134,6 +134,7 @@ export function registerTemplateSendRoutes(app: Express): void {
       const sent = await sendTemplateToCustomer({
         businessId: p.businessId, customerId: conv.customerId, templateVersionId: parsed.data.templateVersionId, variables: parsed.data.variables,
         ttlSeconds: parsed.data.ttlSeconds, offerExpiresAt: parsed.data.offerExpiresAt, location: parsed.data.location,
+        headerMediaUrl: parsed.data.headerMediaUrl, uploaderUserId: req.user!.id,
       });
       return res.status(201).json({ success: true, messageId: sent.messageId, chargedPaise: sent.chargedPaise });
     } catch (error) {

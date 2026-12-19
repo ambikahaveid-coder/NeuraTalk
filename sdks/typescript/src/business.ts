@@ -35,8 +35,11 @@ export interface FormField {
 export interface MapPin { latitude: number; longitude: number; name?: string; address?: string }
 /** One card of a carousel: an uploaded /objects/ photo or video, text up to 160, one URL button or up to 2 quick replies. */
 export interface CarouselCard { media: { url: string; mimeType: string }; body?: string; buttons: MessageButton[] }
-/** Template send options: time-to-live, a limited-time offer's end (ISO time), a location-header pin. */
-export interface TemplateSendOptions { ttlSeconds?: number; offerExpiresAt?: string; location?: MapPin }
+/**
+ * Template send options: time-to-live, a limited-time offer's end (ISO time), a location-header pin,
+ * and headerMediaUrl: THIS customer's own photo/video/PDF (from uploadMedia), private to them and your team.
+ */
+export interface TemplateSendOptions { ttlSeconds?: number; offerExpiresAt?: string; location?: MapPin; headerMediaUrl?: string }
 
 /** Who to block/unblock: customer ids and/or phone numbers (up to 1,000 in all). */
 export interface BlockTargets { customerIds?: number[]; phones?: string[] }
@@ -61,6 +64,17 @@ export class BusinessClient {
   /** Send an approved template, any time. Charged at your price for its category; free inside an ad's free window. */
   sendTemplate(to: Recipient, templateVersionId: number, variables?: Record<string, unknown>, options: TemplateSendOptions = {}): Promise<SendResult> {
     return this.http.request("POST", "/api/v1/messaging/messages", { ...to, templateVersionId, variables, ...options });
+  }
+
+  /**
+   * Upload a photo, video or PDF and get its "/objects/..." path, e.g. a customer's lab report to send with
+   * sendTemplate(..., { headerMediaUrl }). Files you send that way are private to that customer and your team.
+   */
+  async uploadMedia(name: string, contentType: string, data: Uint8Array | ArrayBuffer | Blob): Promise<string> {
+    const size = data instanceof Blob ? data.size : data.byteLength;
+    const up = await this.http.request<{ uploadURL: string; objectPath: string }>("POST", "/api/v1/me/media", { name, size, contentType });
+    await this.http.putBytes(up.uploadURL, contentType, data);
+    return up.objectPath;
   }
 
   /** Send free text (optionally with up to 3 buttons, a list menu or a location request). Only inside the 24-hour window. */

@@ -231,6 +231,8 @@ When you send (`POST /api/v1/messaging/messages`, or from the inbox):
 
 - `offerExpiresAt` is an ISO time from 1 minute to 30 days ahead. Without it, the offer ends `validHours` after sending, which is also how broadcasts work. Customers see a countdown. Once the offer ends, the chat shows "Offer ended" and the code can't be copied.
 - `location` replaces the template's saved pin for this one send.
+- `headerMediaUrl` sends **this customer's own file** in a photo, video or PDF header, such as their lab report, bill, admit card or account statement. Upload it first with `POST /api/v1/me/media`, then send the returned `/objects/...` path. The file must match the header: a PDF header takes a PDF, a photo header takes JPG, PNG or WebP, and a video header takes MP4. Only this customer and your team can open it; anyone else gets 403. Errors: `MEDIA_TYPE`, `MEDIA_TOO_LARGE`, `MEDIA_NOT_FOUND`, `MEDIA_NOT_OWNED` (403, the file was uploaded by someone else), `NO_MEDIA_HEADER`.
+- Without `headerMediaUrl`, the customer gets the template's sample file. That file is the same for everyone and can be opened by anyone who has its link, so use it only for things like an offer poster. Never put personal documents in a template sample.
 
 Website buttons on carousel cards are tracked links (link clicks in template analytics), like other template buttons. Quick-reply taps on a card come back as `message.received` with `buttonReply`.
 

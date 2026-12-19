@@ -224,6 +224,7 @@ export function registerBusinessMessagingApiRoutes(app: Express): void {
         const sent = await sendTemplateToCustomer({
           businessId: organizationId, customerId, templateVersionId: parsed.data.templateVersionId, variables: parsed.data.variables,
           ttlSeconds: parsed.data.ttlSeconds, offerExpiresAt: parsed.data.offerExpiresAt, location: parsed.data.location,
+          headerMediaUrl: parsed.data.headerMediaUrl,
         });
         return res.status(201).json({ success: true, message: { id: sent.messageId, customerId, type: "template", chargedPaise: sent.chargedPaise } });
       }

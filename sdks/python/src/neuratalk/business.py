@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 from ._http import _Http
+from .errors import NeuraTalkApiError, NeuraTalkNetworkError
 
 
 def _to(customer_id: Optional[int], phone: Optional[str], name: Optional[str]) -> Dict[str, Any]:
@@ -36,10 +37,13 @@ class BusinessClient:
     def send_template(self, template_version_id: int, *, customer_id: Optional[int] = None, phone: Optional[str] = None,
                       name: Optional[str] = None, variables: Optional[Dict[str, Any]] = None,
                       ttl_seconds: Optional[int] = None, offer_expires_at: Optional[str] = None,
-                      location: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                      location: Optional[Dict[str, Any]] = None,
+                      header_media_url: Optional[str] = None) -> Dict[str, Any]:
         """Send an approved template, any time. ttl_seconds: updates 30-43200, offers 43200-2592000.
         offer_expires_at: ISO time a limited-time offer ends; location: {latitude, longitude, name?, address?}
-        for a location-header template (else the template's saved pin)."""
+        for a location-header template (else the template's saved pin).
+        header_media_url: this customer's own photo/video/PDF ("/objects/..." from upload_media) for a
+        media-header template, e.g. their lab report or bill. Only they and your team can open it."""
         body = {**_to(customer_id, phone, name), "templateVersionId": template_version_id}
         if variables:
             body["variables"] = variables
@@ -49,7 +53,21 @@ class BusinessClient:
             body["offerExpiresAt"] = offer_expires_at
         if location:
             body["location"] = location
+        if header_media_url:
+            body["headerMediaUrl"] = header_media_url
         return self._http.request("POST", "/api/v1/messaging/messages", body)
+
+    def upload_media(self, name: str, content_type: str, data: bytes) -> str:
+        """Upload a photo, video or PDF and get its "/objects/..." path, e.g. a customer's lab report to send
+        with send_template(..., header_media_url=path). Files sent that way are private to that customer and your team."""
+        up = self._http.request("POST", "/api/v1/me/media", {"name": name, "size": len(data), "contentType": content_type})
+        try:
+            res = self._http._session.put(up["uploadURL"], data=data, headers={"Content-Type": content_type}, timeout=self._http.timeout)
+        except requests.RequestException as exc:
+            raise NeuraTalkNetworkError(exc) from exc
+        if not res.ok:
+            raise NeuraTalkApiError(res.status_code, {"error": f"Upload failed ({res.status_code})"})
+        return up["objectPath"]
 
     def send_text(self, text: str, *, customer_id: Optional[int] = None, phone: Optional[str] = None,
                   buttons: Optional[List[Dict[str, Any]]] = None, list_menu: Optional[Dict[str, Any]] = None,

@@ -190,6 +190,8 @@ export const templateLayoutSchema = {
 export const templateSendValuesSchema = {
   offerExpiresAt: z.string().datetime({ offset: true }).optional(),
   location: templateLocationSchema.optional(),
+  // This customer's own file for the template's photo/video/PDF header (uploaded first).
+  headerMediaUrl: z.string().trim().startsWith("/objects/", "Upload the file to NeuraTalk first (POST /api/v1/me/media).").max(2000).optional(),
 };
 
 /** WhatsApp's rules for how the layouts combine; null when fine. */
@@ -421,6 +423,52 @@ export interface SendTemplateInput {
   offerExpiresAt?: string;
   /** Location-header template: the pin to show (else the template's saved one). */
   location?: TemplateSendValues["location"];
+  /**
+   * This customer's own file for the template's photo/video/PDF header (like WhatsApp's
+   * per-message header document): e.g. her lab report. Uploaded by the business first;
+   * private to the business team and this customer. Without it the template's sample file is used.
+   */
+  headerMediaUrl?: string;
+  /** Who uploaded headerMediaUrl (the dashboard user); default: the business's API account. */
+  uploaderUserId?: number;
+}
+
+/** Checks a per-message header file against the template and makes it private to this chat. */
+async function preparePerMessageMedia(input: SendTemplateInput, version: { mediaType: string | null }, customerId: number): Promise<{ url: string; type: string; mime: string } | null> {
+  const path = input.headerMediaUrl;
+  if (!path) return null;
+  if (!version.mediaType) throw new TemplateSendError("This template has no photo, video or PDF header, so it can't carry a file.", "NO_MEDIA_HEADER");
+  if (!path.startsWith("/objects/") || path.includes("..")) throw new TemplateSendError("Upload the file to NeuraTalk first (POST /api/v1/me/media).", "MEDIA_INVALID");
+  const { ObjectStorageService } = await import("../../ai_integrations/object_storage/objectStorage");
+  let file;
+  try { file = await new ObjectStorageService().getObjectEntityFile(path); } catch { throw new TemplateSendError("The file was not uploaded. Try again.", "MEDIA_NOT_FOUND"); }
+  const [meta] = await file.getMetadata();
+  const mime = String(meta.contentType || "");
+  const kind = Object.entries(TEMPLATE_MEDIA).find(([, rule]) => rule.types.includes(mime))?.[0];
+  if (kind !== version.mediaType) {
+    const want = version.mediaType === "document" ? "a PDF" : version.mediaType === "video" ? "an MP4 video" : "a JPG/PNG photo";
+    throw new TemplateSendError(`This template's header takes ${want}.`, "MEDIA_TYPE");
+  }
+  if (typeof meta.size === "number" && meta.size > TEMPLATE_MEDIA[kind].maxBytes) {
+    throw new TemplateSendError(`That file is too large (max ${Math.round(TEMPLATE_MEDIA[kind].maxBytes / 1024 / 1024)} MB).`, "MEDIA_TOO_LARGE");
+  }
+  const uploader: number = typeof input.uploaderUserId === "number"
+    ? input.uploaderUserId
+    : await (await import("./api-routes")).businessActorUserId(input.businessId);
+  // A template's public sample file (same for everyone) stays public: making it private would break that template.
+  const { getObjectAclPolicy } = await import("../../ai_integrations/object_storage/objectAcl");
+  const acl = await getObjectAclPolicy(file);
+  if (acl?.visibility === "public") {
+    if (acl.owner !== String(uploader)) throw new TemplateSendError("This file belongs to someone else.", "MEDIA_NOT_OWNED", 403);
+    return { url: path, type: kind, mime };
+  }
+  const { shareAttachment } = await import("./attachments");
+  try {
+    await shareAttachment(uploader, input.businessId, customerId, path);
+  } catch {
+    throw new TemplateSendError("This file belongs to someone else.", "MEDIA_NOT_OWNED", 403);
+  }
+  return { url: path, type: kind, mime };
 }
 
 export interface SendTemplateResult {
@@ -476,6 +524,7 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
   const gate = await createDailyMessagingGate(input.businessId);
   if (gate.restricted) throw new TemplateSendError("NeuraTalk has paused your business messages. See Tools → account health.", "BUSINESS_RESTRICTED", 403);
   if (!gate.allow(customer.id)) throw new TemplateSendError("You reached today's limit of new customer conversations.", "DAILY_LIMIT_REACHED", 429);
+  const ownMedia = await preparePerMessageMedia(input, version, customer.id);
 
   let rendered: string;
   try {
@@ -528,7 +577,9 @@ export async function sendTemplateToCustomer(input: SendTemplateInput): Promise<
     // Website buttons go through a tracked NeuraTalk link (template analytics: clicks).
     const { trackTemplateButtons } = await import("./template-analytics");
     await trackTemplateButtons(tx, message.id, message.metadata as Record<string, unknown> | null);
-    if (version.mediaUrl && version.mediaType && version.mediaUrl.startsWith("/objects/")) {
+    if (ownMedia) {
+      await tx.insert(messagingAttachments).values({ messageId: message.id, attachmentType: ownMedia.type, url: ownMedia.url, mimeType: ownMedia.mime });
+    } else if (version.mediaUrl && version.mediaType && version.mediaUrl.startsWith("/objects/")) {
       await tx.insert(messagingAttachments).values({
         messageId: message.id,
         attachmentType: version.mediaType,

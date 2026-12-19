@@ -36,6 +36,12 @@ export class Http {
     this.fetchImpl = f;
   }
 
+  /** PUT raw bytes to a one-time upload URL (no auth header: the URL is signed). */
+  async putBytes(url: string, contentType: string, data: Uint8Array | ArrayBuffer | Blob): Promise<void> {
+    const res = await this.fetchImpl(url, { method: "PUT", headers: { "Content-Type": contentType }, body: data as BodyInit });
+    if (!res.ok) throw new NeuraTalkApiError(res.status, { error: `Upload failed (${res.status})` });
+  }
+
   async request<T>(method: string, path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined>, idempotencyKey?: string): Promise<T> {
     const qs = query
       ? Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("&")
