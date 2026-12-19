@@ -249,6 +249,7 @@ export async function registerRoutes(
   registerWebhookRoutes(app); console.log("[Routes] ✓ Outbound webhook routes (org event subscriptions)");
   registerRateLimitAdminRoutes(app); console.log("[Routes] ✓ Rate-limit rule admin routes");
   registerMessagingRoutes(app); console.log("[Routes] ✓ Canonical business messaging routes (Phase 0)");
+  (await import("./modules/messaging/guest-chat")).registerGuestChatRoutes(app);
   registerBusinessRbacRoutes(app); console.log("[Routes] ✓ Business-platform RBAC grant routes (P0-5 fix)");
   registerBusinessProfileRoutes(app); console.log("[Routes] ✓ Business profile + branding routes (Phase 1)");
   registerBusinessAppRoutes(app); console.log("[Routes] ✓ NeuraTalk Business app routes");

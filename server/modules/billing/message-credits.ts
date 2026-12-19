@@ -259,6 +259,14 @@ function validIds(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+/** Free credit limits: per grant and in total per business (launch offer, not a payment). */
+const FREE_CREDIT_GRANT_MAX_PAISE = 200_000; // ₹2,000
+const FREE_CREDIT_TOTAL_MAX_PAISE = 500_000; // ₹5,000
+const freeCreditSchema = z.object({
+  amountPaise: z.number().int().min(100, "Give at least ₹1.").max(FREE_CREDIT_GRANT_MAX_PAISE, "At most ₹2,000 at a time."),
+  reason: z.string().trim().min(3, "Write why (for example: launch offer).").max(200),
+});
+
 const STATEMENT_LABEL: Record<string, string> = {
   marketing: "Messages: offers (marketing)",
   utility: "Messages: updates (utility)",
@@ -338,12 +346,16 @@ export function registerMessageCreditRoutes(app: Express): void {
     const credits = rows<RequestRow>(await db.execute(sql`
       SELECT r.*, p.name AS plan_name FROM business_recharge_requests r LEFT JOIN billing_plans p ON p.id = r.plan_id
       WHERE r.business_id = ${businessId} AND r.status = 'approved' AND r.decided_at > now() - interval '90 days' ORDER BY r.decided_at`));
+    const freeCredits = rows<{ created_at: Date; amount_paise: number }>(await db.execute(sql`
+      SELECT created_at, amount_paise FROM billing_ledger_entries
+      WHERE organization_id = ${businessId} AND entry_type = 'promo_credit' AND direction = 'credit' AND created_at > now() - interval '90 days' ORDER BY created_at`));
     const lines = [
       ["Date", "Type", "Messages", "Amount (Rs)", "Reference"].join(","),
       ...usage.map((u) => [u.day, STATEMENT_LABEL[u.category] ?? `Messages: ${u.category}`, u.messages, rupees(-Number(u.amount_paise)), ""].map(csvCell).join(",")),
       ...credits.map((c) => (c.kind === "plan"
         ? [new Date(c.decided_at!).toISOString().slice(0, 10), `Plan paid: ${c.plan_name ?? "plan"}`, "", rupees(c.price_paise), c.payment_reference]
         : [new Date(c.decided_at!).toISOString().slice(0, 10), "Credit added", "", rupees(c.credit_paise), c.payment_reference]).map(csvCell).join(",")),
+      ...freeCredits.map((c) => [new Date(c.created_at).toISOString().slice(0, 10), "Free credit from NeuraTalk", "", rupees(Number(c.amount_paise)), "free"].map(csvCell).join(",")),
     ];
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="neuratalk-statement-${businessId}.csv"`);
@@ -351,6 +363,29 @@ export function registerMessageCreditRoutes(app: Express): void {
   });
 
   // ---------------------------------------------------------------- super admin
+  // Free credit from NeuraTalk (launch offer for the first businesses). Kept
+  // apart from payments: its own ledger type, a reason, and limits.
+  app.post("/api/admin/message-credits/:businessId/free-credit", ...admin, async (req: Request, res: Response) => {
+    const businessId = Number(req.params.businessId);
+    const parsed = freeCreditSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.issues[0]?.message ?? "Check the amount and reason." });
+    const [org] = rows<{ id: number; name: string }>(await db.execute(sql`SELECT id, name FROM organizations WHERE id = ${businessId}`));
+    if (!org) return res.status(404).json({ success: false, error: "Business not found." });
+    const [{ given }] = rows<{ given: number }>(await db.execute(sql`
+      SELECT coalesce(sum(amount_paise), 0)::int AS given FROM billing_ledger_entries
+      WHERE organization_id = ${businessId} AND entry_type = 'promo_credit' AND direction = 'credit'`));
+    if (given + parsed.data.amountPaise > FREE_CREDIT_TOTAL_MAX_PAISE) {
+      return res.status(409).json({ success: false, error: `This business already has ₹${rupees(given)} free credit. The most is ₹${rupees(FREE_CREDIT_TOTAL_MAX_PAISE)} per business.` });
+    }
+    const account = await BillingEngine.adjustOrganizationBalance({
+      organizationId: businessId, amountPaise: parsed.data.amountPaise, type: "promo_credit", actorUserId: req.user!.id,
+      description: `Free credit from NeuraTalk: ${parsed.data.reason}`,
+    });
+    await createAuditLog({ userId: req.user!.id, organizationId: businessId, action: AUDIT_ACTION.UPDATE as never, entityType: "free_credit", entityId: businessId,
+      newValue: { amountPaise: parsed.data.amountPaise, reason: parsed.data.reason, totalFreePaise: given + parsed.data.amountPaise } });
+    res.json({ success: true, balancePaise: account.walletBalancePaise, totalFreePaise: given + parsed.data.amountPaise });
+  });
+
   app.get("/api/admin/message-credits", ...admin, async (_req: Request, res: Response) => {
     const pending = rows<RequestRow>(await db.execute(sql`
       SELECT r.*, o.name AS business_name, (SELECT name FROM billing_plans WHERE id = r.plan_id) AS plan_name, coalesce(u.display_name, u.phone, u.username) AS requester

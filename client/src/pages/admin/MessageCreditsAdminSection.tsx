@@ -207,6 +207,8 @@ export function MessageCreditsAdminSection() {
         </CardContent>
       </Card>
 
+      <FreeCreditCard />
+
       {d.recent.length > 0 && (
         <Card>
           <CardHeader><CardTitle className="text-base">Recent decisions</CardTitle></CardHeader>
@@ -223,5 +225,42 @@ export function MessageCreditsAdminSection() {
 
       <TaxInvoicesAdminCard />
     </div>
+  );
+}
+
+/** Launch offer: free credit for a business, kept apart from payments (no UTR, own ledger line). */
+function FreeCreditCard() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState({ orgId: "", rupees: "", reason: "Launch offer" });
+  const give = useMutation({
+    mutationFn: () => call<{ balancePaise: number; totalFreePaise: number }>("POST", `/api/admin/message-credits/${form.orgId}/free-credit`, {
+      amountPaise: Math.round(Number(form.rupees) * 100), reason: form.reason,
+    }),
+    onSuccess: (r) => {
+      toast({ title: "Free credit added", description: `Balance now ${rs(r.balancePaise)}. Free credit given to this business: ${rs(r.totalFreePaise)}.` });
+      setForm({ ...form, rupees: "" });
+      void queryClient.invalidateQueries({ queryKey: ["/api/admin/message-credits"] });
+    },
+    onError: (e: Error) => toast({ title: "Not added", description: e.message, variant: "destructive" }),
+  });
+  const ok = /^\d+$/.test(form.orgId) && Number(form.rupees) >= 1 && Number(form.rupees) <= 2000 && form.reason.trim().length >= 3;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Free credit (launch offer)</CardTitle>
+        <CardDescription>For the first businesses you bring on. Not a payment: shown as "Free credit from NeuraTalk". Up to ₹2,000 at a time, ₹5,000 in total per business.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Input placeholder="Company id" value={form.orgId} onChange={(e) => setForm({ ...form, orgId: e.target.value })} data-testid="input-free-org" />
+          <Input placeholder="Amount ₹" inputMode="decimal" value={form.rupees} onChange={(e) => setForm({ ...form, rupees: e.target.value })} data-testid="input-free-amount" />
+          <Input placeholder="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} data-testid="input-free-reason" />
+        </div>
+        <Button size="sm" disabled={!ok || give.isPending} onClick={() => give.mutate()} data-testid="button-give-free-credit">
+          {give.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Give free credit"}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

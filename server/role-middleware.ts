@@ -460,6 +460,18 @@ export async function getSessionDetails(
 }
 
 /**
+ * A login session that is not a browser guest chat (guest-chat.ts). For code
+ * that checks tokens itself instead of through loadUser (e.g. the AI voice
+ * server): guests may only use their one business chat.
+ */
+export async function getMemberSessionDetails(token: string) {
+  const session = await getSessionDetails(token);
+  if (!session) return null;
+  const [owner] = await db.select({ role: users.role }).from(users).where(eq(users.id, session.userId)).catch(() => []);
+  return owner && owner.role !== "guest" ? session : null;
+}
+
+/**
  * Validate and get user ID from session token (database-backed)
  * Implements rolling 24-hour expiration: extends expiresAt on each activity
  */
@@ -619,6 +631,17 @@ export async function loadUser(
     if (!user || !user.isActive) {
       next();
       return;
+    }
+
+    // A browser (guest) chat account may only use its one business's chat;
+    // to everything else it is signed out (modules/messaging/guest-chat.ts).
+    if (user.role === "guest") {
+      const { guestBusinessId, guestMayUse } = await import("./modules/messaging/guest-chat");
+      // baseUrl + path: the full path even inside a mounted router.
+      if (!guestMayUse(req.method, (req.baseUrl || "") + req.path, guestBusinessId(user.username))) {
+        next();
+        return;
+      }
     }
 
     const membership = user.organizationId

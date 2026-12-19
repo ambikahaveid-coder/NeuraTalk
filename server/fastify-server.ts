@@ -9,7 +9,7 @@ import { storage } from "./storage";
 import type { WebSocket } from "ws";
 import { isOriginAllowed } from "./security-middleware";
 import { logger } from "./observability";
-import { getSessionDetails } from "./role-middleware";
+import { getMemberSessionDetails as getSessionDetails } from "./role-middleware";
 
 async function extractVerifiedSession(req: FastifyRequest): Promise<{ userId: number } | null> {
   const authHeader = req.headers.authorization;

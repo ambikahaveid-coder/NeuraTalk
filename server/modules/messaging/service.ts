@@ -34,7 +34,7 @@ import { pgIntArray } from "./pg-array";
 import { waitingRepliesByConversation } from "./needs-reply";
 import { logger } from "../../observability";
 import { createAuditLog } from "../../audit";
-import { AUDIT_ACTION } from "@shared/schema";
+import { AUDIT_ACTION, CUSTOMER_SOURCE } from "@shared/schema";
 import { publishMessagingEvent } from "./realtime";
 import { deliverCommittedMessage, deliveryStatusByMessage } from "./delivery";
 import { revealInAppOtpCodes } from "../otp/reveal";
@@ -1181,6 +1181,7 @@ async function customerCards(customerIds: number[]): Promise<Map<number, Custome
     phone: customers.phone,
     normalizedPhone: customers.normalizedPhone,
     linkedUserId: customers.linkedUserId,
+    source: customers.source,
   }).from(customers).where(inArray(customers.id, customerIds));
   const linkedIds = customerRows.map((r) => r.linkedUserId).filter((id): id is number => id != null);
   const profiles = linkedIds.length
@@ -1195,8 +1196,10 @@ async function customerCards(customerIds: number[]): Promise<Map<number, Custome
     const nameIsJustTheNumber = !typed || (digits(typed).length >= 6 && /^[+\d\s()-]+$/.test(typed));
     const profileName = profile?.displayName?.trim() || null;
     const phone = r.phone ?? r.normalizedPhone ?? profile?.phone ?? null;
+    const shown = nameIsJustTheNumber && profileName ? profileName : (typed ?? phone);
     return [r.id, {
-      name: nameIsJustTheNumber && profileName ? profileName : (typed ?? phone),
+      // Chatting from a browser link, without the app: the team should know (no phone, no app alerts).
+      name: r.source === CUSTOMER_SOURCE.WEB_CHAT ? `${shown ?? "Visitor"} (web chat)` : shown,
       avatarUrl: profile?.avatarUrl ?? null,
       phone,
     }];

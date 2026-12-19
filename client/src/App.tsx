@@ -385,8 +385,9 @@ function Router() {
       <Route path="/business-messages">
         <ProtectedRoute component={BusinessMessagesPage} />
       </Route>
+      {/* Business link / QR code: public. Signed out, people chat right in the browser. */}
       <Route path="/b/:slug">
-        <ProtectedRoute component={BusinessLinkPage} />
+        <Suspense fallback={<PageLoader />}><BusinessLinkPage /></Suspense>
       </Route>
       {/* Group invite link: public, so the app can be opened from it while signed out. */}
       <Route path="/g/:code">

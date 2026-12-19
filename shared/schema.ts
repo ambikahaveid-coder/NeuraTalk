@@ -3959,6 +3959,8 @@ export type CustomerStatus = typeof CUSTOMER_STATUS[keyof typeof CUSTOMER_STATUS
 export const CUSTOMER_SOURCE = {
   MANUAL: "manual",
   IMPORT: "import",
+  /** Chatted from a browser through the business's link, without the app (guest-chat.ts). */
+  WEB_CHAT: "web_chat",
 } as const;
 export type CustomerSource = typeof CUSTOMER_SOURCE[keyof typeof CUSTOMER_SOURCE];
 

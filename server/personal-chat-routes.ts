@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { requireSimLinked } from "./modules/compliance/sim-binding";
 import { publicName } from "./user-display";
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
 import { personalChatMessages, personalChatThreads, userContacts, users } from "@shared/schema";
@@ -476,11 +476,15 @@ router.get("/api/personal-chats/discover", requireAuth, async (req: AuthedReques
       email: users.email,
       phone: users.phone,
       avatarUrl: users.avatarUrl,
-    }).from(users).where(or(
-      ilike(users.username, `%${query}%`),
-      ilike(users.displayName, `%${query}%`),
-      ilike(users.email, `%${query}%`),
-      eq(users.phone, normalizedPhone),
+    }).from(users).where(and(
+      // Browser chat (guest) accounts belong to one business chat: never found here.
+      ne(users.role, "guest"),
+      or(
+        ilike(users.username, `%${query}%`),
+        ilike(users.displayName, `%${query}%`),
+        ilike(users.email, `%${query}%`),
+        eq(users.phone, normalizedPhone),
+      ),
     ));
 
     const results = candidates

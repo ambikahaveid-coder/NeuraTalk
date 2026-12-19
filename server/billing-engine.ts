@@ -1670,7 +1670,8 @@ export class BillingEngine {
   static async adjustOrganizationBalance(input: {
     organizationId: number;
     amountPaise: number;
-    type: "wallet_credit" | "wallet_debit" | "credit_limit_settlement" | "manual_adjustment";
+    /** promo_credit: free credit NeuraTalk gives (launch offer), not money received. */
+    type: "wallet_credit" | "wallet_debit" | "credit_limit_settlement" | "manual_adjustment" | "promo_credit";
     actorUserId: number;
     description?: string;
   }) {
@@ -1719,7 +1720,7 @@ export class BillingEngine {
     });
 
     const auditAction =
-      input.type === "wallet_credit" ? "billing_wallet_credit" as const
+      input.type === "wallet_credit" || input.type === "promo_credit" ? "billing_wallet_credit" as const
       : input.type === "wallet_debit" ? "billing_wallet_debit" as const
       : "billing_adjustment" as const;
 

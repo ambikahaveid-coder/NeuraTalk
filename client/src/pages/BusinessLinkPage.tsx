@@ -4,12 +4,24 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
+import GuestBusinessChat from "./GuestBusinessChat";
 
-/** A business's own link (/b/<name>, also inside its QR code): opens its chat. */
+/**
+ * A business's own link (/b/<name>, also inside its QR code).
+ * Signed in to NeuraTalk: opens the chat in NeuraTalk.
+ * Not signed in: chat right here in the browser, no app needed.
+ */
 export default function BusinessLinkPage() {
   const [, params] = useRoute("/b/:slug");
-  const [, navigate] = useLocation();
   const slug = (params?.slug ?? "").toLowerCase();
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) return <GuestBusinessChat slug={slug} />;
+  return <OpenInNeuraTalk slug={slug} />;
+}
+
+function OpenInNeuraTalk({ slug }: { slug: string }) {
+  const [, navigate] = useLocation();
   const lookup = useQuery<{ success: true; business: { id: number } }>({
     queryKey: ["/api/messaging/business-link", slug],
     queryFn: async () => (await apiRequest("GET", `/api/messaging/business-link/${encodeURIComponent(slug)}`)).json(),
