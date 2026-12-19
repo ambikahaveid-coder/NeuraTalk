@@ -117,7 +117,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
 
   /// One button for every kind of update.
   Future<void> _add() async {
-    final kind = await showModalBottomSheet<String>(
+    final kind = await showNtSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),

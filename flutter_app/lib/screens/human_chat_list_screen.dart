@@ -175,7 +175,7 @@ class _HumanChatListScreenState extends State<HumanChatListScreen> {
           onTap: onTap,
         );
 
-    showModalBottomSheet(
+    showNtSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

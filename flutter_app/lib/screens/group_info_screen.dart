@@ -112,7 +112,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
     if (!_selfIsAdmin) return;
 
-    showModalBottomSheet(
+    showNtSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

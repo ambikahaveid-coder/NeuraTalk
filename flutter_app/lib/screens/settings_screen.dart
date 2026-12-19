@@ -104,7 +104,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _pickAppearance(BuildContext context) async {
     final controller = context.read<ThemeController>();
-    await showModalBottomSheet<void>(
+    await showNtSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(

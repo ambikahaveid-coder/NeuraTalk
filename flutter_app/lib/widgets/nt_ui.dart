@@ -312,6 +312,32 @@ class NtListenButton extends StatelessWidget {
   }
 }
 
+/// A bottom menu that grows to fit its options (up to 90% of the screen) and
+/// scrolls when there are more -- so on small phones or with large system
+/// text no option is ever hidden below the edge. For sheets whose content is
+/// a Column / shrink-wrapped list (not ones with their own Expanded list).
+Future<T?> showNtSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  Color? backgroundColor,
+  ShapeBorder? shape,
+  bool showDragHandle = false,
+  bool isDismissible = true,
+  bool useRootNavigator = false,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    backgroundColor: backgroundColor,
+    shape: shape,
+    showDragHandle: showDragHandle,
+    isDismissible: isDismissible,
+    useRootNavigator: useRootNavigator,
+    isScrollControlled: true,
+    constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+    builder: (sheetContext) => SingleChildScrollView(child: builder(sheetContext)),
+  );
+}
+
 /// One tile of an attach / share grid (Gallery, Camera, Document ...): the
 /// same calm blue for every tile, so the sheet reads as one set.
 class NtSheetTile extends StatelessWidget {
@@ -326,7 +352,7 @@ class NtSheetTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
             width: 56,
@@ -339,6 +365,9 @@ class NtSheetTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
+              // A one-word label under an icon: grows with phone text, but at
+              // most 1.6x so the square grid cell never overflows.
+              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6),
               style: TextStyle(color: AppColors.ink, fontSize: NtType.small, fontWeight: FontWeight.w500)),
         ]),
       ),

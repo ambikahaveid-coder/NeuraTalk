@@ -454,7 +454,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
       perm = (await ApiService.get('$_base/call-permission'))['permission'] as Map?;
     } catch (_) {}
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showNtSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
       builder: (sheet) => SafeArea(
@@ -1312,7 +1312,7 @@ class _BusinessChatScreenState extends State<BusinessChatScreen> {
     final sent = DateTime.tryParse(m['createdAt']?.toString() ?? '');
     final canEdit = mine && m['messageType'] == 'text' && m['category'] == 'conversational'
         && !_orders.containsKey(id) && sent != null && DateTime.now().difference(sent.toLocal()) < const Duration(minutes: 15);
-    showModalBottomSheet(
+    showNtSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

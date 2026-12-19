@@ -1,4 +1,5 @@
 import 'dart:io';
+import './nt_ui.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -329,7 +330,7 @@ Future<int?> pickBusinessForm(BuildContext context, String base) async {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No forms yet. Create one in Tools → Forms.')));
     return null;
   }
-  return showModalBottomSheet<int>(
+  return showNtSheet<int>(
     context: context,
     backgroundColor: AppColors.surface,
     builder: (s) => SafeArea(

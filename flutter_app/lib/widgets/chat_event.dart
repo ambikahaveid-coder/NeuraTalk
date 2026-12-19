@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import './nt_ui.dart';
 import '../screens/call_links_screen.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
@@ -273,7 +274,7 @@ class _EventCardState extends State<EventCard> {
     final e = _event!;
     final going = (e['going'] as List? ?? const []).cast<Map>();
     final maybe = (e['maybe'] as List? ?? const []).cast<Map>();
-    showModalBottomSheet<void>(
+    showNtSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
       showDragHandle: true,

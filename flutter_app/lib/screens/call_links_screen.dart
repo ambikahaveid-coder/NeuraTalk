@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/nt_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -39,7 +40,7 @@ Future<void> joinCallLink(BuildContext context, String token, {String? name}) as
 
 /// The sheet shown when someone opens a call link.
 Future<void> showCallLink(BuildContext context, String token) async {
-  await showModalBottomSheet<void>(
+  await showNtSheet<void>(
     context: context,
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

@@ -188,7 +188,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           .toList();
       if (!mounted) return;
       if (mine.isEmpty) return _toast('You need to be an admin of a group that isn\'t in a community yet.');
-      final picked = await showModalBottomSheet<int>(
+      final picked = await showNtSheet<int>(
         context: context,
         backgroundColor: AppColors.surface,
         builder: (s) => SafeArea(

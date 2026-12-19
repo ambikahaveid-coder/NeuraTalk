@@ -1065,7 +1065,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
   }
 
   void _customerInfo() {
-    showModalBottomSheet(
+    showNtSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -1295,7 +1295,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
 
   /// Everything that can be sent besides text, in one sheet (leaves room to type).
   void _plusMenu() {
-    showModalBottomSheet<void>(
+    showNtSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
@@ -1453,7 +1453,7 @@ class _BusinessConversationScreenState extends State<BusinessConversationScreen>
     final sent = DateTime.tryParse('${m['createdAt']}');
     final canEdit = ours && m['messageType'] == 'text' && m['category'] == 'conversational'
         && sent != null && DateTime.now().difference(sent.toLocal()) < const Duration(minutes: 15);
-    showModalBottomSheet(
+    showNtSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

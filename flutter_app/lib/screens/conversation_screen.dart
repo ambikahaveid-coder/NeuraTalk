@@ -480,7 +480,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
     final mine = ((message['reactions'] as Map?) ?? const {})[_myUserId]?.toString();
     final special = message['viewOnce'] == true || message['messageType'] == 'poll';
     final listen = ntListenTarget(message, isOwn: isOwn, myLanguage: _myLanguage(context.read<PersonalChatProvider>()) ?? 'en');
-    showModalBottomSheet(
+    showNtSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -684,13 +684,16 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      // Grows to fit all tiles and scrolls on small screens / large text,
+      // so no option is ever cut off at the bottom.
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
             children: [
               item(Icons.photo_library_outlined, 'Gallery', _pickFromGallery),
               item(Icons.photo_camera_outlined, 'Camera', () => _capture(video: false)),

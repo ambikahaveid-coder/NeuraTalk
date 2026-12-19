@@ -278,7 +278,7 @@ class _BusinessGroupChatScreenState extends State<BusinessGroupChatScreen> {
   }
 
   Future<void> _attach() async {
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showNtSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
       builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -162,7 +162,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   }
 
   Future<void> _pickTimer() async {
-    final pick = await showModalBottomSheet<int>(
+    final pick = await showNtSheet<int>(
       context: context,
       backgroundColor: AppColors.surface,
       builder: (s) => SafeArea(

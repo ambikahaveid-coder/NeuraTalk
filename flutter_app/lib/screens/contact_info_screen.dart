@@ -95,7 +95,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
                 side: BorderSide(color: AppColors.border),
               ),
               child: Column(children: [
-                Icon(icon, color: AppColors.cyan),
+                Icon(icon, color: AppColors.cyan, size: 24),
                 const SizedBox(height: 4),
                 Text(label, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
               ]),

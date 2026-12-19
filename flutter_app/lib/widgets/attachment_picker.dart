@@ -18,6 +18,9 @@ class AttachmentPicker {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      // Grows to fit all tiles and scrolls when needed: nothing cut off.
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
       builder: (sheet) {
         Widget item(String id, IconData icon, String label) =>
             NtSheetTile(icon: icon, label: label, onTap: () => Navigator.pop(sheet, id));
@@ -27,7 +30,6 @@ class AttachmentPicker {
             child: GridView.count(
               crossAxisCount: 3,
               shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
               children: [
                 item('gallery', Icons.photo_library_outlined, 'Gallery'),
                 item('camera', Icons.photo_camera_outlined, 'Camera'),

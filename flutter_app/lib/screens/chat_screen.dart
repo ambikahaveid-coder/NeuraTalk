@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/nt_ui.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../widgets/chat_bubble.dart';
@@ -111,7 +112,7 @@ class _ChatScreenState extends State<ChatScreen> {
       conversations = (await ApiService.get('/api/conversations') as List).cast<Map<String, dynamic>>();
     } catch (_) {}
     if (!mounted) return;
-    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+    final picked = await showNtSheet<Map<String, dynamic>>(
       context: context,
       showDragHandle: true,
       builder: (_) => SafeArea(
@@ -163,21 +164,9 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        titleSpacing: 0,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const NeuraMark(height: 24),
-            const SizedBox(width: 8),
-            Text.rich(
-              TextSpan(children: [
-                TextSpan(text: 'Neura', style: TextStyle(color: AppColors.ink)),
-                TextSpan(text: 'Talk Assistant', style: TextStyle(color: AppColors.cyan)),
-              ]),
-              style: Theme.of(context).appBarTheme.titleTextStyle,
-            ),
-          ],
-        ),
+        // Plain title, same name as the AI tab and the same style as every
+        // other screen (no logo-style two-colour wordmark here).
+        title: const Text('Neura AI'),
         actions: [
           if (_messages.isNotEmpty) IconButton(tooltip: 'New chat', icon: const Icon(Icons.add_comment_outlined), onPressed: _newChat),
           IconButton(tooltip: 'Earlier chats', icon: const Icon(Icons.history), onPressed: _showHistory),

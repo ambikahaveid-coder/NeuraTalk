@@ -66,6 +66,8 @@ import 'package:neuratalk/screens/calls_settings_screen.dart';
 import 'package:neuratalk/screens/voice_clone_screen.dart';
 import 'package:neuratalk/screens/communities_screen.dart';
 import 'package:neuratalk/screens/assistant_screen.dart';
+import 'package:neuratalk/screens/chat_screen.dart';
+import 'package:neuratalk/screens/contact_info_screen.dart';
 import 'store_assets.dart';
 
 final _fixturesPath = Platform.environment['UI_FIXTURES'];
@@ -239,6 +241,9 @@ void main() {
     'notifications': (const NotificationsSettingsScreen(), kiran, kiranMe),
     'linked_devices': (const LinkedDevicesScreen(), kiran, kiranMe),
     'translation_settings': (const TranslationSettingsScreen(), kiran, kiranMe),
+    'contact_info': (ContactInfoScreen(threadId: ids['thread1'] as int, name: 'Sushma', phone: '+919876500002', avatarUrl: null,
+        language: 'en', presence: 'Online', muted: false, blockedByMe: false, disappearingSeconds: null, messages: const []), kiran, kiranMe),
+    'ai_chat': (const ChatScreen(), kiran, kiranMe),
     'chat_language': (const LanguagePreferencesScreen(), kiran, kiranMe),
     'call_language': (const LanguagePreferencesScreen(forCalls: true), kiran, kiranMe),
     'face_to_face': (const FaceToFaceScreen(), kiran, kiranMe),

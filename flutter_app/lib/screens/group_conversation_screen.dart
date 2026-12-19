@@ -174,7 +174,7 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
 
   /// Poll, contact and view once, before the usual photo/file picker.
   Future<void> _attachMenu() async {
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showNtSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
@@ -465,7 +465,7 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
     final listen = ntListenTarget(message, isOwn: isOwn,
         myLanguage: context.read<AuthProvider>().user?['preferredLanguage']?.toString() ?? 'en');
     final mine = ((message['reactions'] as Map?) ?? const {})[_myId]?.toString();
-    showModalBottomSheet(
+    showNtSheet(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
