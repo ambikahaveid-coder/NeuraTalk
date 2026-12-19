@@ -42,17 +42,18 @@ class NtInlineTranslation extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
       decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        // Label and "Listen" share one line, so the card stays short.
         Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.translate, size: 14, color: AppColors.cyanDark),
           const SizedBox(width: 5),
-          Flexible(child: Text(label, style: TextStyle(color: AppColors.cyanDark, fontSize: NtType.caption, fontWeight: FontWeight.w600))),
+          Flexible(child: Text(label, style: TextStyle(color: AppColors.cyanDark, fontSize: NtType.caption, fontWeight: FontWeight.w500))),
+          if (listenLanguage != null) ...[
+            const SizedBox(width: 6),
+            NtListenButton(text: text, language: listenLanguage!),
+          ],
         ]),
         const SizedBox(height: 3),
         Text(text, style: TextStyle(color: AppColors.ink, fontSize: NtType.body, height: 1.35)),
-        if (listenLanguage != null) ...[
-          const SizedBox(height: 2),
-          NtListenButton(text: text, language: listenLanguage!),
-        ],
       ]),
     );
   }

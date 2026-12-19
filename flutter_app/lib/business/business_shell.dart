@@ -181,7 +181,7 @@ String businessWhen(Object? iso) {
   }
   if (days == 1) return 'Yesterday';
   if (days < 7) return const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][dt.weekday - 1];
-  return '${dt.day}/${dt.month}/${dt.year % 100}';
+  return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${(dt.year % 100).toString().padLeft(2, '0')}';
 }
 
 /// The business's conversations with customers.

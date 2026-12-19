@@ -462,6 +462,8 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
 
   void _showMessageActions(Map<String, dynamic> message, bool isOwn) {
     final canDelete = isOwn || _selfIsAdmin;
+    final listen = ntListenTarget(message, isOwn: isOwn,
+        myLanguage: context.read<AuthProvider>().user?['preferredLanguage']?.toString() ?? 'en');
     final mine = ((message['reactions'] as Map?) ?? const {})[_myId]?.toString();
     showModalBottomSheet(
       context: context,
@@ -505,6 +507,8 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
                   _copyMessage(message);
                 },
               ),
+            if ((message['messageType'] ?? 'text') == 'text' && message['viewOnce'] != true)
+              ...[ntListenMenuTile(sheetContext, listen.text, listen.language)].whereType<Widget>(),
             if (_canEdit(message, isOwn))
               ListTile(
                 leading: Icon(Icons.edit_outlined, color: AppColors.cyan),
@@ -902,11 +906,8 @@ class _GroupMessageBubble extends StatelessWidget {
               Icon(Icons.star, size: 13, color: AppColors.orange, semanticLabel: 'Starred'),
               const SizedBox(width: 4),
             ],
-            // With a translation card, "Listen" sits in the card (it reads the translation).
-            if (!isMedia && !hasCard && shown.isNotEmpty && poll == null && contact == null && !isViewOnce) ...[
-              NtListenButton(text: shown, language: translated ? myLanguage : originalLang),
-              const SizedBox(width: 8),
-            ],
+            // No speaker on every bubble: "Listen" is in the long-press menu
+            // (and on the translation card).
             if (message['editedAt'] != null)
               Text('Edited · ', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic)),
             Text(_clock(message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),

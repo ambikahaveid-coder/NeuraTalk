@@ -22,7 +22,7 @@ class NeuraMark extends StatelessWidget {
   }
 }
 
-/// Mark + "NeuraTalk" wordmark, optionally with the "AI COMMUNICATION PLATFORM" tagline.
+/// Mark + "NeuraTalk" wordmark, optionally with "BUSINESS" under it (Business app only).
 /// Use [onDark] on navy backgrounds so "Neura" turns white.
 class NeuraLogo extends StatelessWidget {
   final double size;
@@ -45,10 +45,12 @@ class NeuraLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         word,
-        if (tagline) ...[
+        // Only the Business app gets a word under the name; the main app's
+        // name stands alone (a slogan there read like an advert).
+        if (tagline && isBusinessApp) ...[
           SizedBox(height: size * 0.18),
           Text(
-            isBusinessApp ? 'BUSINESS' : 'AI COMMUNICATION PLATFORM',
+            'BUSINESS',
             style: TextStyle(
               color: onDark ? AppColors.onAccent.withValues(alpha: 0.75) : AppColors.textSecondary,
               fontSize: (size * 0.32).clamp(9, 16).toDouble(),

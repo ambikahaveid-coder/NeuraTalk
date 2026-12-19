@@ -265,7 +265,7 @@ String formatBusinessTime(dynamic raw) {
     final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
     return '$h:${dt.minute.toString().padLeft(2, '0')} ${dt.hour < 12 ? 'AM' : 'PM'}';
   }
-  return '${dt.day}/${dt.month}/${dt.year % 100}';
+  return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${(dt.year % 100).toString().padLeft(2, '0')}';
 }
 
 /// "12:48 PM" -- the time inside a message bubble.

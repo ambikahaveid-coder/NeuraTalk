@@ -312,6 +312,32 @@ class NtListenButton extends StatelessWidget {
   }
 }
 
+/// "Listen" row for a message's long-press menu (null when there is nothing
+/// to read, or the language can't be read aloud yet).
+Widget? ntListenMenuTile(BuildContext sheetContext, String text, String language) {
+  if (text.trim().isEmpty || !Languages.canSpeak(language)) return null;
+  return ListTile(
+    leading: Icon(Icons.volume_up_outlined, color: AppColors.cyan),
+    title: Text('Listen', style: TextStyle(color: AppColors.ink)),
+    subtitle: Text(Languages.name(language), style: TextStyle(color: AppColors.textSecondary)),
+    onTap: () {
+      Navigator.pop(sheetContext);
+      SpeechService.instance.toggle(text, language);
+    },
+  );
+}
+
+/// What "Listen" reads for a message: my own text as I wrote it; someone
+/// else's in my language when it was translated.
+({String text, String language}) ntListenTarget(Map<String, dynamic> m, {required bool isOwn, required String myLanguage}) {
+  final original = m['originalContent']?.toString() ?? '';
+  final originalLang = m['originalLanguage']?.toString() ?? myLanguage;
+  if (isOwn) return (text: original, language: originalLang);
+  final shown = m['displayContent']?.toString() ?? original;
+  final translated = shown != original && m['originalLanguage'] != null;
+  return (text: shown, language: translated ? (m['displayLanguage']?.toString() ?? myLanguage) : originalLang);
+}
+
 /// True for a message that is just 1-3 emojis (shown big, without a bubble).
 bool isEmojiOnly(String text) {
   final t = text.replaceAll(RegExp(r'\s'), '');

@@ -478,6 +478,7 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
     final canReact = message['id'] is int;
     final mine = ((message['reactions'] as Map?) ?? const {})[_myUserId]?.toString();
     final special = message['viewOnce'] == true || message['messageType'] == 'poll';
+    final listen = ntListenTarget(message, isOwn: isOwn, myLanguage: _myLanguage(context.read<PersonalChatProvider>()) ?? 'en');
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
@@ -553,6 +554,8 @@ class _ConversationScreenState extends State<ConversationScreen> with WidgetsBin
                   _copyMessage(message);
                 },
               ),
+            if ((message['messageType'] ?? 'text') == 'text' && message['viewOnce'] != true)
+              ...[ntListenMenuTile(sheetContext, listen.text, listen.language)].whereType<Widget>(),
             if (message['id'] is int && !special)
               ListTile(
                 leading: Icon(Icons.shortcut, color: AppColors.cyan),
@@ -1907,8 +1910,8 @@ class _PersonalMessageBubbleState extends State<_PersonalMessageBubble> {
         Icon(Icons.star, size: 13, color: AppColors.orange, semanticLabel: 'Starred'),
         const SizedBox(width: 4),
       ],
-      if (texts != null) NtListenButton(text: texts.listenText, language: texts.listenLang),
-      if (texts != null) const SizedBox(width: 8),
+      // No speaker on every bubble: "Listen" is in the long-press menu
+      // (and on the translation card, where hearing it helps most).
       if (widget.message['editedAt'] != null && widget.message['isDeleted'] != true)
         Text('Edited · ', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic)),
       Text(_clock(widget.message['createdAt']), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
