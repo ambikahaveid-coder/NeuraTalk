@@ -608,7 +608,10 @@ export async function conference(req: Request, res: Response) {
   } catch (e: any) {
     if (isCallLanguageRequired(e)) return res.status(409).json(callLanguageRequiredBody(e.offending));
     logger.error("CallConference", `Failed: ${e?.message}`, e);
-    res.status(500).json({ message: e?.message ?? "Conference failed" });
+    // Same answers as a group call: busy → 409, no money → 402; only real faults are 500.
+    const busy = e?.message === "CONCURRENT_CALL_RESTRICTED";
+    res.status(busy ? 409 : e?.message === "PAYMENT_REQUIRED" || e?.message === "INSUFFICIENT_BALANCE" ? 402 : 500)
+      .json({ message: busy ? "You're already on a call." : e?.message ?? "Conference failed" });
   }
 }
 

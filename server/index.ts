@@ -36,6 +36,11 @@ const app = express();
 app.set("trust proxy", 1); // trust Cloudflare/DO proxy so req.ip is the real client IP
 app.disable("x-powered-by"); // don't leak server framework info
 const httpServer = createServer(app);
+// The AWS load balancer keeps idle connections 60 s. Node's default is 5 s, so the
+// balancer could reuse a connection Node had just closed and the user got a 502.
+// Keep connections longer than the balancer (headersTimeout must be larger still).
+httpServer.keepAliveTimeout = 65_000;
+httpServer.headersTimeout = 66_000;
 let processHandlersBound = false;
 let shuttingDown = false;
 const startupPhaseState = new Map<string, { startedAt: number; status: "running" | "completed" | "failed"; durationMs?: number; error?: string }>();

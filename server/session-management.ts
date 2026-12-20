@@ -225,7 +225,7 @@ router.post("/api/admin/users/:id/force-logout", requireRole("super_admin", "com
     }
 
     if (req.user!.role === "company_admin") {
-      if (targetUser.organizationId !== req.user!.organizationId) {
+      if (req.user!.organizationId == null || targetUser.organizationId !== req.user!.organizationId) {
         return res.status(403).json({ error: "Cannot force logout users from other organizations" });
       }
     }
@@ -263,7 +263,7 @@ router.get("/api/admin/users/:id/sessions", requireRole("super_admin", "company_
     }
 
     if (req.user!.role === "company_admin") {
-      if (targetUser.organizationId !== req.user!.organizationId) {
+      if (req.user!.organizationId == null || targetUser.organizationId !== req.user!.organizationId) {
         return res.status(403).json({ error: "Cannot view sessions for users from other organizations" });
       }
     }

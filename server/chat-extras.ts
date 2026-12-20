@@ -329,9 +329,9 @@ router.get("/api/personal-chats/:threadId/search", requireAuth, async (req: Requ
   const threadId = idParam(req.params.threadId);
   const q = String(req.query.q ?? "").trim();
   if (!threadId) return res.status(400).json({ error: "Invalid chat." });
-  if (q.length < 2) return res.json({ success: true, results: [] });
   const thread = await personalThreadFor(userId, threadId);
   if (!thread) return res.status(403).json({ error: "Access denied." });
+  if (q.length < 2) return res.json({ success: true, results: [] });
   const clearedAt = thread.participantAUserId === userId ? thread.participantAClearedAt : thread.participantBClearedAt;
   const pattern = `%${escapeLike(q)}%`;
   const rows = await db.select().from(personalChatMessages).where(and(

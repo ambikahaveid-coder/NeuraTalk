@@ -17,6 +17,7 @@
  * - Consumer: View/purchase B2C plans
  * - Agents: No billing access
  */
+import { mayViewInvoice } from "./invoice-access";
 
 import { Express, Request, Response } from "express";
 import { z } from "zod";
@@ -1229,7 +1230,7 @@ export function registerBillingRoutes(app: Express) {
       }
 
       // Check access
-      if (req.user!.role !== "super_admin" && invoice.organizationId !== req.user!.organizationId && invoice.userId !== req.user!.id) {
+      if (!mayViewInvoice(req.user!, invoice)) {
         return res.status(403).json({ success: false, message: "Access denied" });
       }
 
@@ -1269,7 +1270,7 @@ export function registerBillingRoutes(app: Express) {
       }
 
       // Check access
-      if (req.user!.role !== "super_admin" && invoice.organizationId !== req.user!.organizationId && invoice.userId !== req.user!.id) {
+      if (!mayViewInvoice(req.user!, invoice)) {
         return res.status(403).json({ success: false, message: "Access denied" });
       }
 

@@ -204,6 +204,10 @@ export async function adminSearch(req: Request, res: Response) {
  * only so the enterprise API surface is discoverable at its own URL.
  */
 export async function adminExport(req: Request, res: Response) {
+  // The admin path is for admins only; everyone else uses /api/transcripts/:callId/export/:format.
+  if (req.user?.role !== "super_admin" && req.user?.role !== "company_admin") {
+    return res.status(403).json({ error: "Access denied" });
+  }
   return exportTranscript(req, res);
 }
 

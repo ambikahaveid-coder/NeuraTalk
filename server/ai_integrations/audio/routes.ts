@@ -615,7 +615,7 @@ export function registerAudioRoutes(app: Express): void {
       const voices = await elevenLabsListVoices();
       res.json({ voices });
     } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to list voices" });
+      res.status(/not configured/i.test(String(err?.message)) ? 503 : 500).json({ error: err.message || "Failed to list voices" });
     }
   });
 
@@ -625,7 +625,7 @@ export function registerAudioRoutes(app: Express): void {
       const sub = await elevenLabsGetSubscription();
       res.json(sub);
     } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get subscription" });
+      res.status(/not configured/i.test(String(err?.message)) ? 503 : 500).json({ error: err.message || "Failed to get subscription" });
     }
   });
 
