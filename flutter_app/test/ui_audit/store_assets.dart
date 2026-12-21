@@ -108,11 +108,14 @@ Widget _legacyIcon(ImageProvider mark, double s, {required bool business}) => Co
       ]),
     );
 
-/// Play listing icon 512x512: full square (Play applies its own mask).
+/// Play listing icon 512x512: full square (Play applies its own mask). Same
+/// background as the phone's adaptive icon (res/drawable/ic_launcher_bg.xml).
 Widget _playIcon(ImageProvider mark, {required bool business}) => Container(
       width: 512,
       height: 512,
-      color: _navy,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFEAF5FF)]),
+      ),
       child: Stack(children: [
         Positioned.fill(child: Transform.scale(scale: 1.5, child: Image(image: mark, fit: BoxFit.contain))),
         if (business) Positioned(right: 72, bottom: 72, child: const _Badge(150)),
