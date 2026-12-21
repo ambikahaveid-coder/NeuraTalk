@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Download, FileText } from "lucide-react";
 import {
   COMPANY, PROCESSORS, POLICIES_UPDATED,
-  BACKUP_POINT_IN_TIME_DAYS, BACKUP_DAILY_DAYS, BACKUP_MONTHLY_DAYS,
+  BACKUP_POINT_IN_TIME_DAYS, BACKUP_DAILY_DAYS, DATA_REGION,
 } from "./site-facts";
 
 const SUBPROCESSORS = [...PROCESSORS, { name: "Razorpay", purpose: "Payment processing (when online payments are switched on)", location: "India" }];
@@ -47,12 +47,12 @@ const SECTIONS: Section[] = [
   ] },
   { title: "5. Security measures in place", blocks: [
     { table: [
-      ["Data location", "Database, files and backups are stored in India (AWS, Mumbai)."],
+      ["Data location", `Database, files and backups are stored in ${DATA_REGION}.`],
       ["Encryption", "TLS for all traffic to the apps, the website and the API; the database is reached over TLS with certificate checks. Database, files and backups are encrypted at rest (AES-256)."],
       ["Network", "The database accepts connections only from NeuraTalk's own application servers; it is not open to the internet."],
       ["Access", "Role-based access for business teams (owner, admins, agents) and for NeuraTalk staff; administrator actions are logged. Login codes sent by businesses are stored encrypted and erased once used."],
       ["Isolation", "Each business can reach only its own customers, chats, catalog, templates, forms and orders; this is enforced on every request and tested by reading and changing another business's data, which is refused."],
-      ["Backups", `Point-in-time backups for ${BACKUP_POINT_IN_TIME_DAYS} days, daily copies for ${BACKUP_DAILY_DAYS} days and monthly copies for ${BACKUP_MONTHLY_DAYS} days, encrypted and kept in India.`],
+      ["Backups", `Point-in-time backups for ${BACKUP_POINT_IN_TIME_DAYS} day and daily copies for ${BACKUP_DAILY_DAYS} days, encrypted and kept in ${DATA_REGION}.`],
       ["Hosting", "Physical security of the data centres is provided by Amazon Web Services."],
     ] },
     { p: "NeuraTalk does not yet hold SOC 2 or ISO 27001 reports. It will answer a reasonable security questionnaire on request." },
@@ -63,7 +63,7 @@ const SECTIONS: Section[] = [
     { p: "NeuraTalk will give 30 days' notice before adding a Sub-processor. The Customer may object within 14 days; if the objection can't be resolved, the Customer may end the affected Services and get a refund of prepaid, unused balance for them." },
   ] },
   { title: "7. Transfers outside India", blocks: [
-    { p: "Stored data stays in India. Some processing happens abroad for the moment it is needed — chat translation (OpenAI, United States), voices (ElevenLabs, United States / European Union), and backup speech recognition or call translation when the India service is unavailable (Deepgram and OpenAI, United States). These transfers are allowed under section 16 of the DPDP Act, as the Government of India has not restricted these countries. If it does, NeuraTalk will stop transfers there." },
+    { p: `Stored data is kept in ${DATA_REGION}. Some processing happens abroad for the moment it is needed — chat translation (OpenAI, United States), voices (ElevenLabs, United States / European Union), and backup speech recognition or call translation when the India service is unavailable (Deepgram and OpenAI, United States). These transfers, including storage in Australia, are allowed under section 16 of the DPDP Act, as the Government of India has not restricted these countries. If it does, NeuraTalk will stop transfers there.` },
   ] },
   { title: "8. Personal Data Breach", blocks: [
     { list: [
@@ -78,7 +78,7 @@ const SECTIONS: Section[] = [
   { title: "10. End of the agreement", blocks: [
     { list: [
       "Within 30 days, NeuraTalk deletes the Customer's Personal Data, or returns it first if the Customer asks.",
-      `Copies in backups expire on their normal cycle (at most ${BACKUP_MONTHLY_DAYS} days) and are not restored.`,
+      `Copies in backups expire on their normal cycle (at most ${BACKUP_DAILY_DAYS} days) and are not restored.`,
       "Records the law requires us to keep (such as invoices) are kept only for that purpose.",
       "NeuraTalk confirms the deletion in writing on request.",
     ] },

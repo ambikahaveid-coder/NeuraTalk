@@ -61,7 +61,7 @@ export default function AboutPage() {
             {[
               { icon: Heart, title: "Feel human", desc: "A call should feel like talking, not like operating a translator. Your own voice; an assistant that always says it's an assistant." },
               { icon: Shield, title: "Your data stays yours", desc: "We never record call audio, never sell data, and don't train our own AI on your conversations. Delete your voice or account from the app." },
-              { icon: MapPin, title: "Made and kept in India", desc: "Built in Andhra Pradesh. Your account, chats and files are stored in India (AWS Mumbai), under Indian law." },
+              { icon: MapPin, title: "Made in India", desc: "Built in Andhra Pradesh, under Indian law. Your account, chats and files are stored on AWS in Sydney, Australia." },
               { icon: Lock, title: "Honest about security", desc: "Translation needs our servers to read what's translated, so we say plainly which chats are end to end encrypted (Private chats) and which aren't." },
               { icon: Globe, title: "Indian languages first", desc: "Telugu, Hindi, Tamil and the rest are first-class — including the way people mix them with English." },
               { icon: Scale, title: "No overpromising", desc: "Translation and AI can be wrong, and we tell you so. We say what works today, and what doesn't yet." },
@@ -87,7 +87,7 @@ export default function AboutPage() {
             </p>
             <p>
               Calls run on LiveKit. Speech recognition and call translation use Microsoft Azure in India; chat translation and the AI assistant
-              use OpenAI; voices are made and spoken with ElevenLabs. Our servers, database, files and backups are in India (AWS Mumbai). The
+              use OpenAI; voices are made and spoken with ElevenLabs. Our servers, database, files and backups are on AWS in Sydney, Australia. The
               full list of providers and what each one does is in the <Link href="/privacy" className="underline">Privacy Policy</Link> and the{" "}
               <Link href="/trust" className="underline">Trust Center</Link>.
             </p>

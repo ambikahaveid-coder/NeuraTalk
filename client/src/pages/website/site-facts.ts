@@ -30,7 +30,7 @@ export const LANGUAGE_SUMMARY = `${LANGUAGES.length} languages — English, ${IN
 
 /** Who processes what, and where (checked against the code and production settings, 1 November 2026). */
 export const PROCESSORS = [
-  { name: "Amazon Web Services", purpose: "Application servers, the database (accounts, chats, business messages, call history), files and backups", location: "India (Mumbai)" },
+  { name: "Amazon Web Services", purpose: "Application servers, the database (accounts, chats, business messages, call history), files and backups", location: "Australia (Sydney)" },
   { name: "Microsoft Azure", purpose: "Speech recognition, and AI translation of calls", location: "India (Central India, South India)" },
   { name: "LiveKit", purpose: "Real-time audio and video for calls", location: "Nearest region on its global network (India for callers in India)" },
   { name: "ElevenLabs", purpose: "Learning your voice (only if you allow it) and speaking translated words in it", location: "United States / European Union" },
@@ -45,13 +45,13 @@ export const PROCESSORS = [
 export const FREE_AI_MINUTES = 5;
 export const CHAT_MESSAGES_PER_AI_MINUTE = 10;
 
-/** Backups (RDS automatic backups + .github/workflows/db-backup.yml). */
-export const BACKUP_POINT_IN_TIME_DAYS = 14;
-export const BACKUP_DAILY_DAYS = 35;
-export const BACKUP_MONTHLY_DAYS = 90;
-/** The database moved from Neon (Singapore) to AWS Mumbai on this date; the Singapore copy is deleted by DATABASE_MOVE_CLEANUP. */
-export const DATABASE_MOVED = "1 November 2026";
-export const DATABASE_MOVE_CLEANUP = "15 November 2026";
+/** Where stored data lives (AWS account neuratalk-target, region ap-southeast-2, since DATA_REGION_SINCE). */
+export const DATA_REGION = "Australia (AWS, Sydney)";
+export const DATA_REGION_SINCE = "17 December 2026";
+
+/** Backups: RDS automatic backups (1 day on the current plan) + AWS Backup plan neuratalk-daily-7days. No monthly copies. */
+export const BACKUP_POINT_IN_TIME_DAYS = 1;
+export const BACKUP_DAILY_DAYS = 7;
 
 /** server/modules/transcripts/service.ts RETENTION_DAYS (default tier "none" = 30). */
 export const CALL_TEXT_RETENTION_DAYS = 30;
@@ -59,8 +59,8 @@ export const CALL_TEXT_RETENTION_DAYS = 30;
 /** Date shown on the legal pages rewritten in this pass. */
 export const LEGAL_UPDATED = "1 November 2026";
 
-/** Last full review of the policies (database moved to India, free AI minutes, pay-first billing). */
-export const POLICIES_UPDATED = "12 December 2026";
+/** Last full review of the policies (data location now Australia, real backup periods). */
+export const POLICIES_UPDATED = "21 December 2026";
 
 /** Minimum age to use NeuraTalk (Terms, Privacy, Age policy). */
 export const MINIMUM_AGE = 18;
