@@ -12,7 +12,7 @@ import {
 } from "../../universal-language-runtime";
 import { createCallRoom, endCallRoom, isRoomMissingError, issueAccessToken, issueBotToken, listParticipants, setParticipantHold } from "../../livekit-service";
 import { getPSTNProvider, isPSTNAvailable } from "../../pstn/registry";
-import { checkUserBillingStatus } from "../../usage-enforcement";
+import { checkOrgBillingStatus, checkUserBillingStatus } from "../../usage-enforcement";
 import { recordCallOutcome } from "../../pstn/monitor";
 import { checkOutboundCallFraud } from "../../fraud-detection-service";
 import { db } from "../../db";
@@ -1358,8 +1358,13 @@ async function initiateCallLocked(
   // Personal app-to-app calls: a plain call is free, like WhatsApp; AI
   // translation runs only on the caller's AI minutes and stops when they run
   // out. Business calls and phone (PSTN) calls keep their paid billing.
+  // Business accounts follow the same rule for app-to-app calls: a plain
+  // call is free (like the WhatsApp Business app); only translation is
+  // charged, to the company's balance, and the call still connects without
+  // translation when that balance is used up.
   const callerOrgIdForBilling = req.callerOrganizationIdOverride ?? callerUser?.organizationId ?? null;
-  const personalAppCall = !callerOrgIdForBilling && requestedJoinMethod === "app_to_app";
+  const appToAppCall = requestedJoinMethod === "app_to_app";
+  const personalAppCall = !callerOrgIdForBilling && appToAppCall;
   let translationActive = !callerTurnedTranslationOff(req, callerUser);
   let translationUnavailableReason: string | null = null;
   if (personalAppCall) {
@@ -1368,6 +1373,14 @@ async function initiateCallLocked(
       translationActive = false;
       translationUnavailableReason = "NO_AI_MINUTES";
       operationalWarnings.push("Your AI translation minutes are used up, so this call connects without translation.");
+    }
+    translationEnabled = translationActive;
+  } else if (appToAppCall && callerOrgIdForBilling) {
+    translationActive = translationActive && translationEnabled;
+    if (translationActive && !(await checkOrgBillingStatus(callerOrgIdForBilling)).allowed) {
+      translationActive = false;
+      translationUnavailableReason = "NO_AI_MINUTES";
+      operationalWarnings.push("Your business balance is used up, so this call connects without translation.");
     }
     translationEnabled = translationActive;
   }
@@ -1406,7 +1419,7 @@ async function initiateCallLocked(
     joinMethod: requestedJoinMethod,
     activateOnAnswer: true,
     pricingOverride: billingOverride,
-    freeCall: personalAppCall && !translationActive,
+    freeCall: appToAppCall && !translationActive,
     aiMinutesOnly: personalAppCall && translationActive,
   });
   logSetupLatency(callId, requestedJoinMethod, "billing_authorization", elapsedMs(billingAuthStartNs), { success: auth.allowed });
@@ -1783,7 +1796,9 @@ async function initiateConferenceLocked(
     recordingEnabled: false,
     joinMethod: "conference",
     activateOnAnswer: true,
-    freeCall: personalConference && !conferenceTranslationActive,
+    // Business group calls never charge translation here (translationEnabled
+    // is false for them), so like one-to-one plain calls they are free.
+    freeCall: !personalConference || !conferenceTranslationActive,
     aiMinutesOnly: personalConference && conferenceTranslationActive,
   });
   if (!auth.allowed) {

@@ -980,7 +980,9 @@ export class BillingEngine {
         : Math.max(0, context.subscription?.currentUsage ?? 0);
 
       const walletAvailablePaise = Math.max(0, walletBalancePaise - lockedBalancePaise);
-      const initialReservePaise = computeInitialReservePaise(
+      // A free call charges nothing, so it must not lock any of a company's
+      // wallet either (business accounts have a wallet; personal ones don't).
+      const initialReservePaise = input.freeCall ? 0 : computeInitialReservePaise(
         context.config.billingType,
         estimatedRatePerMinutePaise,
         walletAvailablePaise,

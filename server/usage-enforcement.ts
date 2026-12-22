@@ -202,17 +202,20 @@ export function requireActiveSubscription(
 }
 
 /**
- * For starting/answering calls. Business users must have paid (same check as
- * requireActiveSubscription). Personal users always pass: a plain call is
- * free like WhatsApp, and the call router itself decides whether AI
- * translation runs (only while they have AI minutes).
+ * For starting/answering calls. Every signed-in user passes: a plain
+ * app-to-app call is free for personal AND business accounts (like WhatsApp
+ * and the WhatsApp Business app). What costs money is decided per call by the
+ * call router and BillingEngine: AI translation (AI minutes, or the company's
+ * balance) and phone-number (PSTN) calls, which are still refused there when
+ * nothing is left to pay with. Before, a business with ₹0 balance could not
+ * even place or answer a plain call ("no prepaid balance remaining").
  */
 export function requireBusinessBillingForCalls(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  if (req.user?.id && !req.user.organizationId && req.user.role !== "super_admin") {
+  if (req.user?.id) {
     next();
     return;
   }

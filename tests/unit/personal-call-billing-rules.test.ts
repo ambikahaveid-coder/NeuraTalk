@@ -49,10 +49,17 @@ describe("personal call billing rules", () => {
     expect(res.status).not.toHaveBeenCalled();
   });
 
-  it("business users still go through the paid-plan check", () => {
+  it("business users may also start or answer a plain call with ₹0 balance (the router charges only translation/PSTN)", () => {
     const next = vi.fn();
     const res = { status: vi.fn(() => res), json: vi.fn() } as any;
-    // No user id: the paid-plan check answers 401 instead of letting it through.
+    requireBusinessBillingForCalls({ user: { id: 2, organizationId: 3, role: "company_admin" } } as any, res, next);
+    expect(next).toHaveBeenCalled();
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it("a request with no signed-in user is still refused (401)", () => {
+    const next = vi.fn();
+    const res = { status: vi.fn(() => res), json: vi.fn() } as any;
     requireBusinessBillingForCalls({ user: { organizationId: 3, role: "company_admin" } } as any, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
