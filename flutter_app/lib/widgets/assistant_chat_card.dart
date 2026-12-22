@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../screens/assistant_screen.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
-import 'business_chat_extras.dart' show rupeesText;
 
 /// "My AI assistant" at the top of Chats, so people find it without digging in
 /// Settings: try it free, switch it on/off, mark yourself busy, see what it took
@@ -71,7 +70,6 @@ class AssistantChatCardState extends State<AssistantChatCard> {
     if (_data == null) return const SizedBox.shrink();
     final enabled = _s['enabled'] == true;
     final status = '${_access['status'] ?? ''}';
-    final price = rupeesText((_plan['pricePaise'] as num?) ?? 9900);
     final trialDays = (_plan['trialDays'] as num?)?.toInt() ?? 7;
     final unread = (_data?['unread'] as num?)?.toInt() ?? 0;
     final busyUntil = _date(_s['busyUntil']);
@@ -85,7 +83,7 @@ class AssistantChatCardState extends State<AssistantChatCard> {
     if (status == 'paused') {
       line = 'Paused by NeuraTalk · tap for details';
     } else if (expired) {
-      line = 'Free trial ended · renew for $price a month';
+      line = 'Free trial ended';
       lineColor = AppColors.orange;
     } else if (!enabled) {
       line = started ? 'Off · answers chats and calls when you are busy' : 'Answers chats and calls when you are busy · $trialDays days free';
@@ -113,7 +111,7 @@ class AssistantChatCardState extends State<AssistantChatCard> {
       action = FilledButton(
         onPressed: _open,
         style: FilledButton.styleFrom(backgroundColor: AppColors.orange, visualDensity: VisualDensity.compact),
-        child: const Text('Renew'),
+        child: const Text('Details'),
       );
     } else if (status == 'paused') {
       action = const SizedBox.shrink();

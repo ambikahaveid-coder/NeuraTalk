@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
@@ -40,8 +38,9 @@ String _freeRulesText(Map<String, dynamic> rates, Map<String, dynamic> thisMonth
 }
 const _methods = {'upi': 'UPI', 'bank_transfer': 'Bank transfer', 'cheque': 'Cheque', 'cash_deposit': 'Cash deposit'};
 
-/// Message credits: balance, prices, buy credit (pay by UPI/bank, send the
-/// UTR, NeuraTalk confirms and adds it), payments and spending.
+/// Message credits: balance, plan, prices, past payments and spending.
+/// Credit and plans are not sold in the app (Google Play payments policy):
+/// the business buys them outside the app and NeuraTalk adds them.
 class BusinessCreditsScreen extends StatefulWidget {
   const BusinessCreditsScreen({super.key});
 
@@ -54,9 +53,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
   String? _error;
 
   String get _base => '${context.read<BusinessAccount>().base}/credits';
-  /// Who the business buys from: its partner (reseller), or NeuraTalk.
   Map<String, dynamic>? get _partner => _d?['managedBy'] is Map ? Map<String, dynamic>.from(_d!['managedBy'] as Map) : null;
-  String get _seller => '${_partner?['brandName'] ?? 'NeuraTalk'}';
 
   @override
   void initState() {
@@ -70,22 +67,6 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
       if (mounted) setState(() { _d = Map<String, dynamic>.from(res as Map); _error = null; });
     } catch (e) {
       if (mounted) setState(() => _error = e is ApiException ? e.message : 'Check your connection and try again.');
-    }
-  }
-
-  Future<void> _buy(Map<String, dynamic>? pack) async {
-    final account = context.read<BusinessAccount>();
-    final sent = await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (_) => ChangeNotifierProvider<BusinessAccount>.value(
-        value: account,
-        child: _BuyScreen(pack: pack, seller: _seller, payment: Map<String, dynamic>.from(_d!['payment'] as Map), minPaise: ((_d!['customAmount'] as Map)['minPaise'] as num).toInt()),
-      ),
-    ));
-    if (sent == true) {
-      await _load();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sent. $_seller adds the credit after checking the payment, usually within a working day.')));
-      }
     }
   }
 
@@ -103,13 +84,6 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
     );
   }
 
-  Widget _iconTile(IconData icon) => Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(color: AppColors.blueTint, borderRadius: BorderRadius.circular(13)),
-        child: Icon(icon, color: AppColors.cyan, size: 23),
-      );
-
   Widget _card({required Widget child, EdgeInsets margin = const EdgeInsets.fromLTRB(16, 12, 16, 0)}) => Container(
         margin: margin,
         padding: const EdgeInsets.all(16),
@@ -119,7 +93,6 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
 
   Widget _body(Map<String, dynamic> d) {
     final rates = Map<String, dynamic>.from(d['rates'] as Map);
-    final packs = (d['packs'] as List? ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
     final requests = (d['requests'] as List? ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
     final usage = (d['usage'] as List? ?? const []).whereType<Map>().toList();
     final byCat = <String, (int, int)>{};
@@ -128,9 +101,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
       final prev = byCat[c] ?? (0, 0);
       byCat[c] = (prev.$1 + ((u['messages'] as num?)?.toInt() ?? 0), prev.$2 + ((u['amountPaise'] as num?)?.toInt() ?? 0));
     }
-    final paymentReady = (d['payment'] as Map?)?['ready'] == true;
     final plan = d['plan'] is Map ? Map<String, dynamic>.from(d['plan'] as Map) : null;
-    final plans = (d['plans'] as List? ?? const []).whereType<Map>().map((m) => {...Map<String, dynamic>.from(m), 'isPlan': true}).toList();
     String day(Object? iso) {
       final t = iso == null ? null : DateTime.tryParse('$iso')?.toLocal();
       if (t == null) return '';
@@ -140,11 +111,11 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
     final planWarning = plan == null
         ? null
         : plan['suspended'] == true
-            ? 'Your business is paused because the plan ended. Buy a plan below; it starts when NeuraTalk confirms the payment.'
+            ? 'Your business is paused because the plan ended.'
             : plan['inGrace'] == true
-                ? 'Your plan ended. Renew by ${day(plan['graceEndsAt'])} or your business account will be paused.'
+                ? 'Your plan ended. If it isn\'t renewed by ${day(plan['graceEndsAt'])}, your business account will be paused.'
                 : plan['endingSoon'] == true
-                    ? 'Your plan ends on ${day(plan['endsAt'])}. Renew it so calls keep working.'
+                    ? 'Your plan ends on ${day(plan['endsAt'])}.'
                     : null;
 
     final partner = _partner;
@@ -160,7 +131,7 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Managed by ${partner['brandName']}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
               Text(
-                'You buy credit and plans from ${partner['brandName']}. Help: ${[partner['supportEmail'], partner['supportPhone']].where((v) => v != null && '$v'.isNotEmpty).join(' · ')}',
+                'Help: ${[partner['supportEmail'], partner['supportPhone']].where((v) => v != null && '$v'.isNotEmpty).join(' · ')}',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
               ),
             ]),
@@ -226,39 +197,6 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
         Text(_freeRulesText(rates, d['thisMonth'] is Map ? Map<String, dynamic>.from(d['thisMonth'] as Map) : const {}),
             style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
       ])),
-      const NtGroupLabel('Buy credit or a plan'),
-      if (!paymentReady)
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(
-          partner != null
-              ? '${partner['brandName']} hasn\'t added its payment details yet. Contact them to buy credit.'
-              : 'Payment details aren\'t set up yet. Write to support@mindwhile.com to buy credit.',
-          style: TextStyle(color: AppColors.textSecondary)))
-      else ...[
-        for (final p in packs)
-          ListTile(
-            onTap: () => _buy(p),
-            leading: _iconTile(Icons.account_balance_wallet_outlined),
-            title: Text('${p['name']} · ${_rs(p['pricePaise'] as num, digits: 0)}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-            subtitle: Text('You get ${_rs(p['creditPaise'] as num, digits: 0)} credit${((p['bonusPaise'] as num?) ?? 0) > 0 ? ' (+${_rs(p['bonusPaise'] as num, digits: 0)} bonus)' : ''}',
-                style: TextStyle(color: AppColors.textSecondary)),
-            trailing: const Icon(Icons.chevron_right),
-          ),
-        ListTile(
-          onTap: () => _buy(null),
-          leading: _iconTile(Icons.edit_outlined),
-          title: Text('Other amount', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-          subtitle: Text('From ${_rs(((d['customAmount'] as Map)['minPaise'] as num), digits: 0)}', style: TextStyle(color: AppColors.textSecondary)),
-          trailing: const Icon(Icons.chevron_right),
-        ),
-        for (final p in plans)
-          ListTile(
-            onTap: () => _buy(p),
-            leading: _iconTile(Icons.call_outlined),
-            title: Text('Plan: ${p['name']} · ${_rs(p['pricePaise'] as num, digits: 0)}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-            subtitle: Text('${p['includedMinutes']} AI minutes · ${p['durationDays']} days', style: TextStyle(color: AppColors.textSecondary)),
-            trailing: const Icon(Icons.chevron_right),
-          ),
-      ],
       if (partner == null)
         _card(
           margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -334,152 +272,6 @@ class _BusinessCreditsScreenState extends State<BusinessCreditsScreen> {
               child: const Text('Cancel'),
             )
           : null,
-    );
-  }
-}
-
-class _BuyScreen extends StatefulWidget {
-  const _BuyScreen({required this.pack, required this.payment, required this.minPaise, this.seller = 'NeuraTalk'});
-  final String seller;
-  final Map<String, dynamic>? pack;
-  final Map<String, dynamic> payment;
-  final int minPaise;
-
-  @override
-  State<_BuyScreen> createState() => _BuyScreenState();
-}
-
-class _BuyScreenState extends State<_BuyScreen> {
-  final _amount = TextEditingController();
-  final _ref = TextEditingController();
-  String _method = 'upi';
-  bool _sending = false;
-
-  int get _payPaise => widget.pack != null ? (widget.pack!['pricePaise'] as num).toInt() : ((double.tryParse(_amount.text.trim()) ?? 0) * 100).round();
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    _ref.dispose();
-    super.dispose();
-  }
-
-  Future<void> _openUpi() async {
-    final p = widget.payment;
-    final uri = Uri(scheme: 'upi', host: 'pay', queryParameters: {
-      'pa': '${p['upiId']}',
-      if ('${p['payeeName']}'.isNotEmpty) 'pn': '${p['payeeName']}',
-      'am': (_payPaise / 100).toStringAsFixed(2),
-      'cu': 'INR',
-      'tn': 'NeuraTalk message credit',
-    });
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No UPI app found. Pay to the UPI ID shown here from any app.')));
-    }
-  }
-
-  Future<void> _send() async {
-    setState(() => _sending = true);
-    try {
-      await ApiService.post('${context.read<BusinessAccount>().base}/credits/requests', {
-        if (widget.pack?['isPlan'] == true) 'planId': widget.pack!['id']
-        else if (widget.pack != null) 'packId': widget.pack!['id']
-        else 'amountPaise': _payPaise,
-        'method': _method,
-        'paymentReference': _ref.text.trim(),
-      });
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _sending = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : "Couldn't send. Try again.")));
-      }
-    }
-  }
-
-  Widget _copy(String label, String value) {
-    if (value.isEmpty) return const SizedBox.shrink();
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      title: Text(label, style: TextStyle(color: AppColors.textSecondary)),
-      subtitle: SelectableText(value, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 15)),
-      trailing: IconButton(
-        tooltip: 'Copy $label',
-        icon: const Icon(Icons.copy, size: 20),
-        onPressed: () {
-          Clipboard.setData(ClipboardData(text: value));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label copied')));
-        },
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.payment;
-    final amountOk = widget.pack != null || _payPaise >= widget.minPaise;
-    final canSend = !_sending && amountOk && _ref.text.trim().length >= 6;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(widget.pack != null ? 'Buy ${widget.pack!['name']}' : 'Buy credit')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('1. Pay ${widget.seller}', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 16)),
-        const SizedBox(height: 8),
-        if (widget.pack == null)
-          TextField(
-            controller: _amount,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(labelText: 'Amount in ₹', helperText: 'At least ${_rs(widget.minPaise, digits: 0)}', prefixText: '₹ '),
-          )
-        else
-          Text(
-            widget.pack!['isPlan'] == true
-                ? 'Pay ${_rs(_payPaise)} · ${widget.pack!['includedMinutes']} AI minutes for ${widget.pack!['durationDays']} days, starting when NeuraTalk confirms'
-                : 'Pay ${_rs(_payPaise)} · you get ${_rs(widget.pack!['creditPaise'] as num)} credit',
-            style: TextStyle(color: AppColors.textPrimary, fontSize: 15)),
-        const SizedBox(height: 8),
-        if ('${p['upiId']}'.isNotEmpty) ...[
-          FilledButton.icon(
-            onPressed: amountOk ? _openUpi : null,
-            icon: const Icon(Icons.qr_code_2),
-            label: Text('Pay ${amountOk ? _rs(_payPaise) : ''} with a UPI app'),
-          ),
-          const SizedBox(height: 4),
-        ],
-        _copy('UPI ID', '${p['upiId'] ?? ''}'),
-        _copy('Name', '${p['payeeName'] ?? ''}'),
-        _copy('Bank', '${p['bankName'] ?? ''}'),
-        _copy('Account number', '${p['accountNumber'] ?? ''}'),
-        _copy('IFSC', '${p['ifsc'] ?? ''}'),
-        if ('${p['note'] ?? ''}'.isNotEmpty) Text('${p['note']}', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-        const SizedBox(height: 20),
-        Text('2. Tell us how you paid', style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600, fontSize: 16)),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: _method,
-          decoration: const InputDecoration(labelText: 'Paid by'),
-          items: [for (final e in _methods.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-          onChanged: (v) => setState(() => _method = v ?? 'upi'),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _ref,
-          maxLength: 40,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'UTR / transaction reference', helperText: 'In your UPI or bank app, under the payment details', helperMaxLines: 2),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: canSend ? _send : null,
-          child: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text("I've paid — send for confirmation"),
-        ),
-        const SizedBox(height: 8),
-        Text('The payment is checked with the bank, then you get the credit or the plan starts. Each payment reference can be used once.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-      ]),
     );
   }
 }

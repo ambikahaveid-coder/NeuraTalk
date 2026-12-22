@@ -135,7 +135,7 @@ class _FaceToFaceScreenState extends State<FaceToFaceScreen> {
       await _startMic();
       return true;
     } on ApiException catch (e) {
-      _setError(e.statusCode == 402 ? 'You have no minutes left. Recharge to continue.' : e.message);
+      _setError(e.statusCode == 402 ? 'You have no AI minutes left.' : e.message);
     } on _F2FException catch (e) {
       _setError(e.message);
     } catch (_) {

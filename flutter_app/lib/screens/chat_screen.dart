@@ -249,6 +249,39 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _reportReply(String reply) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (d) => SimpleDialog(
+        title: const Text('Report this AI answer'),
+        children: [
+          for (final (key, label) in [
+            ('harmful', 'Harmful or dangerous'),
+            ('offensive', 'Offensive or hateful'),
+            ('sexual', 'Sexual content'),
+            ('wrong', 'Wrong or misleading'),
+            ('other', 'Something else'),
+          ])
+            SimpleDialogOption(onPressed: () => Navigator.pop(d, key), child: Text(label)),
+        ],
+      ),
+    );
+    if (reason == null || !mounted) return;
+    final excerpt = reply.length > 1500 ? '${reply.substring(0, 1500)}…' : reply;
+    try {
+      await ApiService.post('/api/abuse/report', {
+        'reportedEntityType': 'ai_response',
+        'category': 'ai_content',
+        'description': 'Reason: $reason\n\nAI answer:\n$excerpt',
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks. Our team will review this answer.')));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not send the report. Try again.')));
+      }
+    }
+  }
+
   Widget _thread() {
     return ListView.builder(
       controller: _scrollCtrl,
@@ -270,7 +303,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 const SizedBox(width: 8),
               ],
               Flexible(
-                child: Container(
+                child: Column(
+                  crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
                   margin: const EdgeInsets.symmetric(vertical: 5),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
@@ -289,6 +326,16 @@ class _ChatScreenState extends State<ChatScreen> {
                             height: 1.4,
                           ),
                         ),
+                    ),
+                    // Google Play (AI-generated content): let people flag a bad AI answer.
+                    if (!isUser && !waiting && m['error'] != 'true')
+                      TextButton.icon(
+                        onPressed: () => _reportReply(text),
+                        icon: Icon(Icons.flag_outlined, size: 16, color: AppColors.textMuted),
+                        label: Text('Report', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                        style: TextButton.styleFrom(minimumSize: const Size(48, 36), padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      ),
+                  ],
                 ),
               ),
             ],

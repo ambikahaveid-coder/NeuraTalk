@@ -77,28 +77,6 @@ class _BusinessAssistantScreenState extends State<BusinessAssistantScreen> {
     }
   }
 
-  Future<void> _subscribe() async {
-    final price = rupeesText((_plan['pricePaise'] as num?) ?? 99900);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text('Pay $price for 30 days?'),
-        content: Text('$price is taken from your wallet. Includes ${_plan['voiceMinutes'] ?? 300} call minutes; extra minutes ${rupeesText((_plan['extraMinutePaise'] as num?) ?? 600)} each.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Pay from wallet')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      final res = await ApiService.post('$_base/subscribe', {});
-      if (mounted) setState(() => _data = {..._data ?? {}, ...res});
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not pay.')));
-    }
-  }
-
   Future<void> _ask() async {
     final q = _question.text.trim();
     if (q.isEmpty) return;
@@ -124,7 +102,7 @@ class _BusinessAssistantScreenState extends State<BusinessAssistantScreen> {
     return switch ('${_access['status']}') {
       'trial' => 'Free trial until ${date('trialEndsAt')} · $left call minutes left',
       'active' => 'Paid until ${date('periodEnd')} · $left call minutes left this month',
-      'expired' => 'Trial or plan ended. $price a month to keep it.',
+      'expired' => 'Trial or plan ended.',
       'paused' => 'Paused by NeuraTalk. Write to support@mindwhile.com.',
       _ => '${_plan['trialDays'] ?? 14} days free, then $price a month: unlimited chat answers and ${_plan['voiceMinutes'] ?? 300} call minutes.',
     };
@@ -155,8 +133,7 @@ class _BusinessAssistantScreenState extends State<BusinessAssistantScreen> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                       leading: Icon(Icons.workspace_premium_outlined, color: AppColors.cyan),
                       title: Text(_planText(), style: TextStyle(color: AppColors.ink, fontSize: 14)),
-                      trailing: ['trial', 'expired', 'active'].contains(_access['status']) ? TextButton(onPressed: _subscribe, child: Text(_access['status'] == 'active' ? 'Renew' : 'Subscribe')) : null,
-                    ),
+                                          ),
                     SwitchListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                       value: enabled,

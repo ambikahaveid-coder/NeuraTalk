@@ -320,9 +320,9 @@ String friendlyCallError(Object e) {
     case 'CALL_LANGUAGE_REQUIRED':
       return e.message.isNotEmpty ? e.message : "Choose the language you'll speak on calls in Settings › Call language.";
     case 'NO_MINUTES':
-      return 'You have no call minutes left. Recharge to keep calling.';
+      return 'You have no AI call minutes left. Calls without translation are free.';
     case 'SUBSCRIPTION_EXPIRED':
-      return 'Your plan has expired. Renew it to keep calling.';
+      return 'Your plan has ended. Calls without translation are still free.';
     case 'NO_SUBSCRIPTION':
       return 'You need a plan to make calls. Choose one in Settings › Plan.';
     // Business calls (like WhatsApp): the customer must allow calls first.

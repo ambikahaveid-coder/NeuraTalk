@@ -179,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (active)
                 const Text('Active', style: TextStyle(color: AppColors.green, fontSize: 14, fontWeight: FontWeight.w600))
               else if (_wallet != null)
-                Text('Upgrade', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
+                Text('Plan', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w600)),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import '../utils/phone_format.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// App-wide local Android-contact name lookup, so a person saved in the
 /// user's own address book shows their real name (e.g. "Ravi Kumar")
@@ -53,7 +54,10 @@ class ContactResolver {
 
   Future<void> _load() async {
     try {
-      final granted = await FlutterContacts.requestPermission(readonly: true).timeout(
+      // Only reads when already allowed: never shows the system prompt by
+      // itself (Google Play: ask in context, after explaining why). The
+      // Contacts screen asks, after its explanation.
+      final granted = await Permission.contacts.isGranted.timeout(
         const Duration(seconds: 5),
         onTimeout: () => false,
       );

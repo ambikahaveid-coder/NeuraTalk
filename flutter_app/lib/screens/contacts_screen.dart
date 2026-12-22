@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:provider/provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import '../theme/app_theme.dart';
 import '../widgets/nt_ui.dart';
 import '../providers/personal_chat_provider.dart';
 import '../services/api_service.dart';
 import '../services/call_service.dart';
+import '../services/contact_resolver.dart';
 import 'conversation_screen.dart';
 import 'call_screen.dart';
 import 'user_discovery_screen.dart';
@@ -44,7 +47,32 @@ class _ContactsScreenState extends State<ContactsScreen> {
   @override
   void initState() {
     super.initState();
-    _sync();
+    _start();
+  }
+
+  /// Shows the explanation first; the system prompt only comes when the
+  /// person taps "Allow contacts access" (Google Play prominent disclosure).
+  Future<void> _start() async {
+    bool granted = false;
+    try {
+      granted = await Permission.contacts.isGranted;
+    } catch (_) {}
+    if (granted) {
+      await _sync();
+    } else if (mounted) {
+      setState(() { _loading = false; _permissionDenied = true; });
+    }
+  }
+
+  Future<void> _allow() async {
+    try {
+      if (await Permission.contacts.isPermanentlyDenied) {
+        await openAppSettings();
+        return;
+      }
+    } catch (_) {}
+    await _sync();
+    if (!_permissionDenied) unawaited(ContactResolver.instance.ensureLoaded(force: true));
   }
 
   String _digitsOnly(String s) => s.replaceAll(RegExp(r'\D'), '');
@@ -357,7 +385,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
-            ElevatedButton(onPressed: _sync, child: const Text('Allow contacts access')),
+            ElevatedButton(onPressed: _allow, child: const Text('Allow contacts access')),
           ],
         ),
       ),

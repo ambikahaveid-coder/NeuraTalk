@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../app_variant.dart';
-import '../utils/external_link.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -69,64 +68,6 @@ class _WalletScreenState extends State<WalletScreen> {
     return 'Could not reach the server. Check your connection and try again.';
   }
 
-  /// Opens the real, already-live web checkout flow. The app has no native
-  /// payment SDK integration — this deep-links to the same Razorpay
-  /// checkout the web app already uses, rather than building a new native
-  /// payment flow.
-  Future<void> _openCheckout(BuildContext context) async {
-    // Payments can be switched off on the server (no gateway configured yet).
-    // Opening the billing page then led nowhere, so say so plainly instead.
-    bool paymentsOn = true;
-    try {
-      final status = await ApiService.get('/api/payments/status');
-      paymentsOn = status is Map && status['enabled'] == true;
-    } catch (_) {
-      // Unknown: fall through to the billing page, which explains itself.
-    }
-    if (!context.mounted) return;
-    if (isBusinessApp) {
-      // Businesses pay by UPI/bank and send the reference; NeuraTalk confirms (Tools → Wallet & plan).
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text('Buy a plan or credit', style: TextStyle(color: AppColors.ink)),
-          content: Text(
-            'Open Tools → Wallet & plan. Pay by UPI or bank transfer and send the payment reference. '
-            'The plan starts, or the credit is added, as soon as NeuraTalk confirms the payment.',
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
-        ),
-      );
-      return;
-    }
-    if (!paymentsOn) {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text('Buying minutes is coming soon', style: TextStyle(color: AppColors.ink)),
-          content: Text(
-            'Online payment is not open yet. Your free minutes keep working. '
-            'To add minutes now, write to support@mindwhile.com.',
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK')),
-          ],
-        ),
-      );
-      return;
-    }
-    final opened = await ExternalLink.open('${ApiService.baseUrl}/billing');
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Couldn't open the billing page. Please visit neuratalk.in/billing to add credits.")),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -152,7 +93,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     else if (_plans.isEmpty)
                       const _EmptyState(message: 'No plans available right now.')
                     else
-                      ..._plans.map((p) => _PlanCard(plan: p, onChoose: () => _openCheckout(context))),
+                      ..._plans.map((p) => _PlanCard(plan: p)),
                   ],
                 ),
               ),
@@ -227,12 +168,6 @@ class _WalletScreenState extends State<WalletScreen> {
             const SizedBox(height: 4),
             Text('Wallet balance ₹${balance.toStringAsFixed(2)}', style: TextStyle(color: AppColors.ink, fontSize: 14)),
           ],
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: () => _openCheckout(context),
-            style: FilledButton.styleFrom(minimumSize: const Size(140, 44)),
-            child: const Text('Add minutes'),
-          ),
         ],
       ),
     );
@@ -256,8 +191,7 @@ class _EmptyState extends StatelessWidget {
 
 class _PlanCard extends StatelessWidget {
   final Map<String, dynamic> plan;
-  final VoidCallback onChoose;
-  const _PlanCard({required this.plan, required this.onChoose});
+  const _PlanCard({required this.plan});
 
   @override
   Widget build(BuildContext context) {
@@ -303,24 +237,10 @@ class _PlanCard extends StatelessWidget {
               ]),
             )),
           ],
-          const SizedBox(height: 16),
-          if (isFree && [minutesLabel, ...features].any((f) => f.toLowerCase().contains('new account')))
-            const SizedBox.shrink()
-          else if (isFree)
-            Text('Given once to every new account', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600))
-          else
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: onChoose,
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: AppColors.cyan),
-                foregroundColor: AppColors.cyan,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Choose plan'),
-            ),
-          ),
+          if (isFree && ![minutesLabel, ...features].any((f) => f.toLowerCase().contains('new account'))) ...[
+            const SizedBox(height: 12),
+            Text('Given once to every new account', style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+          ],
         ],
       ),
     );

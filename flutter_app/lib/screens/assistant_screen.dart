@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/business_chat_extras.dart' show rupeesText;
@@ -99,49 +97,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     return 'Busy until $day${until.hour.toString().padLeft(2, '0')}:${until.minute.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _pay() async {
-    final payTo = (_data?['payTo'] as Map?) ?? const {};
-    final upi = '${payTo['upiId'] ?? ''}';
-    final price = (_plan['pricePaise'] as num?) ?? 9900;
-    final ref = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text('Pay ${rupeesText(price)} for 30 days'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (upi.isNotEmpty) ...[
-            Text('1. Pay ${rupeesText(price)} to NeuraTalk\'s UPI ID:', style: TextStyle(color: AppColors.textSecondary)),
-            Row(children: [
-              Expanded(child: SelectableText(upi, style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600))),
-              IconButton(icon: const Icon(Icons.copy, size: 18), tooltip: 'Copy', onPressed: () => Clipboard.setData(ClipboardData(text: upi))),
-            ]),
-            TextButton.icon(
-              icon: const Icon(Icons.payment),
-              label: const Text('Open UPI app'),
-              onPressed: () => launchUrl(Uri(scheme: 'upi', host: 'pay', queryParameters: {'pa': upi, 'pn': '${payTo['payeeName'] ?? 'NeuraTalk'}', 'am': (price / 100).toStringAsFixed(2), 'cu': 'INR', 'tn': 'NeuraTalk Assistant'}), mode: LaunchMode.externalApplication),
-            ),
-            Text('2. Enter the UTR (12-digit number) from your UPI app:', style: TextStyle(color: AppColors.textSecondary)),
-          ] else
-            Text('NeuraTalk will share the UPI ID on the support page. Enter the UTR after paying.', style: TextStyle(color: AppColors.textSecondary)),
-          TextField(controller: ref, decoration: const InputDecoration(labelText: 'UTR / reference')),
-          const SizedBox(height: 6),
-          Text('NeuraTalk checks the payment, usually within a few hours.', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Send')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await ApiService.post('/api/assistant/payments', {'reference': ref.text.trim()});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks! NeuraTalk will confirm your payment soon.')));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not send.')));
-    }
-  }
-
   String _planText() {
     final st = '${_access['status']}';
     final left = ((_access['voiceSecondsLeft'] as num?) ?? 0) ~/ 60;
@@ -153,7 +108,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     return switch (st) {
       'trial' => 'Free trial until ${date('trialEndsAt')} · $left call minutes left',
       'active' => 'Paid until ${date('periodEnd')} · $left call minutes left this month',
-      'expired' => 'Your free trial or plan has ended. $price a month to keep it.',
+      'expired' => 'Your free trial or plan has ended.',
       'paused' => 'Paused by NeuraTalk. Write to support@mindwhile.com.',
       _ => '${_plan['trialDays'] ?? 7} days free, then $price a month: unlimited chat replies and ${_plan['voiceMinutes'] ?? 60} call minutes.',
     };
@@ -185,8 +140,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                       leading: Icon(Icons.workspace_premium_outlined, color: AppColors.cyan),
                       title: Text(_planText(), style: TextStyle(color: AppColors.ink, fontSize: 14)),
-                      trailing: ['expired', 'trial', 'active'].contains(_access['status']) ? TextButton(onPressed: _pay, child: Text(_access['status'] == 'active' ? 'Renew' : 'Pay')) : null,
-                    ),
+                                          ),
                     SwitchListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                       value: enabled,
