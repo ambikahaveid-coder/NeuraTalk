@@ -77,7 +77,7 @@ export function NameReviewsAdminSection() {
             <Card key={r.id} data-testid={`admin-name-review-${r.id}`}>
               <CardContent className="py-4 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  {r.business.logoUrl && <img src={r.business.logoUrl} alt="" className="w-7 h-7 rounded-full object-cover" />}
+                  {r.business.logoUrl && <img src={r.business.logoUrl} alt="" className="w-7 h-7 rounded-full object-contain bg-white p-0.5 border" />}
                   <span className="text-xs text-muted-foreground">#{r.business.id}{r.business.category ? ` · ${r.business.category}` : ""}</span>
                   {r.business.verified && <Badge variant="outline" className="gap-1"><BadgeCheck className="w-3.5 h-3.5 text-sky-500" />Verified: approving removes the tick</Badge>}
                   <Badge variant={STATUS_BADGE[r.status].variant}>{STATUS_BADGE[r.status].text}</Badge>

@@ -664,7 +664,7 @@ export function registerAdminUserRoutes(app: Express) {
           description: "Phone OTP authentication and admin credentials",
           icon: "shield",
           keys: ["FIREBASE_SERVICE_ACCOUNT_JSON", "VITE_FIREBASE_API_KEY", "VITE_FIREBASE_PROJECT_ID", "VITE_FIREBASE_APP_ID"],
-          requiredKeys: ["FIREBASE_SERVICE_ACCOUNT_JSON", "VITE_FIREBASE_API_KEY", "VITE_FIREBASE_PROJECT_ID", "VITE_FIREBASE_APP_ID"],
+          requiredKeys: ["FIREBASE_SERVICE_ACCOUNT_JSON"],
         },
         {
           id: "turn",

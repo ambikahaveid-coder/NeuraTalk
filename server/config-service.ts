@@ -110,13 +110,16 @@ export interface ConfigKey {
 
 export const PLATFORM_CONFIG_KEYS: ConfigKey[] = [
   { key: "FIREBASE_SERVICE_ACCOUNT_JSON", category: "firebase", description: "Firebase service account JSON (server-side)", requiredForStatus: true },
-  { key: "VITE_FIREBASE_API_KEY", category: "firebase", description: "Firebase Web API Key", isClientSide: true, requiredForStatus: true },
-  { key: "VITE_FIREBASE_PROJECT_ID", category: "firebase", description: "Firebase Project ID", isClientSide: true, requiredForStatus: true },
-  { key: "VITE_FIREBASE_APP_ID", category: "firebase", description: "Firebase App ID", isClientSide: true, requiredForStatus: true },
+  // Web keys are built into the website at build time; the server never reads them,
+  // so they must not mark Firebase "missing" when phone login works.
+  { key: "VITE_FIREBASE_API_KEY", category: "firebase", description: "Firebase Web API Key (built into the website, not needed here)", isClientSide: true },
+  { key: "VITE_FIREBASE_PROJECT_ID", category: "firebase", description: "Firebase Project ID (built into the website, not needed here)", isClientSide: true },
+  { key: "VITE_FIREBASE_APP_ID", category: "firebase", description: "Firebase App ID (built into the website, not needed here)", isClientSide: true },
 
-  { key: "TURN_SERVER_URL", category: "turn", description: "TURN Server URL (e.g. turn:server.com:3478)", requiredForStatus: true },
-  { key: "TURN_SERVER_USERNAME", category: "turn", description: "TURN Server username", requiredForStatus: true },
-  { key: "TURN_SERVER_CREDENTIAL", category: "turn", description: "TURN Server password", requiredForStatus: true },
+  // Optional: calls run on LiveKit, which has its own relay.
+  { key: "TURN_SERVER_URL", category: "turn", description: "Optional TURN server URL (calls use LiveKit's own relay)" },
+  { key: "TURN_SERVER_USERNAME", category: "turn", description: "Optional TURN server username" },
+  { key: "TURN_SERVER_CREDENTIAL", category: "turn", description: "Optional TURN server password" },
 
   { key: "OPENAI_API_KEY", category: "openai", description: "Primary OpenAI API key" },
   { key: "AI_INTEGRATIONS_OPENAI_API_KEY", category: "openai", description: "OpenAI key used by AI integrations", requiredForStatus: true },
@@ -143,11 +146,11 @@ export const PLATFORM_CONFIG_KEYS: ConfigKey[] = [
   { key: "LIVEKIT_API_SECRET", category: "livekit", description: "LiveKit server API secret", requiredForStatus: true },
   { key: "LIVEKIT_SIP_DOMAIN", category: "livekit", description: "LiveKit SIP domain" },
 
-  { key: "STT_PROVIDER", category: "azure", description: "Primary STT provider selector", requiredForStatus: true },
+  { key: "STT_PROVIDER", category: "azure", description: "Primary STT provider selector (optional, has a default)" },
   { key: "DEEPGRAM_API_KEY", category: "deepgram", description: "Deepgram API key for fallback STT only" },
 
-  { key: "AGORA_APP_ID", category: "agora", description: "Agora App ID", requiredForStatus: true },
-  { key: "AGORA_APP_CERTIFICATE", category: "agora", description: "Agora App certificate", requiredForStatus: true },
+  { key: "AGORA_APP_ID", category: "agora", description: "Agora App ID (not used: calls run on LiveKit)" },
+  { key: "AGORA_APP_CERTIFICATE", category: "agora", description: "Agora App certificate (not used)" },
   { key: "AGORA_CLOUD_RECORDING_ENABLED", category: "agora", description: "Enable Agora cloud recording" },
 
   { key: "ELEVEN_LABS_API_KEY", category: "voice", description: "ElevenLabs API key for premium TTS", requiredForStatus: true },
@@ -295,10 +298,9 @@ export class ConfigService {
 
   isFirebaseConfigured(): boolean {
     return !!(
-      this.getSecret("FIREBASE_SERVICE_ACCOUNT_JSON") &&
-      this.getSecret("VITE_FIREBASE_API_KEY") &&
-      this.getSecret("VITE_FIREBASE_PROJECT_ID") &&
-      this.getSecret("VITE_FIREBASE_APP_ID")
+      // The server needs only the service account; the web keys are built
+      // into the website (see PLATFORM_CONFIG_KEYS).
+      this.getSecret("FIREBASE_SERVICE_ACCOUNT_JSON") || process.env.FIREBASE_SERVICE_ACCOUNT_JSON
     );
   }
 

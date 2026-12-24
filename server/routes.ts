@@ -26,6 +26,7 @@ import { initializeFirebaseAdmin } from "./firebase-admin";
 import { getICEServersConfig, getICEServersConfigAsync, isTurnConfigured, getTurnStatus, isTwilioConfigured } from "./turn-config";
 import { registerAdminConfigRoutes } from "./admin-config-routes";
 import { registerAdminUserRoutes } from "./admin-user-routes";
+import { registerAdminServiceStatusRoutes } from "./admin-service-status";
 import { configService } from "./config-service";
 import advancedFeaturesRoutes from "./advanced-features-routes";
 import gdprRoutes from "./gdpr-routes";
@@ -314,6 +315,7 @@ export async function registerRoutes(
   registerEnterpriseCallControlRoutes(app); console.log("[Routes] ✓ Enterprise call control routes");
   registerAdminConfigRoutes(app); console.log("[Routes] ✓ Admin config routes");
   registerAdminUserRoutes(app); console.log("[Routes] ✓ Admin user routes");
+  registerAdminServiceStatusRoutes(app);
   registerRoomRoutes(app); console.log("[Routes] ✓ Room routes");
   if (isLegacyTwilioBridgeEnabled()) {
     registerSimCallRoutes(app); console.log("[Routes] ✓ Legacy SIM call routes");

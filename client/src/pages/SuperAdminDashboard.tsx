@@ -8,13 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { QueryErrorState } from "@/components/QueryErrorState";
+import { ServiceStatusGrid } from "@/components/admin/ServiceStatusGrid";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import {
   Sparkles, LogOut, Building2, Settings, Check, X, Loader2,
   Users, CreditCard, BarChart3, Shield, Clock, Plus, Minus,
   Phone, Receipt, LayoutDashboard, Bell, Database, Cog,
-  TrendingUp, DollarSign, Activity, UserCheck, Search, Edit,
+  TrendingUp, IndianRupee, Activity, UserCheck, Search, Edit,
   Trash2, Eye, FileText, Download, Radio, Key, AlertTriangle,
   CheckCircle, XCircle, RefreshCw, History, Globe, Scale,
   HeartPulse, Flag, Headphones, Server, Zap, Lock, PhoneCall,
@@ -331,8 +332,6 @@ function OverviewSection({ onOpen }: { onOpen: (s: Section) => void }) {
   const reviews = useQuery<{ reviews: Array<{ status: string }> }>({ queryKey: ["/api/admin/template-reviews"], queryFn: () => authGet("/api/admin/template-reviews"), refetchInterval: 60_000 });
   const verifications = useQuery<{ requests: Array<{ status: string }> }>({ queryKey: ["/api/admin/verification-requests"], queryFn: () => authGet("/api/admin/verification-requests"), refetchInterval: 60_000 });
   const abuse = useQuery<{ reports: Array<{ status: string }> }>({ queryKey: ["/api/admin/abuse-reports"], queryFn: () => authGet("/api/admin/abuse-reports"), refetchInterval: 60_000 });
-  // Real service checks (the server tests each one); nothing here is assumed to be up.
-  const health = useQuery<Record<string, boolean>>({ queryKey: ["/api/health/keys"], queryFn: () => authGet("/api/health/keys"), refetchInterval: 30_000 });
 
   const pendingItems = [
     { n: pendingCount, label: "companies waiting for approval", section: "companies" as Section },
@@ -342,17 +341,6 @@ function OverviewSection({ onOpen }: { onOpen: (s: Section) => void }) {
   ].filter((i) => i.n > 0);
   const pendingLoading = reviews.isLoading || verifications.isLoading || abuse.isLoading;
 
-  const h = health.data;
-  const services: Array<{ label: string; ok: boolean | undefined; off: string }> = [
-    { label: "Database", ok: h?.database, off: "Down" },
-    { label: "Cache and presence (Redis)", ok: h?.redis, off: "Down" },
-    { label: "Calls (LiveKit)", ok: h?.livekit, off: "Not connected" },
-    { label: "Translation (AI)", ok: h ? Boolean(h.openai && h.azure_translate) : undefined, off: "Not working" },
-    { label: "Speech recognition", ok: h?.azure_stt, off: "Not working" },
-    { label: "Push notifications", ok: h?.firebase_admin, off: "Not connected" },
-    { label: "SMS / phone calls (MSG91)", ok: h?.msg91, off: "Off" },
-    { label: "Payments (Razorpay)", ok: h?.razorpay, off: "Off" },
-  ];
 
   if (isError) {
     return (
@@ -371,7 +359,7 @@ function OverviewSection({ onOpen }: { onOpen: (s: Section) => void }) {
         <>
         <StatCard title="Total Companies" value={stats?.companies || 0} icon={<Building2 className="w-5 h-5" />} />
         <StatCard title="Users" value={stats?.users || 0} icon={<Users className="w-5 h-5" />} />
-        <StatCard title="Call revenue (all time)" value={`₹${(stats?.revenue || 0).toLocaleString()}`} icon={<DollarSign className="w-5 h-5" />} />
+        <StatCard title="Call revenue (all time)" value={`₹${(stats?.revenue || 0).toLocaleString()}`} icon={<IndianRupee className="w-5 h-5" />} />
         <StatCard title="Total Calls" value={stats?.calls || 0} icon={<Phone className="w-5 h-5" />} />
         </>
         )}
@@ -448,23 +436,7 @@ function OverviewSection({ onOpen }: { onOpen: (s: Section) => void }) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {health.isError ? (
-            <p className="text-sm text-destructive">Couldn't check the services right now.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid="admin-health">
-              {services.map((s) => (
-                <div key={s.label} className={`p-4 rounded-lg border ${s.ok === undefined ? "bg-muted/40" : s.ok ? "bg-green-500/10 border-green-500/20" : "bg-red-500/10 border-red-500/20"}`}>
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className={`w-2 h-2 rounded-full ${s.ok === undefined ? "bg-muted-foreground" : s.ok ? "bg-green-500" : "bg-red-500"}`} />
-                    <span className="text-sm font-medium">{s.label}</span>
-                  </div>
-                  <p className={`text-lg font-semibold ${s.ok === undefined ? "text-muted-foreground" : s.ok ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
-                    {s.ok === undefined ? "Checking…" : s.ok ? "Working" : s.off}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          <ServiceStatusGrid />
         </CardContent>
       </Card>
     </div>
@@ -1020,7 +992,7 @@ function CompaniesSection() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         {company.logoUrl ? (
-                          <img src={company.logoUrl} alt="" className="w-7 h-7 rounded-full object-cover border" />
+                          <img src={company.logoUrl} alt="" className="w-7 h-7 rounded-full object-contain bg-white p-0.5 border" />
                         ) : null}
                         <h3 className="font-semibold truncate">{company.name}</h3>
                         {company.verifiedAt && (
@@ -1630,7 +1602,12 @@ function CompanyPolicyActions({ companyId, restricted, notices }: { companyId: n
   const level = ladder.data?.enforcement?.level ?? (restricted ? "restricted" : "none");
   return (
     <>
-      {suggested && (
+      {/* A business with no strikes is in good standing: suggesting "Next
+          step: Warning" for it read as "warn this business". */}
+      {suggested && (ladder.data?.strikes ?? 0) === 0 && level === "none" && (
+        <span className="text-sm text-green-700 dark:text-green-400 mr-1" data-testid={`ladder-good-${companyId}`}>Good standing · 0 strikes</span>
+      )}
+      {suggested && ((ladder.data?.strikes ?? 0) > 0 || level !== "none") && (
         <Button size="sm" variant="secondary" className="h-9 text-sm" onClick={() => openStep(suggested.action, suggested.days)} data-testid={`button-ladder-next-${companyId}`}
           title={`${ladder.data!.strikes} active strike(s) in the last year`}>
           Next step: {suggested.label}

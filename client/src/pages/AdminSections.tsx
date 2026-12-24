@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ConfirmAction } from "@/components/ConfirmAction";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAuthToken } from "@/hooks/use-auth";
+import { ServiceStatusGrid, useServiceStatus } from "@/components/admin/ServiceStatusGrid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -792,76 +793,34 @@ export function SystemHealthSection() {
     },
   });
 
-  const { data: keysStatus } = useQuery({
-    queryKey: ["/api/health/keys"],
-    queryFn: async () => { const res = await fetch("/api/health/keys"); if (!res.ok) return null; return res.json(); },
-  });
-
   const uptime = healthData?.uptime ? Math.floor(healthData.uptime / 3600) : 0;
   const uptimeMin = healthData?.uptime ? Math.floor((healthData.uptime % 3600) / 60) : 0;
   const configKeyMap = new Map<string, boolean>((configStatus?.configs || []).map((config: any) => [config.key, config.isSet]));
-  const configSummary = configStatus?.summary || {};
-  const openAiConfigured = Boolean(configKeyMap.get("OPENAI_API_KEY") || configKeyMap.get("AI_INTEGRATIONS_OPENAI_API_KEY"));
-  const azureSpeechConfigured = Boolean(configKeyMap.get("AZURE_SPEECH_KEY") && configKeyMap.get("AZURE_SPEECH_REGION"));
-  const azureTranslatorConfigured = Boolean(
-    (configKeyMap.get("AZURE_TRANSLATOR_KEY") && configKeyMap.get("AZURE_TRANSLATOR_REGION")) || azureSpeechConfigured,
-  );
-  const livekitConfigured = Boolean(
-    configKeyMap.get("LIVEKIT_URL") && configKeyMap.get("LIVEKIT_API_KEY") && configKeyMap.get("LIVEKIT_API_SECRET"),
-  );
-  const firebaseConfigured = Boolean(configSummary.firebase?.configured);
-  const razorpayConfigured = Boolean(configSummary.razorpay?.configured);
-  const msg91Configured = Boolean(configSummary.msg91?.configured);
-
-  const services = [
-    { name: "API Server", status: healthData?.status === "ok" ? "online" : "offline", detail: `Uptime: ${uptime}h ${uptimeMin}m` },
-    { name: "Database (Neon)", status: healthData?.status === "ok" ? "online" : "offline", detail: "PostgreSQL Serverless" },
-    { name: "WebSocket Signaling", status: healthData?.status === "ok" ? "online" : "offline", detail: "Real-time events" },
-    { name: "Redis Cache", status: keysStatus?.redis ? "online" : "degraded", detail: keysStatus?.redis ? "REDIS_URL configured" : "Not configured — in-memory fallback" },
-    { name: "LiveKit (WebRTC)", status: livekitConfigured ? "online" : "offline", detail: livekitConfigured ? "Primary media transport configured" : "LIVEKIT_URL/API keys missing" },
-    { name: "Azure STT (Primary)", status: azureSpeechConfigured ? "online" : "offline", detail: azureSpeechConfigured ? "Azure Speech streaming configured" : "AZURE_SPEECH_KEY/REGION missing" },
-    { name: "OpenAI Orchestration", status: openAiConfigured ? "online" : "offline", detail: openAiConfigured ? "Realtime orchestration configured" : "OPENAI API key missing" },
-    { name: "Azure TTS (Primary)", status: azureSpeechConfigured ? "online" : "offline", detail: azureSpeechConfigured ? "Azure voice output configured" : "AZURE_SPEECH_KEY/REGION missing" },
-    { name: "Azure Translator", status: azureTranslatorConfigured ? "online" : "degraded", detail: azureTranslatorConfigured ? "Translator path available" : "Falling back to orchestration-only translation" },
-    { name: "Firebase Auth", status: firebaseConfigured ? "online" : "offline", detail: firebaseConfigured ? "Configured" : "Firebase server/web keys missing" },
-    { name: "Razorpay Payments", status: razorpayConfigured ? "online" : "offline", detail: razorpayConfigured ? "Configured" : "Razorpay keys missing" },
-    { name: "MSG91 Callbacks", status: msg91Configured ? "online" : "degraded", detail: msg91Configured ? "PSTN/OTP callback base configured" : "MSG91 or APP_BASE_URL incomplete" },
-  ];
-
-  const statusColor = (s: string) => s === "online" ? "bg-green-500" : s === "degraded" ? "bg-amber-500" : "bg-red-500";
-  const statusText = (s: string) => s === "online" ? "text-green-500" : s === "degraded" ? "text-amber-500" : "text-red-500";
+  // Real checks from the server (each service is called just now). The old
+  // list marked a service "online" whenever its key was set.
+  const service = useServiceStatus();
+  const checks = service.data?.checks ?? [];
+  const countState = (st: string) => checks.filter((c) => c.state === st).length;
 
   if (isLoading) return <div className="flex items-center justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div><h2 className="text-lg font-semibold flex items-center gap-2"><HeartPulse className="w-5 h-5" />System Health</h2><p className="text-sm text-muted-foreground">Auto-refreshes every 10s</p></div>
+        <div><h2 className="text-lg font-semibold flex items-center gap-2"><HeartPulse className="w-5 h-5" />System Health</h2><p className="text-sm text-muted-foreground">Server uptime refreshes every 10 s; service checks every minute</p></div>
         <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="w-4 h-4 mr-2" />Refresh</Button>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-green-500">{services.filter(s => s.status === "online").length}</p><p className="text-sm text-muted-foreground">Online</p></CardContent></Card>
-        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-amber-500">{services.filter(s => s.status === "degraded").length}</p><p className="text-sm text-muted-foreground">Degraded</p></CardContent></Card>
-        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-red-500">{services.filter(s => s.status === "offline").length}</p><p className="text-sm text-muted-foreground">Offline</p></CardContent></Card>
-        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-primary">{uptime}h {uptimeMin}m</p><p className="text-sm text-muted-foreground">Uptime</p></CardContent></Card>
+        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-green-600">{service.data ? countState("working") : "…"}</p><p className="text-sm text-muted-foreground">Working</p></CardContent></Card>
+        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-red-600">{service.data ? countState("failing") : "…"}</p><p className="text-sm text-muted-foreground">Not working</p></CardContent></Card>
+        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-muted-foreground">{service.data ? countState("off") + countState("key_set") : "…"}</p><p className="text-sm text-muted-foreground">Off or not tested</p></CardContent></Card>
+        <Card><CardContent className="pt-6 text-center"><p className="text-3xl font-bold text-primary">{healthData?.status === "ok" ? `${uptime}h ${uptimeMin}m` : "Down"}</p><p className="text-sm text-muted-foreground">Server uptime</p></CardContent></Card>
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Service Status</CardTitle></CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {services.map(svc => (
-              <div key={svc.name} className="flex items-center justify-between p-3 rounded-lg border">
-                <div className="flex items-center gap-3">
-                  <div className={`w-3 h-3 rounded-full ${statusColor(svc.status)}`} />
-                  <div><p className="font-medium text-sm">{svc.name}</p><p className="text-xs text-muted-foreground">{svc.detail}</p></div>
-                </div>
-                <Badge variant="outline" className={`${statusText(svc.status)} capitalize text-xs`}>{svc.status}</Badge>
-              </div>
-            ))}
-          </div>
-        </CardContent>
+        <CardHeader><CardTitle className="text-base">Service Status</CardTitle><CardDescription>Each service is called for real every minute.</CardDescription></CardHeader>
+        <CardContent><ServiceStatusGrid showDetail showRefresh /></CardContent>
       </Card>
 
       <Card>
@@ -869,7 +828,7 @@ export function SystemHealthSection() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {[
-              { key: "DATABASE_URL", label: "Database (Neon)", required: true },
+              { key: "DATABASE_URL", label: "Database", required: true },
               { key: "OPENAI_API_KEY", label: "OpenAI (Orchestration)", required: true },
               { key: "AZURE_SPEECH_KEY", label: "Azure Speech Key", required: true },
               { key: "AZURE_SPEECH_REGION", label: "Azure Speech Region", required: true },
